@@ -144,7 +144,7 @@ static int tileAt(int x, int y, int y0, int count) {
 }
 
 // ---------- PROPAGATION ----------
-const int PM_ITEMS = 7;
+const int PM_ITEMS = 8;
 
 static void drawPropMenu() {
   char h[32];
@@ -162,6 +162,7 @@ static void drawPropMenu() {
   moonTileHint(h, sizeof(h));                           // (79_yayilim_ozet.ino)
   tileBox(5, HAM_Y0, TI_MOON, "MOON / EME", h, green, false);
   { const bool farLink = rfLinksTileHint(h, sizeof(h)); tileBox(6, HAM_Y0, TI_LINK, "RF LINKS", h, farLink ? (uint16_t)TFT_YELLOW : green, false); }   // (72_rf_baglanti.ino)
+  { const bool storm = fcTileHint(h, sizeof(h)); tileBox(7, HAM_Y0, TI_CLOUD, "WEATHER", h, storm ? (uint16_t)TFT_YELLOW : green, storm); }   // (76_hava.ino)
   for (int i = PM_ITEMS; i < 9; i++) tileBox(i, HAM_Y0, -1, "", "", green, false);
   uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, "BACK", false);
 }
@@ -176,6 +177,7 @@ static void propMenuTap(int x, int y) {
     case 4: showScreen(SCR_HAM_AURORA); break;
     case 5: showScreen(SCR_MOON);       break;
     case 6: showScreen(SCR_RF_LINKS);   break;
+    case 7: fcBackTo = SCR_PROP_MENU; showScreen(SCR_FORECAST); break;
     default: break;
   }
 }

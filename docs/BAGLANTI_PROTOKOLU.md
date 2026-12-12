@@ -171,7 +171,7 @@ Bunlar projenin değişmez kurallarının C6 tarafındaki karşılığıdır; **
 
 - S3'ten 2 saniye "buradayım" gelmezse C6 **göndermeyi keser** (ekran donsa bile verici açık kalmaz).
 - Giden ses akışı 500 ms kesilirse C6 PTT'yi bırakır.
-- Gönderme süre sınırı (TOT) C6'dadır.
+- Gönderme süre sınırı (TOT) C6'dadır; varsayılan en fazla 120 s (rdio da böyle). Aynı anda yalnızca bir kaynak (ekran, web, ağ) gönderebilir.
 - Frekans sınırı (SA868S: 430 – 440 MHz; Türkiye band planı) C6'da da denetlenir; sınır dışı istek reddedilir.
 - Denetim sinyalin **kapladığı aralıkla** yapılır (merkez ± yarım bant genişliği; FM 12,5 / 25 kHz), yalnızca merkez frekansla değil; aralığın tamamı lisans sınıfına açık bölümde olmalı (bölüm 12.6).
 - Güncelleme sırasında telsiz kapalıdır.
@@ -476,3 +476,36 @@ görünür, VARA / Data2G / KISS / rigctld sunar. Bizim ses tasarımımızı (5.
 - **RadioLib** (jgromes) — github.com/jgromes/RadioLib (8.0.0, 2026-12-11, **MIT**): SX126x / SX127x / LR11x ve
   diğer modüller için sürücü; ayrıca AFSK, AX.25, APRS, Morse, RTTY, SSTV, SSDV, Pager, FSK4 katmanları ve
   "ExternalRadio" (harici telsizi bir uçtan sürme). 433 MHz LoRa işinde sürücü olarak kullanılacak.
+
+### 12.11 Toplu inceleme (2026-12-12, üçüncü liste)
+
+- **rdio** (loopmasta) — github.com/loopmasta/rdio: iPhone'u SA818S / DRA818'li bir ESP32 üzerinden VHF/UHF
+  telsize çeviriyor. Depoda yalnızca donanım (KiCad 10, betikle üretilmiş) ve ekran görüntüleri var; **yazılım ve
+  lisans yok**, yalnızca fikir alınır. Bizim kararımızla örtüşenler: alınan ses telefona **16 kHz mono PCM**, giden ses
+  PTT basılıyken ters yönde (bölüm 5.1 ile aynı); PTT bağlantı kopunca, ses gelmeyince ve 120 s sonra bırakılır; aynı
+  anda tek gönderen. Donanım: UART GPIO16/17, PTT GPIO21 (10 k yukarı çekme, düşük = gönder), susturucu girişi, H/L güç
+  ucu **yalnızca open drain** (0,5 W için aşağı çekilir, 1 W için bırakılır, asla yukarı sürülmez), alınan ses ADC'ye
+  kuplaj kondansatörü + 1,65 V bölücüyle, giden ses DAC'tan ~1/100 zayıflatıcıyla, modül beslemesinin yanında
+  220 µF + 100 nF (gönderirken 0,75 A'e kadar). 2 m / 70 cm için 7. dereceden Chebyshev alçak geçiren süzgeç (benzetimde
+  2. harmonik 52 / 63 dB bastırma; yapılıp ölçülmemiş). Birden çok telsiz Bonjour `_rdio._tcp` ile duyuruluyor; bizim
+  KISS TNC için düşündüğümüz mDNS duyurusuyla aynı yol.
+- **Esp32-KiwiSDR-client** (Edunts5962, MIT) — ES3C28P (2,8" ESP32-S3) üzerinde KiwiSDR dinleme. Protokol (kiwiclient'a
+  göre): aynı numarayla iki WebSocket, `/SND` (ses + S-metre) ve `/W/F` (şelale); `SET auth t=kiwi p=`, `SET AR OK in=12000
+  out=48000`, `SET mod=lsb low_cut=-2700 high_cut=-300 freq=7074.000`, `SET zoom=.. cf=..`, 2 s'de bir `SET keepalive`.
+  Ses IMA-ADPCM (4 bit, ~6 kB/s), PSRAM'de 5 s tampon; şelale satırı 1024 nokta, ekran genişliğine en büyük değerle
+  indirgeniyor, gürültü tabanı satırın 25. yüzdeliği. Yanıtlar: `too_busy`, `badp`, `down`. Ayrıca CW / RTTY / FAX ve
+  ft8_lib (MIT) ile FT8 çözücü, "en iyi alıcı" ölçümü, OpenWebRX ile VHF/UHF alıcılar. **Kendi belgesine göre gerçek
+  kartta ve gerçek KiwiSDR'da henüz denenmemiş.** Bizde ses yolu DMR LISTEN ile ortak olur; iç bellek nedeniyle DMR
+  moduyla aynı anda çalışmaz.
+- **esp32_loradv** (sh123, GPL-2) — SX1268 E22-400M30S/M33S ile LoRa ya da FSK üzerinden Codec2 / OPUS sayısal ses telsizi
+  (I2S mikrofon INMP441, I2S hoparlör MAX98357A, uykuda 30–40 mA). Protokolsüz, yalnızca kodek çerçeveleri. LoRa modülü
+  SX1268 seçilirse aynı kipte uyumlu çalışma düşünülebilir; Codec2'yi (LGPL) S3 kaldırır. Lisans GPL-2 olduğu için kod
+  alınmaz, parametreler belgelenirse uyum yeter.
+- **SkyWave SDR** (olegantonov, MIT) — DRA818V + DRA818U + Si5351/TLV320AIC3204 I/Q HF karma tasarım; hiçbir kart
+  üretilmemiş, yazılım yalnızca arayüz. Alınacak tek ders: RF sürücüleri doğrulanana kadar yazılım **gönderme kilitli**
+  açılıyor (`PREVIEW - NO RF`, PTT'de `TX BLOQUEADO`) ve PTT 30 s zaman aşımı; bizim tezgâh kipiyle aynı fikir.
+- **Portable ESP32-S3 SSTV generator** (mat1112, ZS6EG; lisans yok) — kamera ve DAC olmadan SSTV: sinüs tablosuyla DDS,
+  GPIO4 PWM doğrudan telsizin mikrofon girişine, GPIO5 PTT. Telsizin RF'i karta karışıyormuş; blendajlı kablo çözmüş.
+  Bizde SSTV gönderme C6 üzerinden sayısal ses olarak gider (bölüm 5.1), ama DDS yöntemi C6'da da aynı.
+- **esp32_loraprs** (sh123): bölüm 12.8'de incelendi.
+

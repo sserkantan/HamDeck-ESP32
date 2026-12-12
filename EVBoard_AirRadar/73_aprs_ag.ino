@@ -558,6 +558,7 @@ static void drawAxHub() {
   if (ax && ax->tlmN) snprintf(h, sizeof(h), "%d station%s", ax->tlmN, ax->tlmN == 1 ? "" : "s"); else snprintf(h, sizeof(h), "voltage, temperature");
   tileBox(5, HAM_Y0, TI_LIST, "TELEMETRY", h, green, false);
   { const bool on = friendTileHint(h, sizeof(h)); tileBox(6, HAM_Y0, TI_SOUND, "FRIENDS", h, on ? (uint16_t)TFT_CYAN : green, false); }   // (74_arkadas.ino)
+  { const bool on = pxTileHint(h, sizeof(h)); tileBox(7, HAM_Y0, TI_PIN, "PROXIMITY", h, on ? (uint16_t)TFT_CYAN : green, false); }       // (77_yakinlik.ino)
 }
 
 static void drawAxDigi() {
@@ -827,7 +828,7 @@ static void aprsNetTap(int x, int y) {
     return;
   }
   if (axView == AXV_HUB) {
-    switch (tileAt(x, y, HAM_Y0, 7)) {
+    switch (tileAt(x, y, HAM_Y0, 8)) {
       case 0: showScreen(SCR_RF_LINKS); return;
       case 1: axView = AXV_DIGI; break;
       case 2: axView = AXV_MINE; break;
@@ -835,6 +836,7 @@ static void aprsNetTap(int x, int y) {
       case 4: axView = AXV_BLN; break;
       case 5: axView = AXV_TLMLIST; break;
       case 6: showScreen(SCR_APRS_FRIENDS); return;     // arkadaş uyarısı (74_arkadas.ino)
+      case 7: showScreen(SCR_APRS_PROX); return;        // yaklaşma alarmı (77_yakinlik.ino)
       default: return;
     }
     showScreen(SCR_APRS_NET);

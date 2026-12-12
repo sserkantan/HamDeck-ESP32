@@ -225,6 +225,7 @@ static void aprsRfService(uint32_t now) {
       if (aprsP.hasPos) { const float km = distanceKm(homeLat, homeLon, aprsP.lat, aprsP.lon); r.km = (int16_t)(km > 30000 ? 30000 : lroundf(km)); }
       if (!aprsP.isMessage && stations != nullptr && aprsUpdateStations(now)) aprsDirty = true;      // haritada ve listede görünsün
       friendLine(line, true, true);                      // arkadaş uyarısı: bu cihazın duyduğu (74_arkadas.ino)
+      pxLine();                                          // yaklaşma alarmı (77_yakinlik.ino)
     }
     changed = true;
   }

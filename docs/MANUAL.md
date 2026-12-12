@@ -1,6 +1,6 @@
 # User manual
 
-For HamDeck ESP32 (formerly EVBoard AirRadar) v5.31.0. Button and row names are written as they appear on the screen.
+For HamDeck ESP32 (formerly EVBoard AirRadar) v5.33.0. Button and row names are written as they appear on the screen.
 
 [Home](../README.en.md) · [Türkçe kılavuz](KULLANIM.md) · [Changelog](../CHANGELOG.md)
 
@@ -468,6 +468,8 @@ Opened with HOME > CLOCK; BACK returns to HOME.
 
 UTC and local time, callsign, Maidenhead locator, sunrise and sunset, and a world map with the day/night line. The yellow dot on the map is where the sun is directly overhead; the plus sign is your location.
 
+The line under the map shows the weather (version 5.32; needs WiFi); tap it for the WEATHER page, BACK returns to the clock. The line turns yellow when a thunderstorm is forecast.
+
 ### BEACONS
 
 The 18 NCDXF/IARU beacons, each with its distance and bearing from you. Every beacon transmits for 10 seconds in turn on five bands (14.100, 18.110, 21.150, 24.930, 28.200 MHz); those on the air right now are shown on yellow rows with their band. The schedule follows UTC; the device cannot know whether a beacon is actually transmitting.
@@ -548,7 +550,7 @@ The repeater data is compiled from volunteer-maintained lists and has not been v
 
 ### PROPAGATION
 
-The PROPAGATION tile first opens a page of seven tiles: **ALL VIEW** (a summary of everything), **INDICES** (solar and geomagnetic indicators, the HF band table), **OPENINGS**, **VHF DX**, **AURORA** and **MOON / EME**. The small text under each tile shows the current state (for example `SFI 148  Kp 5.3`, `6 m OPEN`); the OPENINGS tile turns yellow when there is an opening near you. The empty tiles are for pages to come.
+The PROPAGATION tile first opens a page of tiles: **ALL VIEW** (a summary of everything), **INDICES** (solar and geomagnetic indicators, the HF band table), **OPENINGS**, **VHF DX**, **AURORA**, **MOON / EME**, **RF LINKS** and **WEATHER**. The small text under each tile shows the current state (for example `SFI 148  Kp 5.3`, `6 m OPEN`); the OPENINGS tile turns yellow when there is an opening near you. The empty tiles are for pages to come.
 
 <table><tr>
 <td align="center"><img src="img/manual/prop-menu.png" width="240" alt="Propagation tiles"><br>PROPAGATION</td>
@@ -599,6 +601,7 @@ The **AURORA** tile (version 5.17) shows the aurora situation. The data is NOAA 
 | BULLETINS | Announcements addressed to everyone (BLN...), newest first. Shown: those whose sender is on your map or in your own country |
 | TELEMETRY | Stations sending telemetry (battery voltage, temperature...). Tap a row for the five channels and a graph of the last measurements |
 | FRIENDS | Friend alert (version 5.31): a sound when one of your chosen call signs is heard (below) |
+| PROXIMITY | Proximity alert (version 5.33): a warning when any station comes near your location (below) |
 
 The station page has new rows too: **PHG** (power, antenna height, gain and expected range; a rough flat-terrain estimate), **FREQUENCY** and **TELEMETRY** (tap for the graph page). On the map the white line and ring ahead of a moving station is its estimated present position from speed and course; with the RF LINKS layer on, a coverage circle is drawn for stations that report PHG; with callsign labels on, weather stations show their temperature. The `xPHG` column in RF LINKS tells how many times the expected range of the two ends a link is.
 
@@ -620,6 +623,18 @@ The station page has new rows too: **PHG** (power, antenna height, gain and expe
 <table><tr>
 <td align="center"><img src="img/manual/aprs-friends.png" width="220" alt="Friend alert"><br>FRIENDS</td>
 <td align="center"><img src="img/manual/aprs-friend-badge.png" width="220" alt="Corner note"><br>corner note</td>
+</tr></table>
+
+**PROXIMITY** (proximity alert, version 5.33) warns when any station, in a list or not, **comes** closer to your location than the distance you set.
+
+- **RADIUS:** 1, 2, 5 (default), 10, 20 or 50 km. **REPEAT AFTER:** the same station does not warn again before this time has passed (10, 30, 60, 120 minutes), for positions that hop back and forth over the edge. **MOVING ONLY:** when on, only stations that report a speed of 5 km/h or more count. **ALERT:** OFF (default), SOUND (sound + wakes the screen), SILENT (on screen only). Tap a row to change it; it is stored.
+- "Comes closer" means its last known position was outside and the new one is inside. A station seen for the first time already inside warns only if it is moving, so the fixed digipeaters, gates and home stations around you do not set off a flood of warnings when the device starts.
+- Your own call sign (any SSID), objects and items never count.
+- Where it shows: `NEAR TA1ABC-9` in the top left corner of titled pages, distance, bearing and speed in the status line of the APRS map. The note goes away when you open PROXIMITY or that station's page, or after 10 minutes. The last five warnings are listed at the bottom of the page; tap a row for the station page.
+- Outside APRS mode it needs APRS SETTINGS > STAY CONNECTED on. Packets from the RF DECODER count too. Volume and quiet hours follow SETTINGS > SOUND. With the alert off no station is watched.
+
+<table><tr>
+<td align="center"><img src="img/manual/aprs-proximity.png" width="220" alt="Proximity alert"><br>PROXIMITY</td>
 </tr></table>
 
 The **RF LINKS** tile (version 5.28) works out from the path of APRS packets **who heard whom directly by radio** and lists the links of the last 60 minutes, longest first: sender, hearing station, the sender's locator, bearing (from the hearing station), distance, minutes ago and number of packets. The distance cell goes from green (near) through yellow and orange to red (over 400 km). The normal digipeater network around you looks green and yellow; when the lines grow and turn orange or red there is a VHF opening (tropo).
@@ -647,6 +662,26 @@ The **VHF DX** tile (version 5.21) watches for unusual propagation on 6 m and 2 
 <table><tr>
 <td align="center"><img src="img/manual/ham-vhfdx.png" width="240" alt="VHF DX"><br>VHF DX: 6 m open</td>
 <td align="center"><img src="img/manual/ham-vhfdx-duct.png" width="240" alt="Tropo"><br>High tropo index</td>
+</tr></table>
+
+**WEATHER** (version 5.32) shows the [Open-Meteo](https://open-meteo.com) forecast for your home location.
+
+- **Top:** current temperature and conditions, feels-like temperature, humidity, sea-level pressure, wind (with direction) and gusts.
+- **NEXT HOURS:** the next 24 hours in 3-hour steps: local time, icon, temperature and chance of rain (blue).
+- **DAYS:** today and the next three days: conditions, strongest wind, lowest / highest temperature, chance of rain.
+- Wind uses the speed unit in SETTINGS > UNITS (km/h with `km / m / km/h`, knots with the others).
+- The forecast is refreshed every 30 minutes while this page, HOME or STATION CLOCK is open, or while the storm alert is on (every 90 minutes on a DATA SAVER network); after an error it tries again 10 minutes later and the last forecast stays on screen. The HOME screen's bottom line shows a short weather note too (e.g. `12 C overcast`).
+
+**Storm alert:** when the forecast has a thunderstorm now or within the next hour (weather code 95, with hail 96 / 99) a yellow strip appears at the top of the page (`THUNDERSTORM IN ~36 MIN`, `STORM + HAIL` with hail), the WEATHER tile turns yellow, and HOME's bottom line and STATION CLOCK say "disconnect antennas".
+
+- **STORM ALERT** button: **OFF** (default), **SOUND** (sound + wakes the screen, `STORM` in the corner of titled pages), **SILENT** (no sound, `STORM` in the corner). Volume and quiet hours follow SETTINGS > SOUND.
+- While the alert is on, the forecast is fetched every 30 minutes even with the page closed. It sounds once per storm and is set again once the forecast no longer shows one. A forecast older than three hours gives no warning.
+- This is a **forecast**, not a lightning measurement: it is based on the weather model's hourly data and may show a local storm late or not at all. Do not leave the decision to disconnect your antenna to it alone.
+
+<table><tr>
+<td align="center"><img src="img/manual/weather.png" width="240" alt="Weather"><br>WEATHER</td>
+<td align="center"><img src="img/manual/weather-storm.png" width="240" alt="Storm alert"><br>Storm alert</td>
+<td align="center"><img src="img/manual/ham-clock.png" width="240" alt="Station clock"><br>Weather line on STATION CLOCK</td>
 </tr></table>
 
 ### TOOLS

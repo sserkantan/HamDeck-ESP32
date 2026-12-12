@@ -2,6 +2,27 @@
 
 Yeni sürümler üstte. Sürüm numarası cihazda HOME ekranının altında (ve HOME > SETTINGS > SYS INFO sayfasında) yazar.
 
+## 5.33.0
+- **Yaklaşma alarmı (APRS MENU > NETWORK > PROXIMITY):** herhangi bir APRS istasyonu konumunuza ayarladığınız uzaklıktan daha yakına **girince** uyarı; listede olması gerekmez.
+  - **RADIUS** 1 / 2 / 5 / 10 / 20 / 50 km, **REPEAT AFTER** 10 / 30 / 60 / 120 dakika, **MOVING ONLY** (yalnızca 5 km/h ve üstünde gidenler), **ALERT** OFF / SOUND / SILENT. **Varsayılan OFF.**
+  - Bir önceki yeri dışarıda olup şimdi içeride olan istasyon uyarır. İlk kez içeride görülen istasyon yalnızca hareket ediyorsa uyarır: çevredeki sabit aktarıcılar ve ev istasyonları açılışta uyarı yağdırmaz.
+  - Kendi çağrı işaretiniz (her SSID), nesneler ve öğeler sayılmaz. RF DECODER'ın çözdüğü paketler de sayılır.
+  - Uyarı yeri: başlıklı sayfaların köşesi (`NEAR TA1ABC-9`), APRS haritasının durum satırı (uzaklık, yön, hız), sayfada son beş uyarı.
+- Köşe etiketi artık arkadaş uyarısı, yaklaşan istasyon ve yıldırım uyarısını sırayla boş satırlara yazar.
+- **APBK20 (BravoDIGI):** kodda APRS cihaz türü tablosu olmadığı ortaya çıktı; bu madde yapılacaklar listesinde "cihaz türü tanıma" olarak yeniden yazıldı.
+- Kod `77_yakinlik.ino` dosyasında. Simülasyon: 1311 denetim geçti (28'i yeni). ESP32-S3 derlemesi bu ortamda yapılamadı (GitHub'daki otomatik denetim derler). Kartta henüz denenmedi.
+
+## 5.32.0
+- **Hava durumu (HAM RADIO > PROPAGATION > WEATHER):** ev konumunuz için Open-Meteo tahmini. Üstte şimdiki hava (sıcaklık, durum, hissedilen, nem, basınç, rüzgâr yönü ve hamlesi), ortada önümüzdeki 24 saat (3 saat arayla sıcaklık ve yağış olasılığı), altta dört gün (en düşük / en yüksek, yağış olasılığı, en kuvvetli rüzgâr). Rüzgâr, SETTINGS > UNITS'teki hız birimiyle (km/h ya da kt) yazar.
+  - HOME ekranının alt satırında ve STATION CLOCK'ta haritanın altında kısa hava yazısı; saatteki yazıya dokununca hava sayfası açılır.
+- **Yıldırım uyarısı:** tahminde şimdi ya da önümüzdeki bir saat içinde gök gürültülü fırtına (hava kodu 95, 96, 99) varsa uyarı: "anteni ayırın".
+  - **STORM ALERT** düğmesi: SOUND (ses + ekranı uyandırır), SILENT (yalnızca ekranda), OFF. **Varsayılan OFF**; açmak için WEATHER sayfasındaki düğme. Ses düzeyi ve sessiz saatler SETTINGS > SOUND'daki gibidir.
+  - Bir fırtına için bir kez uyarır; tahminde fırtına kalmayınca yeniden kurulur. Üç saatten eski tahmin uyarı vermez.
+  - Uyarı yeri: başlıklı sayfaların sol üst köşesi (`STORM`), HOME'un en alt satırı, STATION CLOCK'taki hava satırı, PROPAGATION'daki WEATHER kutusu (sarı) ve WEATHER sayfasının üstündeki sarı şerit (kalan dakika, dolu varsa `STORM + HAIL`).
+  - Bu bir tahmindir, yıldırım ölçümü değildir; Open-Meteo'nun saatlik model verisine dayanır.
+- **İstek sıklığı:** tahmin yalnızca WEATHER, HOME ya da STATION CLOCK açıkken ya da uyarı açıkken istenir; 30 dakikada bir (veri tasarrufunda 90 dakika), hata olursa 10 dakika sonra.
+- Kod `76_hava.ino` dosyasında. Simülasyon: 1283 denetim geçti (33'ü yeni). ESP32-S3 derlemesi bu ortamda yapılamadı (GitHub'daki otomatik denetim derler). Kartta henüz denenmedi.
+
 ## 5.31.0
 - **Arkadaş uyarısı (APRS MENU > NETWORK > FRIENDS):** en çok 8 çağrı işareti yazarsınız; bunlardan biri APRS'te duyulunca (ilk kez ya da 30 dakikalık sessizlikten sonra) cihaz ses verir, ekranı uyandırır ve kimin, ne kadar uzakta, hangi yönde olduğunu gösterir.
   - `TA1ABC` her SSID'yi (TA1ABC-7, TA1ABC-9...) kapsar; `TA1ABC-9` yalnızca kendisini.

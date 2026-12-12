@@ -29,6 +29,8 @@ EVBoard_AirRadar/
 ├── 73_aprs_ag.ino         APRS ağı (SCR_APRS_NET, tek ekran + axView): PHG, frekans, bülten, telemetri (axLine), aktarıcı istatistiği ve kendi paket yolu (aprsNetPath), harita ekleri (aprsXDrawMap)
 ├── 74_arkadas.ino         arkadaş uyarısı (SCR_APRS_FRIENDS, NETWORK 7. kutu): friendLine (aprsHandleLine + 57_aprs_rf), köşe / HOME / harita uyarısı, NVS frnd / fral, web "friends"
 ├── 72_rf_baglanti.ino     APRS RF bağlantıları (SCR_RF_LINKS): rfLinksLine yol çözümü, liste, APRS haritası katmanı (rfLinksDrawMap)
+├── 76_hava.ino            hava durumu ve yıldırım uyarısı (SCR_FORECAST, PROPAGATION 8. kutu): Open-Meteo forecast (fcJob / fcRun indirme görevinde), fcService, HOME durum satırı (fcHomeText), STATION CLOCK satırı (fcClockLine / fcClockTap), köşe etiketi (fcBadge), NVS fcal
+├── 77_yakinlik.ino        APRS yaklaşma alarmı (SCR_APRS_PROX, NETWORK 8. kutu): pxLine (aprsHandleLine + 57_aprs_rf, aprsP dolu), giriş kuralı, köşe / harita notu, NVS pxr / pxg / pxm / pxa
 ├── 75_tema_dongu.ino      renk temaları (GREEN / AMBER / RED / AUTO NIGHT) ve otomatik sayfa döngüsü
 ├── 78_kutu_menuler.ino    kutulu menüler: PROPAGATION (SCR_PROP_MENU), SETTINGS, mod menüleri; tileBox / tileIcon / tileAt
 ├── 79_yayilim_ozet.ino    yayılım özeti ALL VIEW (SCR_PROP_ALL), Ay / EME (çevrimdışı hesap), gösterge açıklama kartları
@@ -152,7 +154,7 @@ Bunlar proje sahibinin kararlarıdır; gerekçesini bilmesen de uy.
 - **Çekirdek sürümü uyarısı:** 5.29.1'e kadarki yerel ESP derlemeleri çekirdek **4.0.0** (esp-idf 6.1.1) ile yapıldı; depo ve CI **3.3.13** kullanır. Yerel derleme yalnızca sözdizimi / uyarı denetimidir; ölçüt CI'dır. Yeni ortamda `arduino-cli` + `sketch.yaml` profili tercih edilir.
 - **Depodaki derleme:** `arduino-cli compile --profile sub2 EVBoard_AirRadar` (SUB3 için `--profile sub3 --build-property "compiler.cpp.extra_flags=-DFORCE_SUBBOARD=3"`). Kart paketi `esp32:esp32 3.3.13`, LovyanGFX 1.3.1, ArduinoJson 7.4.3; bölümleme `app3M_fat9M_16MB`, PSRAM OPI.
 - **GitHub Actions** (`build.yml`) her gönderimde iki profili derler ve `scripts/validate_repeaters.py` çalıştırır. Gönderimden sonra sonucuna bak.
-- **Simülasyon:** davranış testleri (1250 denetim: dokunma akışları, kayıt dosyaları, çözücüler, ağ servislerinin taklitleri, web paneli) depoda değil, Claude'un çalışma ortamındadır. Simülasyonu olmayan bir yardımcı, değiştirdiği yeri en azından derlemeli ve neyi çalıştırıp sınamadığını açıkça yazmalıdır.
+- **Simülasyon:** davranış testleri (1311 denetim: dokunma akışları, kayıt dosyaları, çözücüler, ağ servislerinin taklitleri, web paneli) depoda değil, Claude'un çalışma ortamındadır. Simülasyonu olmayan bir yardımcı, değiştirdiği yeri en azından derlemeli ve neyi çalıştırıp sınamadığını açıkça yazmalıdır.
 - **Web sayfası:** `WEB_PAGE` içindeki JavaScript değişirse `node --check` ile sözdizimini denetle.
 - **Dürüst raporlama:** "derlendi", "simülasyonda geçti" ve "kartta denendi" ayrı şeylerdir. Hangisi yapıldıysa onu yaz. Yapmadığın bir doğrulamayı yapılmış gibi yazma.
 
@@ -164,9 +166,13 @@ Bunlar proje sahibinin kararlarıdır; gerekçesini bilmesen de uy.
 4. `README.md` ve `README.en.md`: sürüm satırı, özellik listesi, veri kaynakları tablosu, dosya ağacı, "Nasıl sınandı".
 5. Bu dosya.
 6. Commit iletisi Türkçe, başında sürüm.
+7. **Her yeni özelliğin sonunda projeyi zip olarak kullanıcıya ver** (kullanıcı isteği, 2026-12-13): `git archive --format=zip --prefix=HamDeck-ESP32-vX.Y.Z/ HEAD` ile `HamDeck-ESP32-vX.Y.Z.zip`. Simülatör dosyaları depoda değildir; değiştiyse ayrıca gönder.
 
-## 8. Şu anki durum (5.31.0)
+## 8. Şu anki durum (5.33.0)
 
+- **Simülatör zamanlayıcısı (2026-12-13, kök düzeltme):** benzetim artık belirlenimcidir. Cihazın görevleri (indirme görevi, AMBE çözücü) gerçek iş parçacığıdır ama aynı anda yalnızca biri çalışır: görev, ana (test) iş parçacığı bir bariyerde beklerken çalışır (`simYield()`: `run()` içinde her `loop()`'tan sonra, ana iş parçacığının `delay()`'inde, mutex beklerken) ve yeniden bekleyene kadar sürer. Saati yalnızca ana iş parçacığı ilerletir; görevin `delay()`'i saatin oraya gelmesini bekler. Önceden bekleyen her iş parçacığı ortak saati gerçek zamana bağlı miktarda ilerletiyordu: hiçbir çalıştırma aynı saatle koşmuyor, yeni eklenen her indirme (5.26 yükseklik, 5.32 hava) ilgisiz sınamaları arada bir bozuyordu. Şimdi: art arda 10 çalıştırma (4'ü işlemci yükü altında, koşut) bayt bayt aynı günlük ve aynı ekran görüntüleri; tam sınama ~150 s yerine ~8 s (+ derleme ~35 s). **Kurallar:** test kodunda görevi beklemek için `usleep` kullanma, `simYield()` ya da `run()` kullan; yeni bir bekleme ilkelini (kuyruk, olay grubu) `simTaskWait` ile bağla. İki çalıştırmanın `run.log` özeti farklıysa belirlenimsizlik geri gelmiştir: önce onu bul. Değişen dosyalar: `host/sim_impl.inc`, `host/sim/Arduino.h`.
+- **5.33.0 yaklaşma alarmı:** yalnızca simülasyon (1311 / 0). Uyarı varsayılanı OFF; kapalıyken hiçbir istasyon izlenmez. Kodda APRS cihaz türü (tocall) tablosu YOK; APBK20 maddesi buna bağlı. Köşe etiketinde iki satır var: SOS / APRS sayısı ve MESH sayısı önce, sonra sırayla arkadaş, yaklaşan istasyon, yıldırım.
+- **5.32.0 hava durumu ve yıldırım uyarısı:** yalnızca simülasyon (1283 / 0). Tahmin yalnızca WEATHER / HOME / STATION CLOCK açıkken ya da uyarı açıkken 30 dakikada bir istenir; bu koşulu genişletme (PROPAGATION menüsü bilerek dışarıda: elindekini gösterir). Uyarı varsayılanı OFF. CI derler, kartta denenmedi.
 - **5.31.0 arkadaş uyarısı:** yalnızca simülasyon (1250 / 0). ESP32-S3 derlemesi bu oturumda yapılamadı (arduino.cc ve espressif.github.io indirmeleri ortamda kapalı); CI derler. Kartta denenmedi.
 
 - **Kartta doğrulananlar:** 5.29.1'e kadarki her şey SUB2 kartta denendi (5.28-5.29: 2026-12-11, kullanıcı bildirimi "hepsi çalışıyor": RF LINKS, NETWORK sayfaları, PHG, röle satırı; 5.23-5.27: 2026-12-10, kullanıcı bildirimi "hepsi çalışıyor": temalar, kutu menüler, ALL VIEW / MOON, otomatik döngü, yükseklik, uydu haritası ve DX LOC, CTCSS, taşınan modüller). Öncesi (2026-12-09): eski kayıtlar, bölünen modüller, VHF DX, APRS RF çözücü, 5.20.1 düzeltmeleri.
@@ -177,5 +183,5 @@ Bunlar proje sahibinin kararlarıdır; gerekçesini bilmesen de uy.
 - **Proje web sitesi** için kural: cihaz için alınan veri izinleri (APRS-Agent, PSK Reporter vb.) herkese açık bir siteyi kapsamaz; her servisin koşulu ayrıca netleşmeden sitede canlı veri sunma. APRS-IS ve DX Cluster'a kısa aralıklarla bağlanıp kopan vekil yazma.
 - **Dünya haritası:** `worldMapBase(x0, y0, unix)` gece tarafını, kıyıları, Güneş'i ve ev konumunu çizer (440×220); STATION CLOCK ve uydu haritası ortak kullanır. Yeni harita sayfası bunu çağırıp üstüne çizsin.
 - **APRS-IS süzgeci:** `r/` konum ve nesne paketlerini, bir de göndericisinin bilinen konumu alanda olan konumsuz paketleri geçirir (kartta görüldü: telemetri ve yakındaki bülten geldi, alan dışındaki bültenler gelmedi). Bültenler `g/BLN*` ile istenir ve dünyadan gelir; `axBulletinWanted` yakın / aynı ülke olanları tutar, `aprsNetPath(..., local)` uzak paketleri istatistiğe katmaz. Süzgece yeni bir küresel öğe eklerken aynı ayıklamayı düşün.
-- **Yükseklik kuralı:** hesaplarda istasyon yüksekliği gerekiyorsa `siteAltM()` kullan (`gpsAltitudeM()` yalnızca o anki GPS ölçümüdür). Arazi yüksekliği konum başına tek istekle alınır; bu aralığı sıklaştırma. Benzetimde indirme görevinin beklemeleri ortak saati ilerlettiği için `tap()` önce `altSettle()` ile süren yükseklik sorgusunu bekler.
+- **Yükseklik kuralı:** hesaplarda istasyon yüksekliği gerekiyorsa `siteAltM()` kullan (`gpsAltitudeM()` yalnızca o anki GPS ölçümüdür). Arazi yüksekliği konum başına tek istekle alınır; bu aralığı sıklaştırma. (Benzetimdeki `altSettle()` yardımcısı 5.26'dan kalmadır; zamanlayıcı düzeltmesinden sonra zararsızdır.)
 - **VHF DX tropo göstergesi** kaba bir ilk sürümdür; eşikler gerçek açılımlarla karşılaştırılıp ayarlanacak.

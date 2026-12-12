@@ -1,6 +1,6 @@
 # Kullanım kılavuzu
 
-HamDeck ESP32 (eski adı EVBoard AirRadar) v5.31.0 için. Cihazdaki yazılar İngilizcedir; bu kılavuzda düğme ve satır adları ekranda göründüğü gibi yazılmıştır.
+HamDeck ESP32 (eski adı EVBoard AirRadar) v5.33.0 için. Cihazdaki yazılar İngilizcedir; bu kılavuzda düğme ve satır adları ekranda göründüğü gibi yazılmıştır.
 
 [Ana sayfa](../README.md) · [English manual](MANUAL.md) · [Sürüm geçmişi](../CHANGELOG.md)
 
@@ -467,6 +467,8 @@ HOME > CLOCK ile açılır; BACK ile HOME ekranına dönülür.
 
 UTC ve yerel saat, çağrı işareti, Maidenhead locator, gün doğumu ve batımı, gece-gündüz çizgili dünya haritası. Haritada sarı nokta güneşin tam tepede olduğu yer, artı işareti sizin konumunuzdur.
 
+Haritanın altındaki satırda hava durumu yazar (sürüm 5.32; WiFi gerekir); dokununca WEATHER sayfası açılır, BACK saate döner. Yıldırım tahmini varsa satır sarı olur.
+
 ### BEACONS
 
 18 NCDXF/IARU işaret istasyonu, her birinin size uzaklığı ve yönü. Her istasyon beş bantta (14.100, 18.110, 21.150, 24.930, 28.200 MHz) sırayla 10'ar saniye yayın yapar; o an yayında olanlar sarı satırda, bandıyla birlikte gösterilir. Çizelge UTC saatine bağlıdır; bir istasyonun gerçekten yayında olup olmadığını cihaz bilemez.
@@ -547,7 +549,7 @@ Röle bilgisi gönüllülerin tuttuğu listelerden derlenmiştir ve sahada doğr
 
 ### PROPAGATION
 
-PROPAGATION kutusu önce yedi kutulu bir seçim sayfası açar: **ALL VIEW** (hepsinin özeti), **INDICES** (güneş ve jeomanyetik göstergeler, HF bant tablosu), **OPENINGS**, **VHF DX**, **AURORA** ve **MOON / EME**. Kutuların altındaki küçük yazı o anki durumu gösterir (ör. `SFI 148  Kp 5.3`, `6 m OPEN`); yakınınızda açılış varsa OPENINGS kutusu sarı olur. Boş kutular ileride eklenecek sayfalar içindir.
+PROPAGATION kutusu önce kutulu bir seçim sayfası açar: **ALL VIEW** (hepsinin özeti), **INDICES** (güneş ve jeomanyetik göstergeler, HF bant tablosu), **OPENINGS**, **VHF DX**, **AURORA**, **MOON / EME**, **RF LINKS** ve **WEATHER**. Kutuların altındaki küçük yazı o anki durumu gösterir (ör. `SFI 148  Kp 5.3`, `6 m OPEN`); yakınınızda açılış varsa OPENINGS kutusu sarı olur. Boş kutular ileride eklenecek sayfalar içindir.
 
 <table><tr>
 <td align="center"><img src="img/manual/prop-menu.png" width="240" alt="Yayılım kutuları"><br>PROPAGATION</td>
@@ -598,6 +600,7 @@ PROPAGATION kutusu önce yedi kutulu bir seçim sayfası açar: **ALL VIEW** (he
 | BULLETINS | Herkese gönderilen duyurular (BLN...), en yenisi üstte. Göndericisi haritanızdaki alanda ya da sizinle aynı ülkeden olanlar gösterilir |
 | TELEMETRY | Telemetri gönderen istasyonlar (akü voltajı, sıcaklık gibi). Satıra dokununca beş kanal ve son ölçümlerin grafiği |
 | FRIENDS | Arkadaş uyarısı (sürüm 5.31): seçtiğiniz çağrı işaretleri duyulunca ses ve uyarı (aşağıda) |
+| PROXIMITY | Yaklaşma alarmı (sürüm 5.33): herhangi bir istasyon konumunuza yaklaşınca uyarı (aşağıda) |
 
 İstasyon sayfasında da yeni satırlar çıkar: **PHG** (güç, anten yüksekliği, kazanç ve beklenen menzil; düz arazi için kaba tahmin), **FREQUENCY** ve **TELEMETRY** (dokununca grafik sayfası). Haritada hareketli istasyonların önünde beyaz çizgi ve halka, hız ve yönden hesaplanan şu anki tahmini yeridir; RF LINKS katmanı açıkken PHG bildiren istasyonların kapsama dairesi çizilir; çağrı işareti yazıları açıkken hava istasyonlarının sıcaklığı yazar. RF LINKS listesindeki `xPHG` sütunu, bağlantının iki ucun beklenen menzilinin kaç katı olduğunu gösterir.
 
@@ -619,6 +622,18 @@ PROPAGATION kutusu önce yedi kutulu bir seçim sayfası açar: **ALL VIEW** (he
 <table><tr>
 <td align="center"><img src="img/manual/aprs-friends.png" width="220" alt="Arkadaş uyarısı"><br>FRIENDS</td>
 <td align="center"><img src="img/manual/aprs-friend-badge.png" width="220" alt="Köşedeki uyarı"><br>köşedeki uyarı</td>
+</tr></table>
+
+**PROXIMITY** (yaklaşma alarmı, sürüm 5.33) listede olsun olmasın, herhangi bir istasyon konumunuza ayarladığınız uzaklıktan daha yakına **girince** uyarır.
+
+- **RADIUS:** 1, 2, 5 (varsayılan), 10, 20 ya da 50 km. **REPEAT AFTER:** aynı istasyon bu kadar süre geçmeden yeniden uyarmaz (10, 30, 60, 120 dakika); sınırda gidip gelen konumlar için. **MOVING ONLY:** açıkken yalnızca hız bildiren ve 5 km/h ve üstünde giden istasyonlar sayılır. **ALERT:** OFF (varsayılan), SOUND (ses + ekranı uyandırır), SILENT (yalnızca ekranda). Satıra dokununca değer değişir ve saklanır.
+- "Girmek": istasyonun bir önceki bilinen yeri dışarıdaydı, şimdi içeride. İlk kez görülen bir istasyon içerideyse yalnızca hareket ediyorsa uyarır; böylece çevrenizdeki sabit aktarıcılar, geçitler ve ev istasyonları cihaz açılınca uyarı yağdırmaz.
+- Kendi çağrı işaretiniz (her SSID'si), nesneler ve öğeler hiç sayılmaz.
+- Uyarı görünür: başlıklı sayfaların sol üst köşesinde `NEAR TA1ABC-9`, APRS haritasının durum satırında uzaklık, yön ve hız. Yazı PROXIMITY sayfasını ya da o istasyonun sayfasını açınca veya 10 dakika sonra kalkar. Sayfanın altında son beş uyarı listelenir; satıra dokununca istasyon sayfası açılır.
+- APRS modu dışında çalışması için APRS SETTINGS > STAY CONNECTED açık olmalı. RF DECODER'ın çözdüğü paketler de sayılır. Ses düzeyi ve sessiz saatler SETTINGS > SOUND'daki gibidir. Uyarı kapalıyken hiçbir istasyon izlenmez.
+
+<table><tr>
+<td align="center"><img src="img/manual/aprs-proximity.png" width="220" alt="Yaklaşma alarmı"><br>PROXIMITY</td>
 </tr></table>
 
 **RF LINKS** kutusu (sürüm 5.28) APRS paketlerinin yolundan **kimin kimi doğrudan radyoyla duyduğunu** çıkarır ve son 60 dakikanın bağlantılarını uzaktan yakına listeler: gönderen, duyan, gönderenin lokatörü, yön (duyan istasyondan), uzaklık, kaç dakika önce ve paket sayısı. Uzaklık kutusunun rengi yeşilden (yakın) sarıya, turuncuya ve kırmızıya (400 km üstü) gider. Bölgenizdeki olağan aktarıcı ağı yeşil-sarı görünür; çizgiler uzayıp turuncu-kırmızıya dönüyorsa VHF'te açılım (tropo) vardır.
@@ -646,6 +661,26 @@ PROPAGATION kutusu önce yedi kutulu bir seçim sayfası açar: **ALL VIEW** (he
 <table><tr>
 <td align="center"><img src="img/manual/ham-vhfdx.png" width="240" alt="VHF DX"><br>VHF DX: 6 m açık</td>
 <td align="center"><img src="img/manual/ham-vhfdx-duct.png" width="240" alt="Tropo"><br>Tropo göstergesi yüksek</td>
+</tr></table>
+
+**WEATHER** (sürüm 5.32) ev konumunuz için [Open-Meteo](https://open-meteo.com) tahminini gösterir.
+
+- **Üstte:** şimdiki sıcaklık ve durum, hissedilen sıcaklık, nem, deniz seviyesine indirgenmiş basınç, rüzgâr (yönüyle) ve hamle.
+- **NEXT HOURS:** önümüzdeki 24 saat, 3 saat arayla: yerel saat, simge, sıcaklık ve yağış olasılığı (mavi).
+- **DAYS:** bugün ve sonraki üç gün: durum, en kuvvetli rüzgâr, en düşük / en yüksek sıcaklık, yağış olasılığı.
+- Rüzgâr SETTINGS > UNITS'teki hız birimiyle yazar (`km / m / km/h` takımında km/h, ötekilerde kt).
+- Tahmin bu sayfa, HOME ya da STATION CLOCK açıkken ya da yıldırım uyarısı açıkken 30 dakikada bir yenilenir (DATA SAVER işaretli ağda 90 dakikada bir); hata olursa 10 dakika sonra yeniden denenir ve son tahmin ekranda kalır. HOME ekranının alt satırında da kısa hava yazısı çıkar (ör. `12 C overcast`).
+
+**Yıldırım uyarısı:** tahminde şimdi ya da önümüzdeki bir saat içinde gök gürültülü fırtına varsa (hava kodu 95, dolu ile 96 / 99) sayfanın üstünde sarı şerit çıkar (`THUNDERSTORM IN ~36 MIN`, dolu varsa `STORM + HAIL`), WEATHER kutusu sarı olur, HOME'un en alt satırında ve STATION CLOCK'ta "disconnect antennas" yazar.
+
+- **STORM ALERT** düğmesi: **OFF** (varsayılan), **SOUND** (ses + ekranı uyandırır, başlıklı sayfaların köşesinde `STORM`), **SILENT** (ses yok, köşede `STORM`). Ses düzeyi ve sessiz saatler SETTINGS > SOUND'daki gibidir.
+- Uyarı açıkken tahmin, sayfa kapalıyken de 30 dakikada bir alınır. Bir fırtına için bir kez çalar; tahminde fırtına kalmayınca yeniden kurulur. Üç saatten eski tahmin uyarı vermez.
+- Bu bir **tahmindir**, yıldırım ölçümü değildir: hava modelinin saatlik verisine dayanır, yerel bir fırtınayı geç ya da hiç göstermeyebilir. Anteni ayırma kararını yalnızca buna bırakmayın.
+
+<table><tr>
+<td align="center"><img src="img/manual/weather.png" width="240" alt="Hava durumu"><br>WEATHER</td>
+<td align="center"><img src="img/manual/weather-storm.png" width="240" alt="Yıldırım uyarısı"><br>Yıldırım uyarısı</td>
+<td align="center"><img src="img/manual/ham-clock.png" width="240" alt="İstasyon saati"><br>STATION CLOCK'ta hava satırı</td>
 </tr></table>
 
 ### TOOLS

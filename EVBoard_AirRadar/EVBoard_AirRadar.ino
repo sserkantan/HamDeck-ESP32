@@ -124,7 +124,7 @@
 #include "src/mesh_crypto.h"              // Meshtastic AES-128/256-CTR PSK crypto
 
 
-#define FW_VERSION "5.31.0"
+#define FW_VERSION "5.33.0"
 
 // ============================================================================
 // [1] KULLANICI AYARLARI
@@ -399,6 +399,7 @@ enum { TI_WIFI = 0, TI_PIN, TI_CALL, TI_UNITS, TI_TZ, TI_SCREEN, TI_THEME, TI_SO
        TI_HOME, TI_GEAR, TI_MAIL, TI_WAVE, TI_LIST, TI_CLOUD, TI_SUN, TI_OPEN, TI_VHF, TI_AURORA, TI_ALL, TI_MOON, TI_LINK };
 static volatile bool altJob = false;                    // konum yüksekliği (48_konum.ino)
 static volatile bool vhfJob = false, vhfWxJob = false;   // VHF DX modülü (70_vhfdx.ino)
+static volatile bool fcJob = false;                     // hava durumu (76_hava.ino)
 static volatile bool sstvTxOn = false, sstvTxEnded = false, sstvTxBusy = false;   // SSTV gönderme (ses görevi örnekleri üretir)
 static volatile uint32_t sstvTxCountMs = 0;              // SSTV gönderme geri sayımının bitişi (0: yok)
 // SSTV modülünün (60_sstv.ino) ana dosyadan da kullanılan tanımları: mod tablosu, galeri dizini, gönderme ayarları
@@ -4538,6 +4539,11 @@ static void fetchTask(void*) {
       TileBufLock tbGuard;
       if (tbGuard.locked) vhfWxRun();
     }
+    if (fcJob && !rptReady && !tileInUse) {
+      fcJob = false;
+      TileBufLock tbGuard;
+      if (tbGuard.locked) fcRun();
+    }
     if (meshJob) {
       meshJob = false;
       meshConnect();
@@ -4864,7 +4870,7 @@ bool splitScreen = false;             // true: radar + liste aynı anda (800x480
 // 480x480'de o an gösterilen ekran
 enum { SCR_RADAR = 0, SCR_LIST, SCR_MENU, SCR_WIFI_LIST, SCR_KEYBOARD, SCR_WIFI_RESULT, SCR_TOUCH_TEST,
        SCR_SETTINGS, SCR_LOCATION, SCR_DETAIL, SCR_APRS, SCR_STATION, SCR_BEACON, SCR_MESSAGES, SCR_STATIONS, SCR_DMR, SCR_DMR_ACCOUNT, SCR_SAT,
-       SCR_HOME, SCR_COMMON, SCR_RESET, SCR_SYSINFO, SCR_SAT_INFO, SCR_SAT_PASS, SCR_SAT_PICK, SCR_HAM, SCR_HAM_CLOCK, SCR_HAM_BEACONS, SCR_HAM_BAND, SCR_HAM_SEG, SCR_HAM_RPT, SCR_HAM_RPTMAP, SCR_HAM_RPTINFO, SCR_HAM_PROP, SCR_MSG_VIEW, SCR_MSG_QUICK, SCR_MESH, SCR_MESH_MSG, SCR_MESH_NODES, SCR_MESH_NODE, SCR_MESH_MAP, SCR_MESH_FEED, SCR_SLEEP, SCR_SCREEN_LED, SCR_WIFI, SCR_WIFI_NET, SCR_HAM_TOOLS, SCR_HAM_GRID, SCR_HAM_CALC, SCR_HAM_REF, SCR_SAT_DOPPLER, SCR_WEB, SCR_SOUND, SCR_LOG, SCR_LOG_QSO, SCR_HAM_PREFIX, SCR_HAM_MORSE, SCR_HAM_CWRX, SCR_APRS_WX, SCR_SPOTS, SCR_SPOT, SCR_GPS, SCR_HAM_EMG, SCR_HAM_OPEN, SCR_HAM_DTMF, SCR_METAR, SCR_METAR_LIST, SCR_HAM_LOS, SCR_DXC, SCR_DXC_SPOT, SCR_GPS_SKY, SCR_HAM_AURORA, SCR_HAM_SSTV, SCR_SSTV_GAL, SCR_SSTV_VIEW, SCR_SSTV_SEND, SCR_HAM_VHFDX, SCR_APRS_RF, SCR_THEME, SCR_PROP_MENU, SCR_PROP_ALL, SCR_MOON, SCR_PROP_INFO, SCR_SAT_MAP, SCR_RF_LINKS, SCR_APRS_NET, SCR_APRS_FRIENDS };
+       SCR_HOME, SCR_COMMON, SCR_RESET, SCR_SYSINFO, SCR_SAT_INFO, SCR_SAT_PASS, SCR_SAT_PICK, SCR_HAM, SCR_HAM_CLOCK, SCR_HAM_BEACONS, SCR_HAM_BAND, SCR_HAM_SEG, SCR_HAM_RPT, SCR_HAM_RPTMAP, SCR_HAM_RPTINFO, SCR_HAM_PROP, SCR_MSG_VIEW, SCR_MSG_QUICK, SCR_MESH, SCR_MESH_MSG, SCR_MESH_NODES, SCR_MESH_NODE, SCR_MESH_MAP, SCR_MESH_FEED, SCR_SLEEP, SCR_SCREEN_LED, SCR_WIFI, SCR_WIFI_NET, SCR_HAM_TOOLS, SCR_HAM_GRID, SCR_HAM_CALC, SCR_HAM_REF, SCR_SAT_DOPPLER, SCR_WEB, SCR_SOUND, SCR_LOG, SCR_LOG_QSO, SCR_HAM_PREFIX, SCR_HAM_MORSE, SCR_HAM_CWRX, SCR_APRS_WX, SCR_SPOTS, SCR_SPOT, SCR_GPS, SCR_HAM_EMG, SCR_HAM_OPEN, SCR_HAM_DTMF, SCR_METAR, SCR_METAR_LIST, SCR_HAM_LOS, SCR_DXC, SCR_DXC_SPOT, SCR_GPS_SKY, SCR_HAM_AURORA, SCR_HAM_SSTV, SCR_SSTV_GAL, SCR_SSTV_VIEW, SCR_SSTV_SEND, SCR_HAM_VHFDX, SCR_APRS_RF, SCR_THEME, SCR_PROP_MENU, SCR_PROP_ALL, SCR_MOON, SCR_PROP_INFO, SCR_SAT_MAP, SCR_RF_LINKS, SCR_APRS_NET, SCR_APRS_FRIENDS, SCR_FORECAST, SCR_APRS_PROX };
 int screen = SCR_RADAR;
 static int      msgUnread();                              // okunmamış APRS mesajı (aşağıda tanımlı)
 static uint16_t meshUnread = 0;                           // MESH ekranı kapalıyken gelen mesajlar
@@ -6973,7 +6979,7 @@ static bool selOpen = false;
 // Arka plan bağlantıları DMR modunda da sürer (ekran açılıp kapanınca yeniden bağlanılmaz). DMR modunda
 // iç bellek azalırsa (DMR akışı TLS kullanır, şifreleme iç bellekte çalışır) bu moddan çıkana kadar bekletilir.
 static bool bgLowMem = false;
-static bool aprsActive() { return !wifiSetupActive && (appMode == MODE_APRS || screen == SCR_RF_LINKS || screen == SCR_APRS_NET || screen == SCR_APRS_FRIENDS || (bgAprs && !(appMode == MODE_DMR && bgLowMem))); }
+static bool aprsActive() { return !wifiSetupActive && (appMode == MODE_APRS || screen == SCR_RF_LINKS || screen == SCR_APRS_NET || screen == SCR_APRS_FRIENDS || screen == SCR_APRS_PROX || (bgAprs && !(appMode == MODE_DMR && bgLowMem))); }
 static bool meshActive() { return !wifiSetupActive && (appMode == MODE_MESH || (bgMesh && !(appMode == MODE_DMR && bgLowMem))); }
 
 // Ana döngüden: DMR modunda iç belleği izler; azalırsa arka plan bağlantılarını DMR modu boyunca bekletir
@@ -8142,6 +8148,8 @@ static void aprsDrawStatus() {
       color = uiRgb(255, 60, 60);
     } else if (friendMapNote(buf, sizeof(buf))) {       // arkadaş uyarısı (74_arkadas.ino)
       color = TFT_CYAN;
+    } else if (pxMapNote(buf, sizeof(buf))) {           // yaklaşma alarmı (77_yakinlik.ino)
+      color = TFT_CYAN;
     } else {
       snprintf(buf, sizeof(buf), " APRS-IS online: %d stations, %lu packets", stationCount, (unsigned long)aprsPackets);
       color = uiRgb(0, 255, 35);
@@ -8341,6 +8349,7 @@ static void aprsHandleLine(const char* line, uint32_t now) {
   axLine(line, true);                                   // PHG, frekans, bülten, telemetri (73_aprs_ag.ino)
   vhfAprsLine(line);                                    // VHF DX: aktarıcısız uzak duyum tropo işaretidir
   friendLine(line, true, false);                        // arkadaş uyarısı (74_arkadas.ino)
+  pxLine();                                             // yaklaşma alarmı (77_yakinlik.ino)
 }
 
 // Konum işaretini (ve varsa durum yazısını) ağa gönderir
@@ -12032,10 +12041,7 @@ static void drawHamClock() {
   clockLastMapMin = (now > 1700000000) ? (uint32_t)(now / 60) : 0;
   drawHamClockMap();
   drawHamClockTick();
-  lcd.setTextSize(1);
-  lcd.setTextColor(greenDim, TFT_BLACK);
-  lcd.setTextDatum(top_center);
-  lcd.drawString("dark: night - yellow dot: sun overhead - cross: your location", 240, 396);
+  fcClockLine();                                        // hava ya da harita açıklaması (76_hava.ino)
   uiButton(SET_BACK_X, 410, SET_BACK_W, 56, "BACK", false);
 }
 
@@ -13842,6 +13848,7 @@ static void hamTap(int x, int y) {
       break;
     case SCR_HAM_CLOCK:                                 // (saat HOME ekranından açılır)
       if (y >= 404) showScreen(SCR_HOME);
+      else fcClockTap(x, y);                            // hava satırı: hava sayfası (76_hava.ino)
       break;
     case SCR_HAM_BEACONS:
       if (y >= 404) showScreen(SCR_HAM);
@@ -18099,26 +18106,33 @@ static void badgeService(uint32_t now) {
   }
   lastA = a;
   lastM = m;
-  const int key = a * 1000 + m + (aprsState == APRS_ONLINE ? 1000000 : 0) + (meshState == MESH_ONLINE ? 2000000 : 0) + (emgActive ? 4000000 : 0) + friendBadgeKey();
+  const int key = a * 1000 + m + (aprsState == APRS_ONLINE ? 1000000 : 0) + (meshState == MESH_ONLINE ? 2000000 : 0) + (emgActive ? 4000000 : 0) + friendBadgeKey() + fcBadgeKey() + pxBadgeKey();
   if (key == uiBadgeKey) return;
   if (screen == SCR_HOME) { uiBadgeKey = key; drawHomeCounts(); return; }
   if (uiTitledScreen != screen) return;                 // başlıksız sayfa: köşesi başka işte
   uiBadgeKey = key;
-  char t[24], fr[24];
-  bool frOn = friendBadge(fr, sizeof(fr));                // arkadaş uyarısı: ilk boş satıra (74_arkadas.ino)
+  char t[24];
+  // İsteğe bağlı yazılar, sırayla boş satırlara: arkadaş, yaklaşan istasyon, yıldırım (74 / 77 / 76)
+  char opt[3][24];
+  uint16_t optC[3];
+  int optN = 0;
+  if (friendBadge(opt[optN], sizeof(opt[0]))) optC[optN++] = TFT_CYAN;
+  if (pxBadge(opt[optN], sizeof(opt[0])))     optC[optN++] = TFT_CYAN;
+  if (fcBadge(opt[optN], sizeof(opt[0])))     optC[optN++] = TFT_YELLOW;
+  int optI = 0;
   lcd.setTextDatum(top_left);
   lcd.setTextSize(1);
   lcd.setTextPadding(100);
   lcd.setTextColor(emgActive ? uiRgb(255, 60, 60) : (uint16_t)TFT_YELLOW, TFT_BLACK);
   if (emgActive) snprintf(t, sizeof(t), "SOS %s", emgCall);             // acil durum, mesaj sayısının yerine
   else if (a > 0) snprintf(t, sizeof(t), "APRS %d", a > 99 ? 99 : a);
-  else if (frOn) { snprintf(t, sizeof(t), "%s", fr); lcd.setTextColor(TFT_CYAN, TFT_BLACK); frOn = false; }
+  else if (optI < optN) { snprintf(t, sizeof(t), "%s", opt[optI]); lcd.setTextColor(optC[optI], TFT_BLACK); optI++; }
   else t[0] = 0;
   lcd.drawString(t, 12, 12);
   lcd.setTextPadding(100);
   lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
   if (m > 0) snprintf(t, sizeof(t), "MESH %d", m > 99 ? 99 : m);
-  else if (frOn) { snprintf(t, sizeof(t), "%s", fr); lcd.setTextColor(TFT_CYAN, TFT_BLACK); }
+  else if (optI < optN) { snprintf(t, sizeof(t), "%s", opt[optI]); lcd.setTextColor(optC[optI], TFT_BLACK); optI++; }
   else t[0] = 0;
   lcd.drawString(t, 12, 24);
   lcd.setTextPadding(0);
@@ -18311,12 +18325,19 @@ static void drawHomeStatus() {
   lcd.setTextSize(1);
   lcd.setTextColor(green, TFT_BLACK);
   if (t > 1700000000 && localtime_r(&t, &tmv)) {
-    snprintf(buf, sizeof(buf), "%02d.%02d.%04d  %02d:%02d:%02d   %.16s   %s", tmv.tm_mday, tmv.tm_mon + 1, tmv.tm_year + 1900, tmv.tm_hour, tmv.tm_min, tmv.tm_sec,
-             homeName, cfgCall[0] ? cfgCall : "no callsign");
+    char wx[40];
+    fcHomeText(wx, sizeof(wx));                         // hava durumu (76_hava.ino; yoksa boş)
+    snprintf(buf, sizeof(buf), "%02d.%02d.%04d  %02d:%02d:%02d   %s%s%.16s   %s", tmv.tm_mday, tmv.tm_mon + 1, tmv.tm_year + 1900, tmv.tm_hour, tmv.tm_min, tmv.tm_sec,
+             fcStormNow(nullptr) ? "" : wx, fcStormNow(nullptr) || !wx[0] ? "" : "   ", homeName, cfgCall[0] ? cfgCall : "no callsign");
     lcd.drawString(buf, 240, 432);
   }
-  lcd.setTextColor(greenDim, TFT_BLACK);
-  lcd.drawString("HamDeck ESP32  v" FW_VERSION, 240, 452);     // (5.30: eski adı EVBoard AirRadar)
+  if (fcStormNow(nullptr)) {                            // yıldırım: sürüm yazısının yerine
+    lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
+    lcd.drawString("THUNDERSTORM NEAR - disconnect antennas (HAM RADIO > PROPAGATION > WEATHER)", 240, 452);
+  } else {
+    lcd.setTextColor(greenDim, TFT_BLACK);
+    lcd.drawString("HamDeck ESP32  v" FW_VERSION, 240, 452);     // (5.30: eski adı EVBoard AirRadar)
+  }
 }
 
 // APRS ve MESH kutularının sağ üst köşesi: okunmamış mesaj sayısı, bağlıysa "ON", acil durumda "SOS"
@@ -18561,6 +18582,8 @@ static void showScreen(int id) {
   else if (id == SCR_RF_LINKS)   drawRfLinks();
   else if (id == SCR_APRS_NET)   drawAprsNet();
   else if (id == SCR_APRS_FRIENDS) drawFriends();
+  else if (id == SCR_FORECAST)   drawForecast();
+  else if (id == SCR_APRS_PROX)  drawProx();
   else if (id == SCR_HAM_TOOLS)  drawHamTools();
   else if (id == SCR_HAM_GRID)   drawHamGrid();
   else if (id == SCR_HAM_CALC)   drawHamCalc();
@@ -19388,6 +19411,14 @@ static void handleTap(int x, int y) {
       friendTap(x, y);                                    // 74_arkadas.ino
       break;
 
+    case SCR_FORECAST:
+      forecastTap(x, y);                                  // 76_hava.ino
+      break;
+
+    case SCR_APRS_PROX:
+      proxTap(x, y);                                      // 77_yakinlik.ino
+      break;
+
     case SCR_DMR_ACCOUNT:
       if (inRect(x, y, SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H)) {
         showScreen(SCR_SETTINGS);
@@ -19864,6 +19895,8 @@ void loop() {
   ledService(now);
   emgService(now);
   friendService(now);
+  fcService(now);                                       // hava durumu, yıldırım uyarısı (76_hava.ino)
+  pxService(now);                                       // yaklaşma alarmı (77_yakinlik.ino)
   acEmgService(now);
   webService();
   morseService();
@@ -19972,6 +20005,8 @@ void loop() {
     else if (screen == SCR_RF_LINKS) rfLinksTick();
     else if (screen == SCR_APRS_NET) aprsNetTick();
     else if (screen == SCR_APRS_FRIENDS) friendTick();
+    else if (screen == SCR_APRS_PROX) pxTick();
+    if (screen == SCR_FORECAST || screen == SCR_HAM_CLOCK) fcTick();
     if (screen == SCR_HOME) drawHomeStatus();
     if (screen == SCR_MESH) { drawMeshStatus(); if (meshDirty) drawMeshRows(); }
     else if (screen == SCR_MESH_NODES && meshDirty) { meshDirty = false; drawMeshNodes(); }
