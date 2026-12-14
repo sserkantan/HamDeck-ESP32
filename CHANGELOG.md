@@ -2,6 +2,56 @@
 
 Yeni sürümler üstte. Sürüm numarası cihazda HOME ekranının altında (ve HOME > SETTINGS > SYS INFO sayfasında) yazar.
 
+## 5.36.0
+- **VHF / UHF OPENINGS: sayfalı liste.** Liste şimdiye kadar yalnızca sayfaya sığan ilk üç açılışı gösteriyordu; cihazın sakladığı 12 kaydın gerisi görünmüyordu, sayfa çevirme de yoktu. Satırlar sıkıştırıldı: sayfa başına **beş açılış** ve yeni **PAGE** düğmesi (ör. `PAGE 1/3`).
+  - Her satırda: ne zaman ve türü, size uzaklık ve yön; en uzun yol ve iki istasyonun ülkesi; yakınındaki il ve kare, kaç yol daha olduğu, aynı yolun kaç kez daha bildirildiği.
+  - Alt düğmeler dört oldu: BACK, PAGE, ALERT, UPDATE.
+  - Durum satırı artık kaç açılış olduğunu ve yalnızca kendi karenizin okunduğunu yazar (ör. `grid KM KN only - 11 openings`). Cihaz, APRS-Agent'ın dünya akışını değil, ev konumunuzun karesini (ve sınıra yakınsa komşusunu) okur; bu değişmedi.
+- **Açılış ayrıntısı (yeni sayfa):** listede bir satıra dokununca açılır. Açılışın bütün yolları (en çok dört): gönderen > duyan igate, km; her istasyonun ülkesi ve yeri.
+  - **İstasyonun yeri** yalnızca cihaz o istasyonu APRS'te duyduysa yazılır: Maidenhead karesi, 80 km içindeyse il, size uzaklık ve yön (ör. `FROM YM4SRC (Turkey): KM56iv near Antalya, 388 km SSW of you`). Duymadıysa `position not known to this device` yazar; yer tahmin edilmez. Akışta istasyon konumu yoktur, yalnızca çağrı işareti ve km vardır.
+  - **PREV / NEXT** ile öteki açılışlara geçilir; **BACK** listeyi o açılışın sayfasında açar. Ayrıntı açıkken de liste 30 dakikada bir yenilenir; gösterilen açılış akıştan çıktıysa listeye dönülür.
+  - Çağrı işareti olmayan adlara (ör. `VEGAS`) artık ülke yazılmaz.
+- Yeni veri kaynağı ya da ek istek yok: aynı akış, aynı sıklık.
+- **Kılavuz:** APRS MENU'deki NETWORK, FRIENDS ve PROXIMITY anlatımı 9. bölümde (HAM RADIO > PROPAGATION) duruyordu; 5. bölüme (APRS haritası) kendi başlıklarıyla taşındı. RF LINKS anlatımı PROPAGATION'da kaldı (o sayfa oradan da açılır), iki yer birbirine bağlantı verir.
+- Kod: sayfalar `68_acilimlar.ino` dosyasına taşındı (yeni). Simülasyon: 1429 denetim geçti (31'i yeni), iki koşu birebir aynı. ESP32-S3 derlemesi bu ortamda yapılamadı. Kartta henüz denenmedi.
+
+## 5.35.1
+- **Düzeltme (PROPAGATION > ALL VIEW):** sayfa açıkken güneş verisi yenilenmeye başlayınca INDICES sayfası ALL VIEW'in üstüne çiziliyordu: başlık "PROPAGATION" oluyor, panellerin arasında yazı kırıntıları kalıyor, altta UPDATE ve BACK düğmeleri beliriyordu. Görünen BACK düğmesi çalışmıyordu, çünkü dokunma ALL VIEW'in ortadaki BACK alanını bekliyordu.
+  - Hata 5.25.0'dan beri vardı; veri yokken ya da 30 dakikadan eskiyken ALL VIEW açılınca (sayfa döngüsünde de) ortaya çıkıyordu. Kartta fark edildi (2026-12-14).
+  - Simülasyon bu hatayı kaçırmıştı: denetim BACK'in ortasına dokunuyor, ekrandaki görüntüye bakmıyordu. Artık düğmelerin çizildiği yer de denetleniyor.
+- Simülasyon: 1398 denetim geçti (5'i yeni; yeni denetimler eski kodla 2 hata veriyor, düzeltmeyle geçiyor). ESP32-S3 derlemesi bu ortamda yapılamadı. Düzeltme kartta henüz denenmedi.
+
+## 5.35.0
+- **DX CLUSTER: defterinize göre yeni ülke ve yeni bant.** Spotun ülkesi cihazdaki defterde (LOGBOOK) hiç yoksa satır eflatun olur ve ülke adının önünde `NEW` yazar; ülke defterde var ama o bantta yoksa satır açık mavi olur ve `NEW BAND` yazar.
+  - Yeni düğme **NEW:** yalnızca bu iki tür spotu gösterir; BANDS ve MODES süzgeçleriyle birlikte kullanılabilir. Kalıcı değildir, yeniden başlatınca kapalıdır.
+  - Spot ayrıntısında ülke adı aynı renkte, altta açıklama: `NEW COUNTRY: no QSO with Brazil in your LOGBOOK`, `NEW BAND: Australia is in your LOGBOOK, but not on 17m` ya da o istasyonla defterde kaç görüşme olduğu.
+  - Defter boşsa hiçbir spot işaretlenmez (hepsi yeni olurdu). Defter değişince (ekleme, silme, düzeltme) sayım kendiliğinden yenilenir.
+  - Ülke, cihazdaki önek tablosundan bulunur; LOGBOOK > STATS'taki "countries" sayısıyla aynı kuraldır. DXCC listesinin tamamı değildir: tabloda ayrı satırı olmayan bölgeler bağlı oldukları ülkeyle sayılır, özel çağrı işaretlerinde yanılabilir. Onay (QSL / LoTW) durumu bilinmez; işaret yalnızca "defterde var / yok" demektir. İnternetten yeni bir şey istenmez.
+- **WATCH listesinde yorum sözcüğü:** listeye çağrı işareti ve önekin yanında `?` ile başlayan sözcükler yazılabilir (ör. `TA,3Y0,?IOTA,?SES,?SPECIAL_EVENT`). Sözcük spotun yorumunda geçerse satır altın sarısı olur ve uyarı tonu çalar.
+  - Büyük / küçük harf ayrılmaz; yalnızca ayrı duran sözcük sayılır (`?SES`, "SESSION" içindekine uymaz). Alt çizgi boşluk yerine geçer. Tek harfli sözcükler yok sayılır.
+  - Yalnızca DX CLUSTER'da geçerlidir; POTA / SOTA listesi eskisi gibi yalnızca çağrı işaretine bakar.
+- DX CLUSTER'da düğme sırası altı düğme oldu (BANDS, MODES, RBN, NEW, WATCH, HOST). RBN açıkken düğme artık `RBN ON` yazmaz, dolu renkte görünür.
+- **Düzeltmeler:**
+  - DX CLUSTER listesi boşken çıkması gereken yazı ("waiting for spots...", "no spots match the filter") hiç görünmüyordu: alttaki boş satırlar çizilirken siliniyordu.
+  - WATCH uyarısının "aynı istasyonu 10 dakika içinde yeniden çalma" belleği, 16. kayıtta boş yer varken eski bir kaydı siliyordu.
+  - Kılavuz: WATCH listesi web panelinden girilemez ve boşlukla ayrılamaz (yalnızca virgül); yanlış yazılmıştı.
+- Bu adımda yapılmayanlar: "yakınımda duyulanlar" süzgeci (ülke koordinatı gerekir) ve AD1C `cty.dat` dosyası. country-files.com otomatik erişime kapalı olduğu için kullanım koşulları okunamadı; okunana kadar dosya projeye alınmaz.
+- Kod: `69_dx_yeni_ulke.ino` (yeni); WATCH ve DX CLUSTER ana dosyada. Simülasyon: 1393 denetim geçti (45'i yeni), iki koşu birebir aynı. ESP32-S3 derlemesi bu ortamda yapılamadı (GitHub'daki otomatik denetim derler).
+- **Kart denemesi (2026-12-14, proje sahibi):** 5.31.0–5.35.0 ile gelen özellikler (arkadaş uyarısı, hava durumu, yaklaşma alarmı, X-ışını, iyonosonda, DX CLUSTER ekleri) kartta denendi; "çalışıyor" olarak bildirildi. APRS RF DECODER gerçek telsiz sesiyle denenemedi. Hız, renklerin ayrılması ve yanlış ülke gösteren çağrı işaretleri için ayrıca bir gözlem bildirilmedi.
+
+## 5.34.0
+- **X-ışını patlaması (PROPAGATION > INDICES):** bant tablosunun altında GOES uydusunun ölçtüğü X-ışını sınıfı ve son patlama (ör. `X-RAY B4.6 04:49 UTC - last flare C9.7 19:53 UTC`).
+  - **M5 ve üstünde** satır kırmızı olur: "HF fade-out likely, sunlit side" ve sizde gündüz mü gece mi olduğu; PROPAGATION'daki INDICES kutusu sarıya döner. M1–M4 için sarı, daha hafif bir not.
+  - Uyarı yalnızca ölçüm son bir saatin içindeyse verilir. Veri öteki göstergelerle birlikte 30 dakikada bir yenilenir (NOAA SWPC'ye sayfa başına bir küçük dosya daha).
+  - Sayfadaki veri 90 dakikadan eskiyse en alttaki "downloaded ... min ago" satırı sarı olur.
+- **İyonosonda ve NVIS (PROPAGATION > IONOSONDE, dokuzuncu kutu):** yakındaki iyonosondaların ölçtüğü foF2 (kritik frekans) ve MUF (3000 km) değerlerinden yakın mesafe için bant önerisi.
+  - Değerler 1500 km içindeki iyonosondaların uzaklığa göre ağırlıklı ortalamasıdır; 3 saatten eski ya da güvenilmez ölçümler kullanılmaz. Yakında taze ölçüm yoksa en yakın taze istasyon "rough guide only" notuyla gösterilir.
+  - **NVIS:** 0–400 km için en uygun bant (ör. `NVIS: 60 m (ALSO 80 m)`). **Bant kutuları** 160 m–10 m: `NVIS` yakın mesafeye açık, `DX` yalnızca uzak mesafe, `--` MUF'un üstünde, `abs` gündüz emiliminde.
+  - **LUF est.** güneş yüksekliği, SFI ve Kp'den kaba bir tahmindir, ölçüm değildir. Altta en yakın altı iyonosondanın listesi.
+  - Veri yalnızca bu sayfa açıkken, 30 dakikada bir alınır.
+  - **Veri kaynağı ve lisans:** ölçümler GIRO'ya aittir (CC BY-NC-SA 4.0: eğitim ve ticari olmayan kullanım, kaynak gösterme) ve prop.kc2g.com tarafından yayımlanır; kaynak sayfada yazar. Proje ticari olmadığı ve eğitim amaçlı geliştirildiği için sayfa açıktır (proje sahibinin kararı). Ticari bir kullanımda `KC2G_API_ALLOWED 0` ile derlenir; o zaman cihaz servise hiç bağlanmaz.
+- Kod: X-ışını ana dosyada, iyonosonda `71_iyonosonda.ino` dosyasında. Simülasyon: 1348 denetim geçti (37'si yeni). ESP32-S3 derlemesi bu ortamda yapılamadı (GitHub'daki otomatik denetim derler). Kartta henüz denenmedi.
+
 ## 5.33.0
 - **Yaklaşma alarmı (APRS MENU > NETWORK > PROXIMITY):** herhangi bir APRS istasyonu konumunuza ayarladığınız uzaklıktan daha yakına **girince** uyarı; listede olması gerekmez.
   - **RADIUS** 1 / 2 / 5 / 10 / 20 / 50 km, **REPEAT AFTER** 10 / 30 / 60 / 120 dakika, **MOVING ONLY** (yalnızca 5 km/h ve üstünde gidenler), **ALERT** OFF / SOUND / SILENT. **Varsayılan OFF.**

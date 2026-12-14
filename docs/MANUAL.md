@@ -1,6 +1,6 @@
 # User manual
 
-For HamDeck ESP32 (formerly EVBoard AirRadar) v5.33.0. Button and row names are written as they appear on the screen.
+For HamDeck ESP32 (formerly EVBoard AirRadar) v5.36.0. Button and row names are written as they appear on the screen.
 
 [Home](../README.en.md) · [Türkçe kılavuz](KULLANIM.md) · [Changelog](../CHANGELOG.md)
 
@@ -309,6 +309,59 @@ On the APRS map, MENU > the **RF DECODER** tile. Tune your radio to 144.800 MHz 
 <td align="center"><img src="img/manual/aprs-rf.png" width="240" alt="APRS RF decoder"><br>RF DECODER</td>
 </tr></table>
 
+### NETWORK: the APRS network (version 5.29)
+
+On the APRS map, the MENU > **NETWORK** tile collects what can be learnt about the network from APRS packets. While the page is open the device connects to APRS-IS.
+
+| Tile | What it shows |
+|---|---|
+| RF LINKS | Who heard whom directly (described in section 9, under [PROPAGATION](#propagation)) |
+| DIGIPEATERS | Digipeaters and gates: packets carried in the last hour, stations heard directly, longest link, last heard. One that has been quiet for over an hour is written `SILENT` in yellow. On top, how many relays the packets went through. Tap a row for that station's links |
+| MY PACKETS | The path of packets sent by radio under your call sign (any SSID): sender > relays > gate. What the device sends over the internet is not shown |
+| FREQUENCIES | Repeaters and stations that announce a frequency in their APRS packet (frequency, shift, tone), nearest first. Tap a row for the station page |
+| BULLETINS | Announcements addressed to everyone (BLN...), newest first. Shown: those whose sender is on your map or in your own country |
+| TELEMETRY | Stations sending telemetry (battery voltage, temperature...). Tap a row for the five channels and a graph of the last measurements |
+| FRIENDS | Friend alert (version 5.31): a sound when one of your chosen call signs is heard (below) |
+| PROXIMITY | Proximity alert (version 5.33): a warning when any station comes near your location (below) |
+
+The station page has new rows too: **PHG** (power, antenna height, gain and expected range; a rough flat-terrain estimate), **FREQUENCY** and **TELEMETRY** (tap for the graph page). On the map the white line and ring ahead of a moving station is its estimated present position from speed and course; with the RF LINKS layer on, a coverage circle is drawn for stations that report PHG; with callsign labels on, weather stations show their temperature. The `xPHG` column in RF LINKS tells how many times the expected range of the two ends a link is.
+
+<table><tr>
+<td align="center"><img src="img/manual/aprs-network.png" width="220" alt="NETWORK"><br>NETWORK</td>
+<td align="center"><img src="img/manual/aprs-digipeaters.png" width="220" alt="Digipeaters"><br>DIGIPEATERS</td>
+<td align="center"><img src="img/manual/aprs-telemetry.png" width="220" alt="Telemetry"><br>TELEMETRY</td>
+</tr></table>
+
+### FRIENDS: friend alert (version 5.31)
+
+MENU > NETWORK > **FRIENDS** watches up to 8 call signs. When one is heard on APRS (for the first time, or after 30 minutes of silence) the device plays a short sound, wakes the screen if it is off and shows who was heard.
+
+- Tap an empty row and type the call sign. `TA1ABC` covers every SSID (TA1ABC-7, TA1ABC-9...); `TA1ABC-9` only that SSID. `X` on the right removes a row.
+- Each row shows when it was last heard, distance and bearing, how it was heard (`radio, gate ...`: a gate heard it by radio; `internet`; `heard by this device (RF DECODER)`) and under which SSID. Rows heard in the last 30 minutes are blue. Tap a row for the station page.
+- Where the alert shows: `FRIEND TA1ABC-7` in the top left corner of titled pages, `FRIEND` on the APRS tile of HOME, distance and bearing in the status line of the APRS map; on the map, a blue double ring around the stations in the list. The note goes away when you open FRIENDS or that station's page, or after 10 minutes.
+- **ALERT:** `SOUND` (sound and wake the screen), `SILENT` (screen only), `OFF`. Volume and quiet hours follow SETTINGS > SOUND.
+- Outside APRS mode it works only with **APRS SETTINGS > STAY CONNECTED** on. With the RF DECODER open, packets decoded from the microphone count too. Packets sent by this device under its own call sign never alert.
+- The list can also be edited in the web panel (APRS FRIEND ALERT) and is part of the backup. The last-heard information is lost at power-off.
+
+<table><tr>
+<td align="center"><img src="img/manual/aprs-friends.png" width="220" alt="Friend alert"><br>FRIENDS</td>
+<td align="center"><img src="img/manual/aprs-friend-badge.png" width="220" alt="Corner note"><br>corner note</td>
+</tr></table>
+
+### PROXIMITY: proximity alert (version 5.33)
+
+MENU > NETWORK > **PROXIMITY** warns when any station, in a list or not, **comes** closer to your location than the distance you set.
+
+- **RADIUS:** 1, 2, 5 (default), 10, 20 or 50 km. **REPEAT AFTER:** the same station does not warn again before this time has passed (10, 30, 60, 120 minutes), for positions that hop back and forth over the edge. **MOVING ONLY:** when on, only stations that report a speed of 5 km/h or more count. **ALERT:** OFF (default), SOUND (sound + wakes the screen), SILENT (on screen only). Tap a row to change it; it is stored.
+- "Comes closer" means its last known position was outside and the new one is inside. A station seen for the first time already inside warns only if it is moving, so the fixed digipeaters, gates and home stations around you do not set off a flood of warnings when the device starts.
+- Your own call sign (any SSID), objects and items never count.
+- Where it shows: `NEAR TA1ABC-9` in the top left corner of titled pages, distance, bearing and speed in the status line of the APRS map. The note goes away when you open PROXIMITY or that station's page, or after 10 minutes. The last five warnings are listed at the bottom of the page; tap a row for the station page.
+- Outside APRS mode it needs APRS SETTINGS > STAY CONNECTED on. Packets from the RF DECODER count too. Volume and quiet hours follow SETTINGS > SOUND. With the alert off no station is watched.
+
+<table><tr>
+<td align="center"><img src="img/manual/aprs-proximity.png" width="220" alt="Proximity alert"><br>PROXIMITY</td>
+</tr></table>
+
 ## 6. APRS messages
 
 The envelope icon on the map, or MENU > MESSAGES. The last 35 messages are stored in NVS and survive power-off.
@@ -550,7 +603,7 @@ The repeater data is compiled from volunteer-maintained lists and has not been v
 
 ### PROPAGATION
 
-The PROPAGATION tile first opens a page of tiles: **ALL VIEW** (a summary of everything), **INDICES** (solar and geomagnetic indicators, the HF band table), **OPENINGS**, **VHF DX**, **AURORA**, **MOON / EME**, **RF LINKS** and **WEATHER**. The small text under each tile shows the current state (for example `SFI 148  Kp 5.3`, `6 m OPEN`); the OPENINGS tile turns yellow when there is an opening near you. The empty tiles are for pages to come.
+The PROPAGATION tile first opens a page of tiles: **ALL VIEW** (a summary of everything), **INDICES** (solar and geomagnetic indicators, the HF band table), **OPENINGS**, **VHF DX**, **AURORA**, **MOON / EME**, **RF LINKS**, **WEATHER** and **IONOSONDE**. The small text under each tile shows the current state (for example `SFI 148  Kp 5.3`, `6 m OPEN`); the OPENINGS tile turns yellow when there is an opening near you.
 
 <table><tr>
 <td align="center"><img src="img/manual/prop-menu.png" width="240" alt="Propagation tiles"><br>PROPAGATION</td>
@@ -570,11 +623,23 @@ The PROPAGATION tile first opens a page of tiles: **ALL VIEW** (a summary of eve
 
 **INDICES:** Solar flux (10.7 cm), the planetary K index with a three-day chart, solar wind speed and the magnetic field (Bz, Bt). The data comes from NOAA SWPC and is refreshed every 30 minutes while the page is open. Directly below the Kp chart is an **80m–10m Day/Night HF Band Condition Matrix** (colour-coded `POOR` / `FAIR` / `GOOD` badges derived from SFI, Kp and Bz). The bottom buttons are UPDATE, OPENINGS, AURORA, BACK. The band matrix and comments are rules of thumb based on these indicators, not a forecast.
 
-The **OPENINGS** tile shows VHF/UHF openings (version 5.10). The source is TA3HX's [APRS-Agent](https://aprsagent.com) service, which reports paths where an igate hears a station on 144.800 directly from unusually far away compared with its own history (tropo, sporadic E). Each opening gives when it happened, the service's automated reading (e.g. tropo/medium), its distance and direction from you (e.g. 637 km SSE), the nearest province and the Maidenhead square, then the paths: sending station > igate that heard it, distance, and the two countries beside it (e.g. Turkey > Cyprus). A path reported again and again is shown once. Your home square and, if you are near its edge, the neighbouring square are fetched and merged together (keeping the newest 12 events). **ALERT** (OFF / 300 / 1000 / ANY): a sound when a new opening is reported within that distance (quiet hours apply; the same path does not ring again within 7 days). With the alert on the feed is read every 30 minutes, with it off only while the page is open. If there was a nearby opening in the last three hours, the PROPAGATION tile under HAM RADIO says "VHF OPENING NOW" in yellow. The feed is used with TA3HX's permission.
+**X-ray flares** (version 5.34): the line under the band table shows the solar X-ray class measured by the GOES satellite and the latest flare (e.g. `X-RAY B4.6 04:49 UTC - last flare C9.7 19:53 UTC`). The class letters run A, B, C, M, X from weak to strong, each ten times the one before.
+
+- **M5 and above** (R2 and above on the NOAA scale): the line turns red, reads `HF fade-out likely, sunlit side` and adds whether it is day or night where you are; the INDICES tile on the PROPAGATION page turns yellow. A flare weakens or cuts HF on the **daylit side** of the Earth for minutes, up to about an hour for a strong one; the night side is not affected.
+- **M1–M4** (R1): yellow, a milder note.
+- The warning is given only while the measurement is less than an hour old. The data is refreshed with the other indicators every 30 minutes, so short flares can be missed; tap UPDATE for the current state.
+- When the data on the page is more than 90 minutes old the bottom line `downloaded ... min ago` turns yellow.
+
+The **OPENINGS** tile shows VHF/UHF openings (version 5.10). The source is TA3HX's [APRS-Agent](https://aprsagent.com) service, which reports paths where an igate hears a station on 144.800 directly from unusually far away compared with its own history (tropo, sporadic E). Each row gives when it happened, the service's automated reading (e.g. tropo/medium), its distance and direction from you (e.g. 637 km SSE), the longest path (sending station > igate that heard it, distance) with the two countries (e.g. Turkey > Cyprus), and below it the nearest province and the Maidenhead square and how many more paths there are. A path reported again and again is shown once, with the number of earlier reports beside it. There are five openings per page; **PAGE** goes to the other pages (version 5.36; before that only the first three were visible). The device does not read the world feed: it reads your home square and, if you are near its edge, the neighbouring square, and merges them (keeping the newest 12 events); the status line says so, e.g. `grid KM KN only`.
+
+**Opening details** (version 5.36): tapping a row opens all paths of that opening (at most four). Each path gives the country and the place of the sender and of the igate. A place is known only when this device has heard that station on APRS: the Maidenhead locator, the province if within 80 km, distance and direction from you (e.g. `FROM YM4SRC (Turkey): KM56iv near Antalya, 388 km SSW of you`). Otherwise it says `position not known to this device`; the feed carries no station positions and nothing is guessed. **PREV / NEXT** step through the openings, **BACK** returns to the list.
+
+ **ALERT** (OFF / 300 / 1000 / ANY): a sound when a new opening is reported within that distance (quiet hours apply; the same path does not ring again within 7 days). With the alert on the feed is read every 30 minutes, with it off only while the page is open. If there was a nearby opening in the last three hours, the PROPAGATION tile under HAM RADIO says "VHF OPENING NOW" in yellow. The feed is used with TA3HX's permission.
 
 <table><tr>
 <td align="center"><img src="img/manual/ham-propagation.png" width="240" alt="Propagation indices"><br>INDICES</td>
 <td align="center"><img src="img/manual/ham-openings.png" width="240" alt="Openings"><br>OPENINGS</td>
+<td align="center"><img src="img/manual/ham-opening-detail.png" width="240" alt="Opening details"><br>Opening details</td>
 </tr></table>
 
 The **AURORA** tile (version 5.17) shows the aurora situation. The data is NOAA SWPC's 1-minute Kp estimate, refreshed every 10 minutes while the page is open.
@@ -590,57 +655,10 @@ The **AURORA** tile (version 5.17) shows the aurora situation. The data is NOAA 
 <td align="center"><img src="img/manual/ham-aurora.png" width="240" alt="Aurora"><br>AURORA</td>
 </tr></table>
 
-**NETWORK** (in the APRS MENU; version 5.29) collects what can be learnt about the network from APRS packets. While the page is open the device connects to APRS-IS.
-
-| Tile | What it shows |
-|---|---|
-| RF LINKS | Who heard whom directly (described below) |
-| DIGIPEATERS | Digipeaters and gates: packets carried in the last hour, stations heard directly, longest link, last heard. One that has been quiet for over an hour is written `SILENT` in yellow. On top, how many relays the packets went through. Tap a row for that station's links |
-| MY PACKETS | The path of packets sent by radio under your call sign (any SSID): sender > relays > gate. What the device sends over the internet is not shown |
-| FREQUENCIES | Repeaters and stations that announce a frequency in their APRS packet (frequency, shift, tone), nearest first. Tap a row for the station page |
-| BULLETINS | Announcements addressed to everyone (BLN...), newest first. Shown: those whose sender is on your map or in your own country |
-| TELEMETRY | Stations sending telemetry (battery voltage, temperature...). Tap a row for the five channels and a graph of the last measurements |
-| FRIENDS | Friend alert (version 5.31): a sound when one of your chosen call signs is heard (below) |
-| PROXIMITY | Proximity alert (version 5.33): a warning when any station comes near your location (below) |
-
-The station page has new rows too: **PHG** (power, antenna height, gain and expected range; a rough flat-terrain estimate), **FREQUENCY** and **TELEMETRY** (tap for the graph page). On the map the white line and ring ahead of a moving station is its estimated present position from speed and course; with the RF LINKS layer on, a coverage circle is drawn for stations that report PHG; with callsign labels on, weather stations show their temperature. The `xPHG` column in RF LINKS tells how many times the expected range of the two ends a link is.
-
-<table><tr>
-<td align="center"><img src="img/manual/aprs-network.png" width="220" alt="NETWORK"><br>NETWORK</td>
-<td align="center"><img src="img/manual/aprs-digipeaters.png" width="220" alt="Digipeaters"><br>DIGIPEATERS</td>
-<td align="center"><img src="img/manual/aprs-telemetry.png" width="220" alt="Telemetry"><br>TELEMETRY</td>
-</tr></table>
-
-**FRIENDS** (friend alert, version 5.31) watches up to 8 call signs. When one is heard on APRS (for the first time, or after 30 minutes of silence) the device plays a short sound, wakes the screen if it is off and shows who was heard.
-
-- Tap an empty row and type the call sign. `TA1ABC` covers every SSID (TA1ABC-7, TA1ABC-9...); `TA1ABC-9` only that SSID. `X` on the right removes a row.
-- Each row shows when it was last heard, distance and bearing, how it was heard (`radio, gate ...`: a gate heard it by radio; `internet`; `heard by this device (RF DECODER)`) and under which SSID. Rows heard in the last 30 minutes are blue. Tap a row for the station page.
-- Where the alert shows: `FRIEND TA1ABC-7` in the top left corner of titled pages, `FRIEND` on the APRS tile of HOME, distance and bearing in the status line of the APRS map; on the map, a blue double ring around the stations in the list. The note goes away when you open FRIENDS or that station's page, or after 10 minutes.
-- **ALERT:** `SOUND` (sound and wake the screen), `SILENT` (screen only), `OFF`. Volume and quiet hours follow SETTINGS > SOUND.
-- Outside APRS mode it works only with **APRS SETTINGS > STAY CONNECTED** on. With the RF DECODER open, packets decoded from the microphone count too. Packets sent by this device under its own call sign never alert.
-- The list can also be edited in the web panel (APRS FRIEND ALERT) and is part of the backup. The last-heard information is lost at power-off.
-
-<table><tr>
-<td align="center"><img src="img/manual/aprs-friends.png" width="220" alt="Friend alert"><br>FRIENDS</td>
-<td align="center"><img src="img/manual/aprs-friend-badge.png" width="220" alt="Corner note"><br>corner note</td>
-</tr></table>
-
-**PROXIMITY** (proximity alert, version 5.33) warns when any station, in a list or not, **comes** closer to your location than the distance you set.
-
-- **RADIUS:** 1, 2, 5 (default), 10, 20 or 50 km. **REPEAT AFTER:** the same station does not warn again before this time has passed (10, 30, 60, 120 minutes), for positions that hop back and forth over the edge. **MOVING ONLY:** when on, only stations that report a speed of 5 km/h or more count. **ALERT:** OFF (default), SOUND (sound + wakes the screen), SILENT (on screen only). Tap a row to change it; it is stored.
-- "Comes closer" means its last known position was outside and the new one is inside. A station seen for the first time already inside warns only if it is moving, so the fixed digipeaters, gates and home stations around you do not set off a flood of warnings when the device starts.
-- Your own call sign (any SSID), objects and items never count.
-- Where it shows: `NEAR TA1ABC-9` in the top left corner of titled pages, distance, bearing and speed in the status line of the APRS map. The note goes away when you open PROXIMITY or that station's page, or after 10 minutes. The last five warnings are listed at the bottom of the page; tap a row for the station page.
-- Outside APRS mode it needs APRS SETTINGS > STAY CONNECTED on. Packets from the RF DECODER count too. Volume and quiet hours follow SETTINGS > SOUND. With the alert off no station is watched.
-
-<table><tr>
-<td align="center"><img src="img/manual/aprs-proximity.png" width="220" alt="Proximity alert"><br>PROXIMITY</td>
-</tr></table>
-
 The **RF LINKS** tile (version 5.28) works out from the path of APRS packets **who heard whom directly by radio** and lists the links of the last 60 minutes, longest first: sender, hearing station, the sender's locator, bearing (from the hearing station), distance, minutes ago and number of packets. The distance cell goes from green (near) through yellow and orange to red (over 400 km). The normal digipeater network around you looks green and yellow; when the lines grow and turn orange or red there is a VHF opening (tropo).
 
 - Tap a call sign to see only that station: `hears` are the stations it hears, `is heard by` those that hear it; the bearing is from that station. **ALL** returns to every link.
-- The same page also opens from **NETWORK > RF LINKS** in the APRS menu. When you tap a station on the APRS map and its call sign is in the repeater list (e.g. `YM6KTK-3` → `YM6KTK`), the top of the page also shows the repeater's frequency, shift and tone (`RPT 145.7875 -0.6 T88.5`).
+- The same page also opens from **NETWORK > RF LINKS** in the APRS menu ([NETWORK in section 5](#network-the-aprs-network-version-529)). When you tap a station on the APRS map and its call sign is in the repeater list (e.g. `YM6KTK-3` → `YM6KTK`), the top of the page also shows the repeater's frequency, shift and tone (`RPT 145.7875 -0.6 T88.5`).
 - **ON MAP** draws the links as coloured lines on the APRS map and opens the map. Switch the layer off in `APRS SETTINGS > RF LINKS ON MAP`.
 - While the page is open the device connects to APRS-IS. The area covered is the surroundings of the APRS map; zoom the map out to watch a wider area. A station's link can be drawn only after its position packet has been heard.
 - Limits: hops through relays that do not write their call into the path (such as WIDE1) cannot be known and are skipped. HF APRS gates can look like long links.
@@ -682,6 +700,22 @@ The **VHF DX** tile (version 5.21) watches for unusual propagation on 6 m and 2 
 <td align="center"><img src="img/manual/weather.png" width="240" alt="Weather"><br>WEATHER</td>
 <td align="center"><img src="img/manual/weather-storm.png" width="240" alt="Storm alert"><br>Storm alert</td>
 <td align="center"><img src="img/manual/ham-clock.png" width="240" alt="Station clock"><br>Weather line on STATION CLOCK</td>
+</tr></table>
+
+**IONOSONDE** (version 5.34) shows, from the values measured by ionosondes near you, the best band for short range (NVIS) and a rough state of the HF bands.
+
+> **Data source:** the measurements belong to GIRO (Lowell Global Ionospheric Radio Observatory) and are offered under CC BY-NC-SA 4.0 for educational and non-commercial use; prop.kc2g.com publishes them in one file. HamDeck is a non-commercial, educational project; the source is named at the bottom of the page. If you use the device commercially, turn this page off: built with `KC2G_API_ALLOWED` set to 0 in the source, the device never connects to that service.
+
+- **foF2:** the critical frequency of the F2 layer; the highest frequency that comes back when sent straight up. **MUF:** the highest usable frequency for a 3000 km path.
+- The values are the distance-weighted mean of the ionosondes within 1500 km; measurements older than 3 hours or with an unreliable automatic reading are not used. If nothing fresh is within 1500 km the nearest fresh station is shown and the line turns yellow ("rough guide only").
+- **NVIS:** the highest band below 85 % of foF2 and above the LUF estimate (e.g. `NVIS: 60 m (ALSO 80 m)`). NVIS means keeping the antenna low and sending the signal straight up to reach stations within 0–400 km, even with mountains in between.
+- **Band boxes** (160 m–10 m): `NVIS` open for short range; `DX` long paths only (between foF2 and the MUF: nearby stations are in the skip zone); `--` above the MUF, closed; `abs` below the LUF estimate (daytime absorption); those with a question mark are marginal.
+- **LUF est.** is a rough **estimate** from the sun's height, SFI and Kp, not a measurement. SFI and Kp are the values fetched when the INDICES page was last open.
+- The list at the bottom gives the six nearest fresh ionosondes with distance, bearing, foF2, MUF, layer height (hmF2) and the age of the measurement. Data is fetched only while this page is open, every 30 minutes; UPDATE at most once a minute.
+
+<table><tr>
+<td align="center"><img src="img/manual/iono.png" width="240" alt="Ionosonde and NVIS"><br>IONOSONDE</td>
+<td align="center"><img src="img/manual/prop-xray.png" width="240" alt="X-ray warning"><br>INDICES: X-ray warning</td>
 </tr></table>
 
 ### TOOLS
@@ -805,16 +839,24 @@ HOME > HAM RADIO > DX CLUSTER. Live spots from a DX cluster: who, on which frequ
 
 - Your callsign must be set in SETTINGS; the cluster login uses it. The page only reads; it never sends spots.
 - The default cluster is `dxmaps.com:7300`, readable without registration. **HOST** sets another cluster (`host:port`); empty returns to the default.
-- **RBN ON / OFF:** Reverse Beacon Network skimmer spots (heard automatically by CW, RTTY and FT8 decoders). The cluster sends them after `set/skimmer`; the device does not connect to the RBN servers directly. RBN rows are dimmer and marked "RBN". A station heard again within 1 kHz updates its row instead of adding a new one.
-- **WATCH:** edits a callsign/prefix alert watchlist stored in NVS (comma/space-separated; also editable in the web panel). Matching stations are highlighted in gold/yellow with a **WATCH** badge and play a short chime on both DX CLUSTER and POTA/SOTA.
+- **RBN:** Reverse Beacon Network skimmer spots (heard automatically by CW, RTTY and FT8 decoders); the button is filled while it is on. The cluster sends them after `set/skimmer`; the device does not connect to the RBN servers directly. RBN rows are dimmer and marked "RBN". A station heard again within 1 kHz updates its row instead of adding a new one.
+- **WATCH:** edits the alert list stored on the device; entries are separated by commas (e.g. `TA,3Y0,W1AW,?IOTA`). Empty turns it off.
+  - **Callsign or prefix** (`TA`, `3Y0`, `W1AW`): matching stations are highlighted in gold on both DX CLUSTER and POTA / SOTA, get a **WATCH** badge on the details page and play a short chime.
+  - **Comment word** (starts with `?`: `?IOTA`, `?SES`, `?SPECIAL_EVENT`): the same highlight and chime when the word is in the spot comment. Upper and lower case are the same; whole words only (`?SES` does not match "SESSION"). An underscore stands for a space. DX CLUSTER only.
+  - The same station on the same frequency does not chime again within 10 minutes. Spots from the history (`sh/dx`) never chime.
+- **NEW:** spots that are new according to the device's own LOGBOOK.
+  - A country that is not in the logbook at all: the row turns **magenta** with `NEW` before the country name. A country that is in the logbook but not on that band: the row turns **light blue** with `NEW BAND`. The marks show without pressing the button; the **NEW** button reduces the list to these spots (it works together with BANDS and MODES).
+  - With an empty logbook nothing is marked. The count is rebuilt by itself when a contact is added, deleted or corrected.
+  - The country comes from the prefix table on the device (the same table as HAM RADIO > TOOLS > PREFIX LOOKUP, the same count as "countries" in LOGBOOK > STATS). It is not the full DXCC list: regions without a row of their own count with their parent country, and special callsigns can be wrong. Confirmations (QSL, LoTW) are not known. Nothing is asked over the internet and no account is needed.
 - **BANDS:** band filter (2200 m … 6 m, 2 m, 70 cm). **MODES:** CW / PHONE / DIGI. The mode comes from a word in the comment (FT8, CW, SSB, FM, DMR…), otherwise from the band plan segment.
 - The colour at the left of a row is the frequency's band plan segment (same colours as BAND PLAN). Frequencies in kHz, times in UTC.
-- **Tapping a row:** details. Country (from the prefix table), frequency, band and mode, band plan segment, comment, the spotter and their country, how many times it was heard. **LOG QSO** logs a snapshot of the selected spot into the logbook (unaffected by new incoming spots).
+- **Tapping a row:** details. Country (from the prefix table), frequency, band and mode, band plan segment, comment, the spotter and their country, how many times it was heard. At the bottom the state against your logbook: `NEW COUNTRY`, `NEW BAND`, or that the country / the station is already in it. **LOG QSO** logs a snapshot of the selected spot into the logbook (unaffected by new incoming spots).
 - The connection is open only while these pages are shown. If it drops or fails, it is retried after 30 seconds.
 
 <table><tr>
-<td align="center"><img src="img/manual/dxc-list.png" width="240" alt="DX CLUSTER"><br>Spot list</td>
-<td align="center"><img src="img/manual/dxc-spot.png" width="240" alt="Spot details"><br>Details</td>
+<td align="center"><img src="img/manual/dxc-list.png" width="240" alt="DX CLUSTER"><br>Spot list: WATCH (yellow), NEW (magenta), NEW BAND (blue)</td>
+<td align="center"><img src="img/manual/dxc-spot.png" width="240" alt="Spot details"><br>Details: new country</td>
+<td align="center"><img src="img/manual/dxc-new-only.png" width="240" alt="NEW filter"><br>NEW filter on</td>
 </tr></table>
 
 ## 9b. POTA

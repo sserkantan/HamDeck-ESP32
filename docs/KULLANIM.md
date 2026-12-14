@@ -1,6 +1,6 @@
 # Kullanım kılavuzu
 
-HamDeck ESP32 (eski adı EVBoard AirRadar) v5.33.0 için. Cihazdaki yazılar İngilizcedir; bu kılavuzda düğme ve satır adları ekranda göründüğü gibi yazılmıştır.
+HamDeck ESP32 (eski adı EVBoard AirRadar) v5.36.0 için. Cihazdaki yazılar İngilizcedir; bu kılavuzda düğme ve satır adları ekranda göründüğü gibi yazılmıştır.
 
 [Ana sayfa](../README.md) · [English manual](MANUAL.md) · [Sürüm geçmişi](../CHANGELOG.md)
 
@@ -308,6 +308,59 @@ APRS haritasında MENU > **RF DECODER** kutusu. Telsizinizi 144.800 MHz FM'e aya
 <td align="center"><img src="img/manual/aprs-rf.png" width="240" alt="APRS RF çözücü"><br>RF DECODER</td>
 </tr></table>
 
+### NETWORK: APRS ağı (sürüm 5.29)
+
+APRS haritasında MENU > **NETWORK** kutusu, APRS paketlerinden çıkarılan ağ bilgilerini toplar. Sayfa açıkken APRS-IS bağlantısı kurulur.
+
+| Kutu | Ne gösterir |
+|---|---|
+| RF LINKS | Kim kimi doğrudan duydu (9. bölümde, [PROPAGATION](#propagation) altında anlatılıyor) |
+| DIGIPEATERS | Aktarıcılar ve geçitler: son saatte taşıdıkları paket, doğrudan duydukları istasyon sayısı, en uzun bağlantı, son duyulma. Bir saatten uzun susan `SILENT` olarak sarı yazılır. Üstte paketlerin kaç aktarıcıdan geçtiği. Satıra dokununca o istasyonun bağlantıları |
+| MY PACKETS | Çağrı işaretinizden (her SSID) radyoyla çıkan paketlerin yolu: gönderen > aktarıcılar > geçit. Cihazın internetten gönderdikleri görünmez |
+| FREQUENCIES | APRS paketinde frekans bildiren röle ve istasyonlar (frekans, kayma, ton), yakından uzağa. Satıra dokununca istasyon sayfası |
+| BULLETINS | Herkese gönderilen duyurular (BLN...), en yenisi üstte. Göndericisi haritanızdaki alanda ya da sizinle aynı ülkeden olanlar gösterilir |
+| TELEMETRY | Telemetri gönderen istasyonlar (akü voltajı, sıcaklık gibi). Satıra dokununca beş kanal ve son ölçümlerin grafiği |
+| FRIENDS | Arkadaş uyarısı (sürüm 5.31): seçtiğiniz çağrı işaretleri duyulunca ses ve uyarı (aşağıda) |
+| PROXIMITY | Yaklaşma alarmı (sürüm 5.33): herhangi bir istasyon konumunuza yaklaşınca uyarı (aşağıda) |
+
+İstasyon sayfasında da yeni satırlar çıkar: **PHG** (güç, anten yüksekliği, kazanç ve beklenen menzil; düz arazi için kaba tahmin), **FREQUENCY** ve **TELEMETRY** (dokununca grafik sayfası). Haritada hareketli istasyonların önünde beyaz çizgi ve halka, hız ve yönden hesaplanan şu anki tahmini yeridir; RF LINKS katmanı açıkken PHG bildiren istasyonların kapsama dairesi çizilir; çağrı işareti yazıları açıkken hava istasyonlarının sıcaklığı yazar. RF LINKS listesindeki `xPHG` sütunu, bağlantının iki ucun beklenen menzilinin kaç katı olduğunu gösterir.
+
+<table><tr>
+<td align="center"><img src="img/manual/aprs-network.png" width="220" alt="NETWORK"><br>NETWORK</td>
+<td align="center"><img src="img/manual/aprs-digipeaters.png" width="220" alt="Aktarıcılar"><br>DIGIPEATERS</td>
+<td align="center"><img src="img/manual/aprs-telemetry.png" width="220" alt="Telemetri"><br>TELEMETRY</td>
+</tr></table>
+
+### FRIENDS: arkadaş uyarısı (sürüm 5.31)
+
+MENU > NETWORK > **FRIENDS** en çok 8 çağrı işaretini izler. Biri APRS'te duyulunca (ilk kez ya da 30 dakika sustuktan sonra) cihaz kısa bir ses çalar, ekran kapalıysa açar ve kimin duyulduğunu gösterir.
+
+- Boş satıra dokunup çağrı işaretini yazın. `TA1ABC` her SSID'yi (TA1ABC-7, TA1ABC-9...) kapsar; `TA1ABC-9` yalnızca o SSID'yi. Satırın sağındaki `X` siler.
+- Her satırda son duyulma, uzaklık ve yön, nereden duyulduğu (`radio, gate ...`: bir geçit radyodan duydu; `internet`; `heard by this device (RF DECODER)`) ve hangi SSID ile duyulduğu yazar. Son 30 dakikada duyulanlar mavi. Satıra dokununca istasyon sayfası açılır.
+- Uyarı görünür: başlıklı sayfaların sol üst köşesinde `FRIEND TA1ABC-7`, HOME'da APRS kutusunda `FRIEND`, APRS haritasının alt durum satırında uzaklık ve yön; haritada listedeki istasyonların çevresinde mavi çift halka. Yazı, FRIENDS sayfasını ya da o istasyonun sayfasını açınca veya 10 dakika sonra kalkar.
+- **ALERT:** `SOUND` (ses ve ekranı uyandırma), `SILENT` (yalnızca ekranda), `OFF`. Ses düzeyi ve sessiz saatler SETTINGS > SOUND'daki gibidir.
+- APRS modu dışında da çalışması için **APRS SETTINGS > STAY CONNECTED** açık olmalı. RF DECODER açıkken mikrofondan çözülen paketler de sayılır. Bu cihazın kendi çağrı işaretiyle gönderdiği paket uyarı vermez.
+- Liste web panelinde (APRS FRIEND ALERT) de düzenlenir ve yedeğe girer. Son duyulma bilgisi cihaz kapanınca silinir.
+
+<table><tr>
+<td align="center"><img src="img/manual/aprs-friends.png" width="220" alt="Arkadaş uyarısı"><br>FRIENDS</td>
+<td align="center"><img src="img/manual/aprs-friend-badge.png" width="220" alt="Köşedeki uyarı"><br>köşedeki uyarı</td>
+</tr></table>
+
+### PROXIMITY: yaklaşma alarmı (sürüm 5.33)
+
+MENU > NETWORK > **PROXIMITY** listede olsun olmasın, herhangi bir istasyon konumunuza ayarladığınız uzaklıktan daha yakına **girince** uyarır.
+
+- **RADIUS:** 1, 2, 5 (varsayılan), 10, 20 ya da 50 km. **REPEAT AFTER:** aynı istasyon bu kadar süre geçmeden yeniden uyarmaz (10, 30, 60, 120 dakika); sınırda gidip gelen konumlar için. **MOVING ONLY:** açıkken yalnızca hız bildiren ve 5 km/h ve üstünde giden istasyonlar sayılır. **ALERT:** OFF (varsayılan), SOUND (ses + ekranı uyandırır), SILENT (yalnızca ekranda). Satıra dokununca değer değişir ve saklanır.
+- "Girmek": istasyonun bir önceki bilinen yeri dışarıdaydı, şimdi içeride. İlk kez görülen bir istasyon içerideyse yalnızca hareket ediyorsa uyarır; böylece çevrenizdeki sabit aktarıcılar, geçitler ve ev istasyonları cihaz açılınca uyarı yağdırmaz.
+- Kendi çağrı işaretiniz (her SSID'si), nesneler ve öğeler hiç sayılmaz.
+- Uyarı görünür: başlıklı sayfaların sol üst köşesinde `NEAR TA1ABC-9`, APRS haritasının durum satırında uzaklık, yön ve hız. Yazı PROXIMITY sayfasını ya da o istasyonun sayfasını açınca veya 10 dakika sonra kalkar. Sayfanın altında son beş uyarı listelenir; satıra dokununca istasyon sayfası açılır.
+- APRS modu dışında çalışması için APRS SETTINGS > STAY CONNECTED açık olmalı. RF DECODER'ın çözdüğü paketler de sayılır. Ses düzeyi ve sessiz saatler SETTINGS > SOUND'daki gibidir. Uyarı kapalıyken hiçbir istasyon izlenmez.
+
+<table><tr>
+<td align="center"><img src="img/manual/aprs-proximity.png" width="220" alt="Yaklaşma alarmı"><br>PROXIMITY</td>
+</tr></table>
+
 ## 6. APRS mesajları
 
 Haritadaki zarf simgesi ya da MENU > MESSAGES. Son 35 mesaj cihazın NVS belleğinde saklanır ve kapanınca silinmez.
@@ -549,7 +602,7 @@ Röle bilgisi gönüllülerin tuttuğu listelerden derlenmiştir ve sahada doğr
 
 ### PROPAGATION
 
-PROPAGATION kutusu önce kutulu bir seçim sayfası açar: **ALL VIEW** (hepsinin özeti), **INDICES** (güneş ve jeomanyetik göstergeler, HF bant tablosu), **OPENINGS**, **VHF DX**, **AURORA**, **MOON / EME**, **RF LINKS** ve **WEATHER**. Kutuların altındaki küçük yazı o anki durumu gösterir (ör. `SFI 148  Kp 5.3`, `6 m OPEN`); yakınınızda açılış varsa OPENINGS kutusu sarı olur. Boş kutular ileride eklenecek sayfalar içindir.
+PROPAGATION kutusu önce kutulu bir seçim sayfası açar: **ALL VIEW** (hepsinin özeti), **INDICES** (güneş ve jeomanyetik göstergeler, HF bant tablosu), **OPENINGS**, **VHF DX**, **AURORA**, **MOON / EME**, **RF LINKS**, **WEATHER** ve **IONOSONDE**. Kutuların altındaki küçük yazı o anki durumu gösterir (ör. `SFI 148  Kp 5.3`, `6 m OPEN`); yakınınızda açılış varsa OPENINGS kutusu sarı olur.
 
 <table><tr>
 <td align="center"><img src="img/manual/prop-menu.png" width="240" alt="Yayılım kutuları"><br>PROPAGATION</td>
@@ -569,11 +622,23 @@ PROPAGATION kutusu önce kutulu bir seçim sayfası açar: **ALL VIEW** (hepsini
 
 **INDICES:** Güneş akısı (10,7 cm), gezegensel K indisi ve son üç günlük grafiği, güneş rüzgârı hızı ve manyetik alan (Bz, Bt). Veri NOAA SWPC'den gelir, sayfa açıkken 30 dakikada bir yenilenir. Kp grafiğinin hemen altında SFI, Kp ve Bz değerlerinden türetilen **80m–10m Gece/Gündüz HF Bant Koşul Matrisi** (`POOR` / `FAIR` / `GOOD` renkli etiketlerle) yer alır. Alttaki düğmeler: UPDATE, OPENINGS, AURORA, BACK. Bant matrisi ve yorumlar bu göstergelere dayanan genel kurallardır, kesin tahmin değildir.
 
-**OPENINGS** kutusu VHF/UHF açılışlarını gösterir (sürüm 5.10). Kaynak, TA3HX'in [APRS-Agent](https://aprsagent.com) servisidir; servis, bir igate'in 144.800'de bir istasyonu kendi geçmişine göre olağandışı uzaktan doğrudan duyduğu yolları (tropo, sporadik-E) yayınlar. Her olayda ne zaman olduğu, servisin otomatik yorumu (ör. tropo/medium), olayın size uzaklığı ve yönü (ör. 637 km SSE), yakınındaki il ve Maidenhead karesi, sonra yollar yazar: gönderen istasyon > onu duyan igate, mesafe ve yanında ikisinin ülkesi (ör. Turkey > Cyprus). Aynı yol tekrar tekrar bildirildiyse bir kez gösterilir. Evinizin karesi ve kare sınırına yakınsanız komşu kare birlikte okunup birleştirilir (en yeni 12 olay tutulur). **ALERT** (OFF / 300 / 1000 / ANY): bu uzaklık içinde yeni bir açılış bildirilince sesli uyarı (sessiz saatlere uyar; aynı yol 7 gün içinde bir daha ötmez). Uyarı açıkken akış 30 dakikada bir okunur, kapalıyken yalnızca sayfa açıkken. Son üç saatte yakın bir açılış varsa HAM RADIO'daki PROPAGATION kutusunda sarı "VHF OPENING NOW" yazar. Akışın kullanımı için TA3HX'ten izin alınmıştır.
+**X-ışını patlaması** (sürüm 5.34): bant tablosunun altındaki satır, GOES uydusunun ölçtüğü güneş X-ışını sınıfını ve son patlamayı gösterir (ör. `X-RAY B4.6 04:49 UTC - last flare C9.7 19:53 UTC`). Sınıf harfleri küçükten büyüğe A, B, C, M, X'tir; her harf on kat fazlasıdır.
+
+- **M5 ve üstü** (NOAA ölçeğinde R2 ve üstü): satır kırmızı olur, `HF fade-out likely, sunlit side` yazar ve sizin tarafınızda gündüz mü gece mi olduğunu ekler; PROPAGATION sayfasındaki INDICES kutusu sarıya döner. Patlama, Dünya'nın **gündüz tarafında** HF'i dakikalarca, kuvvetliyse bir saat kadar zayıflatır ya da keser; gece tarafını etkilemez.
+- **M1–M4** (R1): sarı, daha hafif bir not.
+- Uyarı yalnızca ölçüm son bir saatin içindeyse verilir. Veri öteki göstergelerle birlikte 30 dakikada bir yenilendiği için kısa patlamalar kaçabilir; anlık durum için UPDATE'e dokunun.
+- Sayfadaki veri 90 dakikadan eskiyse en alttaki `downloaded ... min ago` satırı sarıya döner.
+
+**OPENINGS** kutusu VHF/UHF açılışlarını gösterir (sürüm 5.10). Kaynak, TA3HX'in [APRS-Agent](https://aprsagent.com) servisidir; servis, bir igate'in 144.800'de bir istasyonu kendi geçmişine göre olağandışı uzaktan doğrudan duyduğu yolları (tropo, sporadik-E) yayınlar. Her satırda ne zaman olduğu, servisin otomatik yorumu (ör. tropo/medium), olayın size uzaklığı ve yönü (ör. 637 km SSE), en uzun yol (gönderen istasyon > onu duyan igate, mesafe) ve ikisinin ülkesi (ör. Turkey > Cyprus), altında yakınındaki il ve Maidenhead karesi, kaç yol daha olduğu yazar. Aynı yol tekrar tekrar bildirildiyse bir kez gösterilir, kaç kez daha bildirildiği yanına yazılır. Sayfa başına beş açılış vardır; **PAGE** öteki sayfalara geçer (sürüm 5.36; daha önce yalnızca ilk üçü görünüyordu). Cihaz dünya akışını değil, evinizin karesini ve kare sınırına yakınsanız komşu kareyi okur ve birleştirir (en yeni 12 olay tutulur); durum satırında `grid KM KN only` diye yazar.
+
+**Açılış ayrıntısı** (sürüm 5.36): bir satıra dokununca o açılışın bütün yolları (en çok dört) açılır. Her yolda gönderen ve duyan istasyonun ülkesi ile yeri yazar. Yer yalnızca cihaz o istasyonu APRS'te duyduysa bilinir: Maidenhead karesi, 80 km içindeyse il, size uzaklık ve yön (ör. `FROM YM4SRC (Turkey): KM56iv near Antalya, 388 km SSW of you`). Duymadıysa `position not known to this device` yazar; akışta istasyon konumu yoktur ve yer tahmin edilmez. **PREV / NEXT** öteki açılışlara geçer, **BACK** listeye döner.
+
+ **ALERT** (OFF / 300 / 1000 / ANY): bu uzaklık içinde yeni bir açılış bildirilince sesli uyarı (sessiz saatlere uyar; aynı yol 7 gün içinde bir daha ötmez). Uyarı açıkken akış 30 dakikada bir okunur, kapalıyken yalnızca sayfa açıkken. Son üç saatte yakın bir açılış varsa HAM RADIO'daki PROPAGATION kutusunda sarı "VHF OPENING NOW" yazar. Akışın kullanımı için TA3HX'ten izin alınmıştır.
 
 <table><tr>
 <td align="center"><img src="img/manual/ham-propagation.png" width="240" alt="Yayılım göstergeleri"><br>INDICES</td>
 <td align="center"><img src="img/manual/ham-openings.png" width="240" alt="Açılışlar"><br>OPENINGS</td>
+<td align="center"><img src="img/manual/ham-opening-detail.png" width="240" alt="Açılış ayrıntısı"><br>Açılış ayrıntısı</td>
 </tr></table>
 
 **AURORA** kutusu (sürüm 5.17) aurora durumunu gösterir. Veri NOAA SWPC'nin dakikalık Kp tahminidir; sayfa açıkken 10 dakikada bir yenilenir.
@@ -589,57 +654,10 @@ PROPAGATION kutusu önce kutulu bir seçim sayfası açar: **ALL VIEW** (hepsini
 <td align="center"><img src="img/manual/ham-aurora.png" width="240" alt="Aurora"><br>AURORA</td>
 </tr></table>
 
-**NETWORK** (APRS MENU içinde; sürüm 5.29) APRS paketlerinden çıkarılan ağ bilgilerini toplar. Sayfa açıkken APRS-IS bağlantısı kurulur.
-
-| Kutu | Ne gösterir |
-|---|---|
-| RF LINKS | Kim kimi doğrudan duydu (aşağıda anlatılıyor) |
-| DIGIPEATERS | Aktarıcılar ve geçitler: son saatte taşıdıkları paket, doğrudan duydukları istasyon sayısı, en uzun bağlantı, son duyulma. Bir saatten uzun susan `SILENT` olarak sarı yazılır. Üstte paketlerin kaç aktarıcıdan geçtiği. Satıra dokununca o istasyonun bağlantıları |
-| MY PACKETS | Çağrı işaretinizden (her SSID) radyoyla çıkan paketlerin yolu: gönderen > aktarıcılar > geçit. Cihazın internetten gönderdikleri görünmez |
-| FREQUENCIES | APRS paketinde frekans bildiren röle ve istasyonlar (frekans, kayma, ton), yakından uzağa. Satıra dokununca istasyon sayfası |
-| BULLETINS | Herkese gönderilen duyurular (BLN...), en yenisi üstte. Göndericisi haritanızdaki alanda ya da sizinle aynı ülkeden olanlar gösterilir |
-| TELEMETRY | Telemetri gönderen istasyonlar (akü voltajı, sıcaklık gibi). Satıra dokununca beş kanal ve son ölçümlerin grafiği |
-| FRIENDS | Arkadaş uyarısı (sürüm 5.31): seçtiğiniz çağrı işaretleri duyulunca ses ve uyarı (aşağıda) |
-| PROXIMITY | Yaklaşma alarmı (sürüm 5.33): herhangi bir istasyon konumunuza yaklaşınca uyarı (aşağıda) |
-
-İstasyon sayfasında da yeni satırlar çıkar: **PHG** (güç, anten yüksekliği, kazanç ve beklenen menzil; düz arazi için kaba tahmin), **FREQUENCY** ve **TELEMETRY** (dokununca grafik sayfası). Haritada hareketli istasyonların önünde beyaz çizgi ve halka, hız ve yönden hesaplanan şu anki tahmini yeridir; RF LINKS katmanı açıkken PHG bildiren istasyonların kapsama dairesi çizilir; çağrı işareti yazıları açıkken hava istasyonlarının sıcaklığı yazar. RF LINKS listesindeki `xPHG` sütunu, bağlantının iki ucun beklenen menzilinin kaç katı olduğunu gösterir.
-
-<table><tr>
-<td align="center"><img src="img/manual/aprs-network.png" width="220" alt="NETWORK"><br>NETWORK</td>
-<td align="center"><img src="img/manual/aprs-digipeaters.png" width="220" alt="Aktarıcılar"><br>DIGIPEATERS</td>
-<td align="center"><img src="img/manual/aprs-telemetry.png" width="220" alt="Telemetri"><br>TELEMETRY</td>
-</tr></table>
-
-**FRIENDS** (arkadaş uyarısı, sürüm 5.31) en çok 8 çağrı işaretini izler. Biri APRS'te duyulunca (ilk kez ya da 30 dakika sustuktan sonra) cihaz kısa bir ses çalar, ekran kapalıysa açar ve kimin duyulduğunu gösterir.
-
-- Boş satıra dokunup çağrı işaretini yazın. `TA1ABC` her SSID'yi (TA1ABC-7, TA1ABC-9...) kapsar; `TA1ABC-9` yalnızca o SSID'yi. Satırın sağındaki `X` siler.
-- Her satırda son duyulma, uzaklık ve yön, nereden duyulduğu (`radio, gate ...`: bir geçit radyodan duydu; `internet`; `heard by this device (RF DECODER)`) ve hangi SSID ile duyulduğu yazar. Son 30 dakikada duyulanlar mavi. Satıra dokununca istasyon sayfası açılır.
-- Uyarı görünür: başlıklı sayfaların sol üst köşesinde `FRIEND TA1ABC-7`, HOME'da APRS kutusunda `FRIEND`, APRS haritasının alt durum satırında uzaklık ve yön; haritada listedeki istasyonların çevresinde mavi çift halka. Yazı, FRIENDS sayfasını ya da o istasyonun sayfasını açınca veya 10 dakika sonra kalkar.
-- **ALERT:** `SOUND` (ses ve ekranı uyandırma), `SILENT` (yalnızca ekranda), `OFF`. Ses düzeyi ve sessiz saatler SETTINGS > SOUND'daki gibidir.
-- APRS modu dışında da çalışması için **APRS SETTINGS > STAY CONNECTED** açık olmalı. RF DECODER açıkken mikrofondan çözülen paketler de sayılır. Bu cihazın kendi çağrı işaretiyle gönderdiği paket uyarı vermez.
-- Liste web panelinde (APRS FRIEND ALERT) de düzenlenir ve yedeğe girer. Son duyulma bilgisi cihaz kapanınca silinir.
-
-<table><tr>
-<td align="center"><img src="img/manual/aprs-friends.png" width="220" alt="Arkadaş uyarısı"><br>FRIENDS</td>
-<td align="center"><img src="img/manual/aprs-friend-badge.png" width="220" alt="Köşedeki uyarı"><br>köşedeki uyarı</td>
-</tr></table>
-
-**PROXIMITY** (yaklaşma alarmı, sürüm 5.33) listede olsun olmasın, herhangi bir istasyon konumunuza ayarladığınız uzaklıktan daha yakına **girince** uyarır.
-
-- **RADIUS:** 1, 2, 5 (varsayılan), 10, 20 ya da 50 km. **REPEAT AFTER:** aynı istasyon bu kadar süre geçmeden yeniden uyarmaz (10, 30, 60, 120 dakika); sınırda gidip gelen konumlar için. **MOVING ONLY:** açıkken yalnızca hız bildiren ve 5 km/h ve üstünde giden istasyonlar sayılır. **ALERT:** OFF (varsayılan), SOUND (ses + ekranı uyandırır), SILENT (yalnızca ekranda). Satıra dokununca değer değişir ve saklanır.
-- "Girmek": istasyonun bir önceki bilinen yeri dışarıdaydı, şimdi içeride. İlk kez görülen bir istasyon içerideyse yalnızca hareket ediyorsa uyarır; böylece çevrenizdeki sabit aktarıcılar, geçitler ve ev istasyonları cihaz açılınca uyarı yağdırmaz.
-- Kendi çağrı işaretiniz (her SSID'si), nesneler ve öğeler hiç sayılmaz.
-- Uyarı görünür: başlıklı sayfaların sol üst köşesinde `NEAR TA1ABC-9`, APRS haritasının durum satırında uzaklık, yön ve hız. Yazı PROXIMITY sayfasını ya da o istasyonun sayfasını açınca veya 10 dakika sonra kalkar. Sayfanın altında son beş uyarı listelenir; satıra dokununca istasyon sayfası açılır.
-- APRS modu dışında çalışması için APRS SETTINGS > STAY CONNECTED açık olmalı. RF DECODER'ın çözdüğü paketler de sayılır. Ses düzeyi ve sessiz saatler SETTINGS > SOUND'daki gibidir. Uyarı kapalıyken hiçbir istasyon izlenmez.
-
-<table><tr>
-<td align="center"><img src="img/manual/aprs-proximity.png" width="220" alt="Yaklaşma alarmı"><br>PROXIMITY</td>
-</tr></table>
-
 **RF LINKS** kutusu (sürüm 5.28) APRS paketlerinin yolundan **kimin kimi doğrudan radyoyla duyduğunu** çıkarır ve son 60 dakikanın bağlantılarını uzaktan yakına listeler: gönderen, duyan, gönderenin lokatörü, yön (duyan istasyondan), uzaklık, kaç dakika önce ve paket sayısı. Uzaklık kutusunun rengi yeşilden (yakın) sarıya, turuncuya ve kırmızıya (400 km üstü) gider. Bölgenizdeki olağan aktarıcı ağı yeşil-sarı görünür; çizgiler uzayıp turuncu-kırmızıya dönüyorsa VHF'te açılım (tropo) vardır.
 
 - Bir çağrı işaretine dokununca yalnızca o istasyon gösterilir: `hears` duyduğu, `is heard by` onu duyan istasyonlardır; yön o istasyondan verilir. **ALL** hepsine döner.
-- Aynı sayfa APRS menüsünde **NETWORK > RF LINKS** ile de açılır. APRS haritasında bir istasyona dokunduğunuzda, çağrı işareti röle listesinde kayıtlıysa (ör. `YM6KTK-3` → `YM6KTK`) sayfanın üstünde rölenin frekansı, kayması ve tonu da yazar (`RPT 145.7875 -0.6 T88.5`).
+- Aynı sayfa APRS menüsünde **NETWORK > RF LINKS** ile de açılır ([5. bölümde NETWORK](#network-aprs-ağı-sürüm-529)). APRS haritasında bir istasyona dokunduğunuzda, çağrı işareti röle listesinde kayıtlıysa (ör. `YM6KTK-3` → `YM6KTK`) sayfanın üstünde rölenin frekansı, kayması ve tonu da yazar (`RPT 145.7875 -0.6 T88.5`).
 - **ON MAP** bağlantıları APRS haritasına renkli çizgi olarak çizer ve haritayı açar. Katmanı `APRS SETTINGS > RF LINKS ON MAP` ile kapatırsınız.
 - Sayfa açıkken APRS-IS'e bağlanılır. Görülen alan APRS haritasının çevresidir; haritayı uzaklaştırırsanız daha geniş alan izlenir. Bir istasyonun bağlantısı ancak konum paketi duyulduktan sonra çizilebilir.
 - Sınırlar: adını yola yazmayan aktarıcıların (WIDE1 gibi) atlamaları bilinemez, bunlar atlanır. HF APRS geçitleri uzun bağlantı gibi görünebilir.
@@ -681,6 +699,22 @@ PROPAGATION kutusu önce kutulu bir seçim sayfası açar: **ALL VIEW** (hepsini
 <td align="center"><img src="img/manual/weather.png" width="240" alt="Hava durumu"><br>WEATHER</td>
 <td align="center"><img src="img/manual/weather-storm.png" width="240" alt="Yıldırım uyarısı"><br>Yıldırım uyarısı</td>
 <td align="center"><img src="img/manual/ham-clock.png" width="240" alt="İstasyon saati"><br>STATION CLOCK'ta hava satırı</td>
+</tr></table>
+
+**IONOSONDE** (sürüm 5.34) yakınınızdaki iyonosondaların ölçtüğü değerlerden yakın mesafe (NVIS) için en uygun bandı ve HF bantlarının kaba durumunu gösterir.
+
+> **Veri kaynağı:** ölçümler GIRO'ya (Lowell Global Ionospheric Radio Observatory) aittir ve CC BY-NC-SA 4.0 ile, eğitim ve ticari olmayan kullanım için sunulur; prop.kc2g.com bunları tek dosyada yayımlar. HamDeck ticari olmayan, eğitim amaçlı bir projedir; kaynak sayfanın altında yazar. Cihazı ticari bir işte kullanacaksanız bu sayfayı kapatın: kaynak kodda `KC2G_API_ALLOWED` 0 yapılıp derlenince cihaz o servise hiç bağlanmaz.
+
+- **foF2:** F2 katmanının kritik frekansı; dik yukarı gönderilen sinyalin geri döndüğü en yüksek frekans. **MUF:** 3000 km'lik yol için kullanılabilir en yüksek frekans.
+- Değerler, 1500 km içindeki iyonosondaların uzaklığa göre ağırlıklı ortalamasıdır; 3 saatten eski ya da otomatik okuması güvenilmez ölçümler kullanılmaz. 1500 km içinde taze ölçüm yoksa en yakın taze istasyon gösterilir ve satır sarı olur ("rough guide only").
+- **NVIS:** foF2'nin %85'inin altında ve LUF tahmininin üstünde kalan en yüksek bant (ör. `NVIS: 60 m (ALSO 80 m)`). NVIS, anteni yere yakın tutup sinyali dik yukarı göndererek 0–400 km içindeki istasyonlarla, arada dağ olsa da görüşme yöntemidir.
+- **Bant kutuları** (160 m–10 m): `NVIS` yakın mesafeye açık; `DX` yalnızca uzak mesafe (foF2 ile MUF arası: yakın istasyonlar atlama bölgesinde kalır); `--` MUF'un üstünde, kapalı; `abs` LUF tahmininin altında (gündüz emilimi); soru işaretliler sınırda.
+- **LUF est.** güneşin yüksekliği, SFI ve Kp'den hesaplanan kaba bir **tahmindir**, ölçüm değildir. SFI ve Kp, INDICES sayfası en son açıldığında alınan değerlerdir.
+- Alttaki liste en yakın altı taze iyonosondayı uzaklık, yön, foF2, MUF, katman yüksekliği (hmF2) ve ölçümün yaşıyla verir. Veri yalnızca bu sayfa açıkken, 30 dakikada bir alınır; UPDATE en çok dakikada bir.
+
+<table><tr>
+<td align="center"><img src="img/manual/iono.png" width="240" alt="İyonosonda ve NVIS"><br>IONOSONDE</td>
+<td align="center"><img src="img/manual/prop-xray.png" width="240" alt="X-ışını uyarısı"><br>INDICES: X-ışını uyarısı</td>
 </tr></table>
 
 ### TOOLS
@@ -804,16 +838,24 @@ HOME > HAM RADIO > DX CLUSTER. Bir DX kümesinden canlı spotlar: kim, hangi fre
 
 - Bağlanmak için SETTINGS'te çağrı işaretinizin girili olması gerekir; kümeye o çağrı işaretiyle girilir. Sayfa yalnızca okur, spot göndermez.
 - Varsayılan küme `dxmaps.com:7300`. Kayıtsız kullanıcılar okuyabilir. **HOST** ile başka bir küme yazılabilir (`host:port`); boş bırakılırsa varsayılana döner.
-- **RBN ON / OFF:** Reverse Beacon Network skimmer spotları (CW, RTTY, FT8 kod çözücülerin otomatik duydukları). Küme bunları `set/skimmer` komutuyla yollar; RBN sunucusuna doğrudan bağlanılmaz. RBN satırları daha soluk ve "RBN" işaretlidir. Aynı istasyon 1 kHz içinde yeniden duyulursa yeni satır açılmaz, eskisi güncellenir.
-- **WATCH:** NVS'te saklanan çağrı işareti/önek uyarı listesini düzenler (virgül/boşlukla ayrılmış; web panelinden de girilir). Eşleşen istasyonlar hem DX CLUSTER hem POTA/SOTA listesinde altın/sarı vurgulanır, **WATCH** etiketi alır ve kısa bir uyarı tonu çalar.
+- **RBN:** Reverse Beacon Network skimmer spotları (CW, RTTY, FT8 kod çözücülerin otomatik duydukları); açıkken düğme dolu renkte görünür. Küme bunları `set/skimmer` komutuyla yollar; RBN sunucusuna doğrudan bağlanılmaz. RBN satırları daha soluk ve "RBN" işaretlidir. Aynı istasyon 1 kHz içinde yeniden duyulursa yeni satır açılmaz, eskisi güncellenir.
+- **WATCH:** cihazda saklanan uyarı listesini düzenler; girişler virgülle ayrılır (ör. `TA,3Y0,W1AW,?IOTA`). Boş bırakılırsa kapanır.
+  - **Çağrı işareti ya da önek** (`TA`, `3Y0`, `W1AW`): eşleşen istasyonlar hem DX CLUSTER hem POTA / SOTA listesinde altın sarısı vurgulanır, ayrıntı sayfasında **WATCH** etiketi alır ve kısa bir uyarı tonu çalar.
+  - **Yorum sözcüğü** (`?` ile başlar: `?IOTA`, `?SES`, `?SPECIAL_EVENT`): sözcük spotun yorumunda geçerse aynı vurgu ve uyarı. Büyük / küçük harf ayrılmaz; yalnızca ayrı duran sözcük sayılır (`?SES`, "SESSION" içindekine uymaz). Alt çizgi boşluk yerine geçer. Yalnızca DX CLUSTER'da geçerlidir.
+  - Aynı istasyon aynı frekansta 10 dakika içinde yeniden uyarı çalmaz. Geçmişten gelen (`sh/dx`) spotlar uyarı çalmaz.
+- **NEW:** cihazın kendi defterine (LOGBOOK) göre yeni olan spotlar.
+  - Ülke defterde hiç yoksa satır **eflatun** olur, ülke adının önünde `NEW` yazar. Ülke defterde var ama o bantta yoksa satır **açık mavi** olur, `NEW BAND` yazar. İşaretler düğmeye basmadan da görünür; **NEW** düğmesi listeyi yalnızca bu spotlara indirir (BANDS ve MODES ile birlikte kullanılabilir).
+  - Defter boşken hiçbir spot işaretlenmez. Deftere kayıt eklenince, silinince ya da düzeltilince sayım kendiliğinden yenilenir.
+  - Ülke, cihazdaki önek tablosundan bulunur (HAM RADIO > TOOLS > PREFIX LOOKUP ile aynı tablo, LOGBOOK > STATS'taki "countries" ile aynı sayım). Bu, DXCC listesinin tamamı değildir: tabloda ayrı satırı olmayan bölgeler bağlı oldukları ülkeyle sayılır, özel çağrı işaretlerinde yanılabilir. Onay (QSL, LoTW) durumu bilinmez. İnternetten bir şey sorulmaz, hesap istenmez.
 - **BANDS:** bant süzgeci (2200 m … 6 m, 2 m, 70 cm). **MODES:** CW / PHONE / DIGI. Mod önce yorumdaki sözcükten (FT8, CW, SSB, FM, DMR…), yoksa bant planındaki bölümden anlaşılır.
 - Satırın solundaki renk, frekansın bant planındaki bölümüdür (BAND PLAN ile aynı renkler). Frekanslar kHz, saatler UTC.
-- **Satıra dokunmak:** ayrıntı. Ülke (önek tablosundan), frekans, bant ve mod, bant planı bölümü, yorum, spotu gönderen ve ülkesi, kaç kez duyulduğu. **LOG QSO** seçili spotun anlık kopyasını deftere yazar (yeni spotlar akarken yanlış istasyon yazılmaz).
+- **Satıra dokunmak:** ayrıntı. Ülke (önek tablosundan), frekans, bant ve mod, bant planı bölümü, yorum, spotu gönderen ve ülkesi, kaç kez duyulduğu. Altta deftere göre durum: `NEW COUNTRY`, `NEW BAND`, ya da ülkenin / istasyonun defterde zaten olduğu. **LOG QSO** seçili spotun anlık kopyasını deftere yazar (yeni spotlar akarken yanlış istasyon yazılmaz).
 - Bağlantı yalnızca bu sayfalar açıkken durur. Kopar ya da kurulamazsa 30 saniye sonra yeniden denenir.
 
 <table><tr>
-<td align="center"><img src="img/manual/dxc-list.png" width="240" alt="DX CLUSTER"><br>Spot listesi</td>
-<td align="center"><img src="img/manual/dxc-spot.png" width="240" alt="Spot ayrıntısı"><br>Ayrıntı</td>
+<td align="center"><img src="img/manual/dxc-list.png" width="240" alt="DX CLUSTER"><br>Spot listesi: WATCH (sarı), NEW (eflatun), NEW BAND (mavi)</td>
+<td align="center"><img src="img/manual/dxc-spot.png" width="240" alt="Spot ayrıntısı"><br>Ayrıntı: yeni ülke</td>
+<td align="center"><img src="img/manual/dxc-new-only.png" width="240" alt="NEW süzgeci"><br>NEW süzgeci açık</td>
 </tr></table>
 
 ## 9b. POTA

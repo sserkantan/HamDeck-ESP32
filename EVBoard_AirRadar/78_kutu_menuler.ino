@@ -144,7 +144,7 @@ static int tileAt(int x, int y, int y0, int count) {
 }
 
 // ---------- PROPAGATION ----------
-const int PM_ITEMS = 8;
+const int PM_ITEMS = 9;
 
 static void drawPropMenu() {
   char h[32];
@@ -152,7 +152,9 @@ static void drawPropMenu() {
   const float kp = propKpCount > 0 ? propKp[propKpCount - 1] : NAN;
   if (!isnan(propSfi) && !isnan(kp)) snprintf(h, sizeof(h), "SFI %.0f  Kp %.1f", propSfi, kp); else snprintf(h, sizeof(h), "SFI, Kp, HF bands");
   tileBox(0, HAM_Y0, TI_ALL, "ALL VIEW", "everything on one page", green, false);
-  tileBox(1, HAM_Y0, TI_SUN, "INDICES", h, green, false);
+  { char xr[112];                                       // X-ışını patlaması (M5 ve üstü, son bir saat): kutu sarı
+    if (propXrayLine(xr, sizeof(xr)) >= 3) { snprintf(h, sizeof(h), "X-RAY %s: HF fade-out", propXrNow); tileBox(1, HAM_Y0, TI_SUN, "INDICES", h, TFT_YELLOW, true); }
+    else tileBox(1, HAM_Y0, TI_SUN, "INDICES", h, green, false); }
   const bool openNow = openRecentNear();
   tileBox(2, HAM_Y0, TI_OPEN, "OPENINGS", openNow ? "opening near you" : "VHF / UHF, APRS paths", openNow ? (uint16_t)TFT_YELLOW : green, openNow);
   const int lv = vhfLevel[0] > vhfLevel[1] ? vhfLevel[0] : vhfLevel[1];
@@ -163,6 +165,8 @@ static void drawPropMenu() {
   tileBox(5, HAM_Y0, TI_MOON, "MOON / EME", h, green, false);
   { const bool farLink = rfLinksTileHint(h, sizeof(h)); tileBox(6, HAM_Y0, TI_LINK, "RF LINKS", h, farLink ? (uint16_t)TFT_YELLOW : green, false); }   // (72_rf_baglanti.ino)
   { const bool storm = fcTileHint(h, sizeof(h)); tileBox(7, HAM_Y0, TI_CLOUD, "WEATHER", h, storm ? (uint16_t)TFT_YELLOW : green, storm); }   // (76_hava.ino)
+  ionoTileHint(h, sizeof(h));                           // (71_iyonosonda.ino)
+  tileBox(8, HAM_Y0, TI_WAVE, "IONOSONDE", h, green, false);
   for (int i = PM_ITEMS; i < 9; i++) tileBox(i, HAM_Y0, -1, "", "", green, false);
   uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, "BACK", false);
 }
@@ -178,6 +182,7 @@ static void propMenuTap(int x, int y) {
     case 5: showScreen(SCR_MOON);       break;
     case 6: showScreen(SCR_RF_LINKS);   break;
     case 7: fcBackTo = SCR_PROP_MENU; showScreen(SCR_FORECAST); break;
+    case 8: showScreen(SCR_IONO);       break;
     default: break;
   }
 }
