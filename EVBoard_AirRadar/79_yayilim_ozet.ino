@@ -378,7 +378,18 @@ static void drawPropAllBody() {
     if (isnan(propWind)) snprintf(buf, sizeof(buf), propBusy ? "downloading..." : "no data yet");
     else snprintf(buf, sizeof(buf), "wind %.0f km/s  Bz %+.0f  Bt %.0f nT", propWind, isnan(propBz) ? 0.0f : propBz, isnan(propBt) ? 0.0f : propBt);
     lcd.drawString(buf, x + 8, y + 82);
-    if (!isnan(propBz) && propBz <= -5.0f) { lcd.setTextColor(TFT_YELLOW, TFT_BLACK); lcd.drawString("Bz south: Kp may rise", x + 8, y + 96); }
+    char xr[40];                                        // dördüncü satır: X-ışını uyarısı > güneye dönük Bz > X-ışını bilgisi (v5.38)
+    const int xl = propXrayShort(xr, sizeof(xr));
+    if (xl >= 2) {
+      lcd.setTextColor(xl == 3 ? uiRgb(255, 80, 80) : (uint16_t)TFT_YELLOW, TFT_BLACK);
+      lcd.drawString(xr, x + 8, y + 96);
+    } else if (!isnan(propBz) && propBz <= -5.0f) {
+      lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
+      lcd.drawString("Bz south: Kp may rise", x + 8, y + 96);
+    } else if (xl == 1) {
+      lcd.setTextColor(greenDim, TFT_BLACK);
+      lcd.drawString(xr, x + 8, y + 96);
+    }
   }
   // 1: HF bantları (şimdi gündüz mü gece mi ise o sütun)
   {
@@ -506,6 +517,7 @@ static uint32_t propAllSignature() {
   uint32_t s = (uint32_t)(isnan(propSfi) ? 0 : propSfi) * 31u + (uint32_t)(kp * 10) * 131u + (uint32_t)(isnan(propWind) ? 0 : propWind) * 7u + (uint32_t)(isnan(propBz) ? 99 : propBz + 50) * 1009u;
   s = s * 33u + (uint32_t)(vhfLevel[0] * 3 + vhfLevel[1]) + (uint32_t)vhfState * 11u + (uint32_t)(vhfTropoNow() * 10 + 20) * 17u + (uint32_t)vhfAprsRecent() * 5u;
   s = s * 33u + (uint32_t)openCount * 3u + (openRecentNear() ? 1u : 0u) + (openBusy ? 2u : 0u) + (uint32_t)(auroraLevel + 2) * 19u + (uint32_t)(isnan(auroraKp) ? 0 : auroraKp * 10) * 23u;
+  { char xr[40]; const int xl = propXrayShort(xr, sizeof(xr)); for (const char* p = xr; *p; p++) s = s * 31u + (uint8_t)*p; s += (uint32_t)xl * 977u; }      // X-ışını satırı
   s = s * 33u + (uint32_t)(time(nullptr) / 120) + (propBusy ? 7u : 0u) + (auroraBusy ? 13u : 0u) + (propAllIsDay() ? 29u : 0u);
   return s;
 }

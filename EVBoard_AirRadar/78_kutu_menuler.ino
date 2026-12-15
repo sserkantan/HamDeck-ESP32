@@ -254,6 +254,7 @@ static void drawMenuTiles() {
       case MI_AFSK:     tileBox(t, MT_Y0, TI_WAVE, "RF DECODER", "AFSK from the radio", green, false); break;
       case MI_RFLINKS:  { int farN, lg; rfLinksStats(farN, lg); aprsNetTileHint(h, sizeof(h)); tileBox(t, MT_Y0, TI_LINK, "NETWORK", h, farN ? (uint16_t)TFT_YELLOW : green, false); break; }
       case MI_PACKETS:  tileBox(t, MT_Y0, TI_LIST, "PACKET LOG", "what the mesh sends", green, false); break;
+      case MI_XTRA:     xtTileHint(h, sizeof(h)); tileBox(t, MT_Y0, TI_VHF, "GLIDERS", h, green, false); break;
       default:          tileBox(t, MT_Y0, TI_CLOUD, "AIRPORT WX", "METAR and TAF", green, false); break;
     }
     t++;

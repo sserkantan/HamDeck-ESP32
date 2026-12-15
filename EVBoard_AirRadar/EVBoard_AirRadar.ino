@@ -124,7 +124,7 @@
 #include "src/mesh_crypto.h"              // Meshtastic AES-128/256-CTR PSK crypto
 
 
-#define FW_VERSION "5.36.0"
+#define FW_VERSION "5.43.0"
 
 // ============================================================================
 // [1] KULLANICI AYARLARI
@@ -400,6 +400,9 @@ enum { TI_WIFI = 0, TI_PIN, TI_CALL, TI_UNITS, TI_TZ, TI_SCREEN, TI_THEME, TI_SO
 static volatile bool altJob = false;                    // konum yüksekliği (48_konum.ino)
 static volatile bool vhfJob = false, vhfWxJob = false;   // VHF DX modülü (70_vhfdx.ino)
 static volatile bool fcJob = false;                     // hava durumu (76_hava.ino)
+static volatile bool ognJob = false, ognDdbJob = false, sondeJob = false;   // planörler ve balonlar (66_planor_balon.ino)
+static volatile bool sondeWsJob = false;                // balon izleme: SondeHub canlı akışına bağlan (67_balon_takip.ino)
+static volatile bool sondePredJob = false;              // SondeHub'ın iniş tahmini: yalnızca kullanıcı isteyince, tek istek (67_balon_takip.ino)
 static volatile bool sstvTxOn = false, sstvTxEnded = false, sstvTxBusy = false;   // SSTV gönderme (ses görevi örnekleri üretir)
 static volatile uint32_t sstvTxCountMs = 0;              // SSTV gönderme geri sayımının bitişi (0: yok)
 // SSTV modülünün (60_sstv.ino) ana dosyadan da kullanılan tanımları: mod tablosu, galeri dizini, gönderme ayarları
@@ -1154,7 +1157,9 @@ struct AircraftPoint {
   uint32_t dataMs;        // bu kayıttaki konumun geçerli olduğu an (millis)
   uint32_t lastRealMs;    // uçaktan en son gerçek veri alınan an
   bool     coasting;      // veride artık yok; konumu hız ve rotadan tahmin ediliyor
+  uint8_t  src;           // 0: ADS-B; AC_SRC_OGN: planör vb. (Open Glider Network); AC_SRC_SONDE: balon (SondeHub) (66_planor_balon.ino)
 };
+enum { AC_SRC_ADSB = 0, AC_SRC_OGN = 1, AC_SRC_SONDE = 2 };
 
 const int MAX_PLANES = 120;     // Kalabalık bölgede en yakın 120 uçak tutulur
 
@@ -2001,6 +2006,7 @@ static bool aprsUpdateStations(uint32_t nowMs) {
   st.speedKmh = p.speedKmh;
   st.altM     = p.altM;
   st.isObject = p.isObject;
+  abFeed(st.name, st.lat, st.lon, st.altM, (int)st.course, st.speedKmh, st.symTable, st.symCode);   // balonsa GLIDERS listesine de (66_planor_balon.ino)
   snprintf(st.comment, sizeof(st.comment), "%.47s", p.text);
   if (p.hasWx) {                                        // gelmeyen ölçüm eskisini silmez
     st.hasWx = true;
@@ -2786,7 +2792,7 @@ enum { APRS_OFF = 0, APRS_CONNECTING, APRS_ONLINE };
 static WiFiClient aprsClient;
 static volatile int  aprsState = APRS_OFF;
 static volatile bool aprsJob = false;
-static char aprsLogin[160] = "";
+static char aprsLogin[420] = "";                       // (v5.37: sonuna açılışlardaki istasyonlar için b/ süzgeci eklenebilir)
 
 static void aprsConnect() {
   aprsClient.stop();
@@ -4602,6 +4608,28 @@ static void fetchTask(void*) {
       TileBufLock tbGuard;
       if (tbGuard.locked) ionoRun();
     }
+    if (ognJob) {                                       // OGN sunucusuna bağlan (birkaç saniye sürebilir)
+      ognJob = false;
+      ognConnect();
+    }
+    if (ognDdbJob && !rptReady && !tileInUse) {         // OGN cihaz veritabanı: gizlilik seçimleri
+      ognDdbJob = false;
+      TileBufLock tbGuard;
+      if (tbGuard.locked) ognDdbRun();
+    }
+    if (sondeJob && !rptReady && !tileInUse) {          // SondeHub: yalnızca kullanıcı isteyince
+      sondeJob = false;
+      TileBufLock tbGuard;
+      if (tbGuard.locked) sondeRun();
+    }
+    if (sondeWsJob && !rptReady && !tileInUse) {        // izlenen balonun canlı akışı (adres ortak tampona indirilir)
+      TileBufLock tbGuard;
+      if (tbGuard.locked) { sondeWsJob = false; stConnect(); }
+    }
+    if (sondePredJob && !rptReady && !tileInUse) {      // SondeHub'ın tahmini (cevap ortak tampona indirilir)
+      TileBufLock tbGuard;
+      if (tbGuard.locked) { sondePredJob = false; spRun(); }
+    }
     if (meshJob) {
       meshJob = false;
       meshConnect();
@@ -4835,6 +4863,7 @@ static bool applyPendingData() {
     // Yeni veride olmayan ama kısa süre önce görülen uçaklar: tahmini konumla sürdür
     for (int i = 0; i < planeCount && pendingCount < MAX_PLANES; i++) {
       const AircraftPoint& old = planes[i];
+      if (old.src != AC_SRC_ADSB) continue;             // planör / balon: aşağıda kendi tablosundan eklenir
       if (old.onGround || old.trackDeg < 0 || old.speedKt < 50) continue;
       if (pendingTimeMs - old.lastRealMs > COAST_MS) continue;
       bool present = false;
@@ -4867,6 +4896,7 @@ static bool applyPendingData() {
       c.coasting = true;
     }
 
+    pendingCount = xtInject(pendingPlanes, pendingCount, freshCount, pendingTimeMs);   // planörler (OGN) ve balonlar (SondeHub)
     carryTrails();                                      // izleri yeni sıraya taşı
     planeCount = pendingCount;
     memcpy(planes, pendingPlanes, planeCount * sizeof(AircraftPoint));
@@ -4928,7 +4958,7 @@ bool splitScreen = false;             // true: radar + liste aynı anda (800x480
 // 480x480'de o an gösterilen ekran
 enum { SCR_RADAR = 0, SCR_LIST, SCR_MENU, SCR_WIFI_LIST, SCR_KEYBOARD, SCR_WIFI_RESULT, SCR_TOUCH_TEST,
        SCR_SETTINGS, SCR_LOCATION, SCR_DETAIL, SCR_APRS, SCR_STATION, SCR_BEACON, SCR_MESSAGES, SCR_STATIONS, SCR_DMR, SCR_DMR_ACCOUNT, SCR_SAT,
-       SCR_HOME, SCR_COMMON, SCR_RESET, SCR_SYSINFO, SCR_SAT_INFO, SCR_SAT_PASS, SCR_SAT_PICK, SCR_HAM, SCR_HAM_CLOCK, SCR_HAM_BEACONS, SCR_HAM_BAND, SCR_HAM_SEG, SCR_HAM_RPT, SCR_HAM_RPTMAP, SCR_HAM_RPTINFO, SCR_HAM_PROP, SCR_MSG_VIEW, SCR_MSG_QUICK, SCR_MESH, SCR_MESH_MSG, SCR_MESH_NODES, SCR_MESH_NODE, SCR_MESH_MAP, SCR_MESH_FEED, SCR_SLEEP, SCR_SCREEN_LED, SCR_WIFI, SCR_WIFI_NET, SCR_HAM_TOOLS, SCR_HAM_GRID, SCR_HAM_CALC, SCR_HAM_REF, SCR_SAT_DOPPLER, SCR_WEB, SCR_SOUND, SCR_LOG, SCR_LOG_QSO, SCR_HAM_PREFIX, SCR_HAM_MORSE, SCR_HAM_CWRX, SCR_APRS_WX, SCR_SPOTS, SCR_SPOT, SCR_GPS, SCR_HAM_EMG, SCR_HAM_OPEN, SCR_HAM_DTMF, SCR_METAR, SCR_METAR_LIST, SCR_HAM_LOS, SCR_DXC, SCR_DXC_SPOT, SCR_GPS_SKY, SCR_HAM_AURORA, SCR_HAM_SSTV, SCR_SSTV_GAL, SCR_SSTV_VIEW, SCR_SSTV_SEND, SCR_HAM_VHFDX, SCR_APRS_RF, SCR_THEME, SCR_PROP_MENU, SCR_PROP_ALL, SCR_MOON, SCR_PROP_INFO, SCR_SAT_MAP, SCR_RF_LINKS, SCR_APRS_NET, SCR_APRS_FRIENDS, SCR_FORECAST, SCR_APRS_PROX, SCR_IONO, SCR_HAM_OPEN_DET };
+       SCR_HOME, SCR_COMMON, SCR_RESET, SCR_SYSINFO, SCR_SAT_INFO, SCR_SAT_PASS, SCR_SAT_PICK, SCR_HAM, SCR_HAM_CLOCK, SCR_HAM_BEACONS, SCR_HAM_BAND, SCR_HAM_SEG, SCR_HAM_RPT, SCR_HAM_RPTMAP, SCR_HAM_RPTINFO, SCR_HAM_PROP, SCR_MSG_VIEW, SCR_MSG_QUICK, SCR_MESH, SCR_MESH_MSG, SCR_MESH_NODES, SCR_MESH_NODE, SCR_MESH_MAP, SCR_MESH_FEED, SCR_SLEEP, SCR_SCREEN_LED, SCR_WIFI, SCR_WIFI_NET, SCR_HAM_TOOLS, SCR_HAM_GRID, SCR_HAM_CALC, SCR_HAM_REF, SCR_SAT_DOPPLER, SCR_WEB, SCR_SOUND, SCR_LOG, SCR_LOG_QSO, SCR_HAM_PREFIX, SCR_HAM_MORSE, SCR_HAM_CWRX, SCR_APRS_WX, SCR_SPOTS, SCR_SPOT, SCR_GPS, SCR_HAM_EMG, SCR_HAM_OPEN, SCR_HAM_DTMF, SCR_METAR, SCR_METAR_LIST, SCR_HAM_LOS, SCR_DXC, SCR_DXC_SPOT, SCR_GPS_SKY, SCR_HAM_AURORA, SCR_HAM_SSTV, SCR_SSTV_GAL, SCR_SSTV_VIEW, SCR_SSTV_SEND, SCR_HAM_VHFDX, SCR_APRS_RF, SCR_THEME, SCR_PROP_MENU, SCR_PROP_ALL, SCR_MOON, SCR_PROP_INFO, SCR_SAT_MAP, SCR_RF_LINKS, SCR_APRS_NET, SCR_APRS_FRIENDS, SCR_FORECAST, SCR_APRS_PROX, SCR_IONO, SCR_HAM_OPEN_DET, SCR_AIR_XTRA, SCR_SONDE_TRACK };
 int screen = SCR_RADAR;
 static int      msgUnread();                              // okunmamış APRS mesajı (aşağıda tanımlı)
 static uint16_t meshUnread = 0;                           // MESH ekranı kapalıyken gelen mesajlar
@@ -5268,6 +5298,21 @@ static void drawTargets() {
       radarCanvas.drawCircle(x, y, size, col);
       continue;
     }
+    if (p.src != AC_SRC_ADSB) {                         // planör: baklava; balon: halka ve sepeti (66_planor_balon.ino)
+      xtDrawSymbol(x, y, p.src, col, i == trackIdx);
+      if (state == T_LABELED) {
+        radarCanvas.setTextDatum(top_left);
+        radarCanvas.setTextSize(1);
+        radarCanvas.setTextColor(C_WHITE, C_BLACK);
+        radarCanvas.drawString(p.flight, x + 9, y - 12);
+        if (!splitScreen && p.altitudeFt != ALT_UNKNOWN) {
+          fmtAltitude(buf, sizeof(buf), p.altitudeFt);
+          radarCanvas.setTextColor(C_BRIGHT, C_BLACK);
+          radarCanvas.drawString(buf, x + 9, y - 2);
+        }
+      }
+      continue;
+    }
     if (p.coasting) {                                   // tahmini konum: içi boş çift halka
       radarCanvas.drawCircle(x, y, size, col);
       radarCanvas.drawCircle(x, y, size - 2, col);
@@ -5466,7 +5511,10 @@ static void drawRadarFrame() {
   drawAngleScale();
   drawAircraftTrails();
   drawTargets();
+  stDrawRadar();                          // izlenen balonun izi, patlama noktası, tahmini iniş (67_balon_takip.ino);
+                                          // hedeflerden SONRA: etiketler iniş nişanını örtmesin
   drawStatus();
+  stDrawRadarStatus();                    // izlenen balonun durum satırı, alt kenarda (67_balon_takip.ino)
   drawCompass();
   drawRangeBars();
   drawSweepIndicator();
@@ -5569,7 +5617,7 @@ static uint32_t statusSignature() {
   uint32_t emgHash = 0;
   if (acEmgActive) for (const char* p = acEmgText; *p; p++) emgHash = emgHash * 31u + (uint8_t)*p;
   const uint32_t unread = ((uint32_t)(msgUnread() & 0xFF) << 16) ^ ((uint32_t)(meshUnread & 0xFF) << 24);
-  return s ^ ((uint32_t)apiError << 20) ^ (uint32_t)(uintptr_t)sourceName ^ unread ^ emgHash;
+  return s ^ ((uint32_t)apiError << 20) ^ (uint32_t)(uintptr_t)sourceName ^ unread ^ emgHash ^ stStatusHash();   // (balonun durum satırı dahil)
 }
 
 // Bir hedefin kapladığı alanı kopyalar: nokta, halkalar ve yön çizgisi; etiketli veya acil durumsa yazısı da
@@ -5602,7 +5650,10 @@ static void presentRadar() {
     }
 
     // 4) Sol üstteki durum yazıları (acil durum metni + APRS/MESH rozetleri dahil)
-    if (statusSignature() != shownStatus) pushRect(8, 6, 196, 98);
+    if (statusSignature() != shownStatus) {
+      pushRect(8, 6, 196, 98);
+      pushRect(96, 462, 288, 14);         // alt kenardaki balon durum satırı
+    }
   }
 
   lcd.setRotation(displayRotation);       // diğer sayfalar kütüphanenin döndürmesini kullanır
@@ -6399,7 +6450,7 @@ static void uiCenterText(const char* text, int y, uint16_t color) {
 // ---------- Menü ----------
 const int MENU_X = 90, MENU_W = 300, MENU_H = 52, MENU_Y0 = 142, MENU_DY = 62;
 // Mod içi menü: HOME'a dönüş, o modun ayarları (varsa), APRS'te mesajlar, BACK
-enum { MI_HOME = 0, MI_SETTINGS, MI_MESSAGES, MI_BACK, MI_PACKETS, MI_METAR, MI_AFSK, MI_RFLINKS };
+enum { MI_HOME = 0, MI_SETTINGS, MI_MESSAGES, MI_BACK, MI_PACKETS, MI_METAR, MI_AFSK, MI_RFLINKS, MI_XTRA };
 
 static int msgUnread();                   // okunmamış mesaj sayısı (aşağıda, APRS bölümünde tanımlı)
 
@@ -6442,6 +6493,7 @@ static int menuItems(int* ids) {
   if (appMode == MODE_MESH) ids[n++] = MI_PACKETS;
   if (appMode == MODE_RADAR) ids[n++] = MI_METAR;
   ids[n++] = MI_BACK;
+  if (appMode == MODE_RADAR) ids[n++] = MI_XTRA;        // planörler ve balonlar (66_planor_balon.ino); BACK'ten sonra: BACK'in sırası değişmesin (kutu sırası aynı)
   return n;
 }
 
@@ -6981,7 +7033,7 @@ static void openDetail(int idx, bool fromRadar) {
   detailFromRadar = fromRadar;
   snprintf(trackHex, sizeof(trackHex), "%s", selPlane.hex);
   findTrackedPlane();
-  requestRoute(selPlane.hex, selPlane.callsign);
+  if (selPlane.src == AC_SRC_ADSB) requestRoute(selPlane.hex, selPlane.callsign);
   screen = SCR_DETAIL;
   drawDetail();
 }
@@ -7037,7 +7089,7 @@ static bool selOpen = false;
 // Arka plan bağlantıları DMR modunda da sürer (ekran açılıp kapanınca yeniden bağlanılmaz). DMR modunda
 // iç bellek azalırsa (DMR akışı TLS kullanır, şifreleme iç bellekte çalışır) bu moddan çıkana kadar bekletilir.
 static bool bgLowMem = false;
-static bool aprsActive() { return !wifiSetupActive && (appMode == MODE_APRS || screen == SCR_RF_LINKS || screen == SCR_APRS_NET || screen == SCR_APRS_FRIENDS || screen == SCR_APRS_PROX || (bgAprs && !(appMode == MODE_DMR && bgLowMem))); }
+static bool aprsActive() { return !wifiSetupActive && (appMode == MODE_APRS || screen == SCR_RF_LINKS || screen == SCR_APRS_NET || screen == SCR_APRS_FRIENDS || screen == SCR_APRS_PROX || screen == SCR_HAM_OPEN || screen == SCR_HAM_OPEN_DET || (bgAprs && !(appMode == MODE_DMR && bgLowMem))); }
 static bool meshActive() { return !wifiSetupActive && (appMode == MODE_MESH || (bgMesh && !(appMode == MODE_DMR && bgLowMem))); }
 
 // Ana döngüden: DMR modunda iç belleği izler; azalırsa arka plan bağlantılarını DMR modu boyunca bekletir
@@ -8399,6 +8451,7 @@ static void aprsHandleLine(const char* line, uint32_t now) {
     }
     return;
   }
+  if (openBudLine(line, now)) return;                   // açılışlar için ayrıca istenen, alan dışındaki istasyon: yalnızca yeri öğrenilir (68_acilimlar.ino)
   aprsPackets++;
   if (!aprsParseLine(line)) { rfLinksLine(line); axLine(line, false); friendLine(line, false, false); return; }   // (çözülemeyen paketin de yolu okunur; telemetri)
   if (aprsP.isMessage) aprsHandleMessage();
@@ -8460,7 +8513,7 @@ static void aprsService(uint32_t now) {
 
   if (aprsState == APRS_ONLINE) {
     const bool viewChanged = aprsFilterKm != aprsViewRadiusKm() || aprsFilterLat != (float)homeLat || aprsFilterLon != (float)homeLon;
-    if (viewChanged) {                                  // yeni alan: yeni süzgeçle yeniden bağlan
+    if (viewChanged || openBudChanged(now)) {           // yeni alan ya da açılışlardaki istasyonlar değişti: yeni süzgeçle yeniden bağlan
       aprsClient.stop();
       aprsState = APRS_OFF;
       aprsNextTryMs = now;
@@ -8505,8 +8558,10 @@ static void aprsService(uint32_t now) {
     // r/: haritadaki alan (yalnızca konum ve nesne paketleri); g/: alıcısı biz olan mesajlar (nereden gelirse gelsin)
     // ve bültenler (alıcısı BLN ile başlayanlar). Bülten konumsuz olduğu için alan süzgecinden geçmez; hepsi istenir,
     // cihaz yalnızca yakındaki ya da kendi ülkemizdeki göndericilerinkini tutar (axBulletinWanted, 73_aprs_ag.ino).
-    snprintf(aprsLogin, sizeof(aprsLogin), "user %s pass %d vers HamDeckESP32 %s filter r/%.4f/%.4f/%d g/%s/BLN*\r\n",
-             cfgCall, aprsPasscode(cfgCall), FW_VERSION, homeLat, homeLon, aprsFilterKm, cfgCall);
+    // b/: VHF / UHF OPENINGS'teki istasyonların kendi paketleri (yerlerini öğrenmek için; en çok 20 çağrı işareti, 68_acilimlar.ino)
+    const char* bud = openBudApply(now);
+    snprintf(aprsLogin, sizeof(aprsLogin), "user %s pass %d vers HamDeckESP32 %s filter r/%.4f/%.4f/%d g/%s/BLN*%s%s\r\n",
+             cfgCall, aprsPasscode(cfgCall), FW_VERSION, homeLat, homeLon, aprsFilterKm, cfgCall, bud[0] ? " " : "", bud);
     lineLen = 0;
     aprsNextTryMs = now + 30000;                        // olmazsa 30 sn sonra yeniden
     aprsState = APRS_CONNECTING;
@@ -15644,6 +15699,20 @@ static int propXrayLine(char* out, size_t cap) {
   return 1;
 }
 
+// ALL VIEW paneli için kısa biçim (en çok 34 harf). Dönüş propXrayLine ile aynı: 0 veri yok, 1 bilgi, 2 zayıf kararma (R1), 3 kararma (R2+)
+static int propXrayShort(char* out, size_t cap) {
+  char big[112];
+  const int lv = propXrayLine(big, sizeof(big));
+  out[0] = 0;
+  if (lv == 0) return 0;
+  if (lv == 3)      snprintf(out, cap, "X-RAY %.6s: HF fade-out likely", propXrNow);
+  else if (lv == 2) snprintf(out, cap, "X-ray %.6s: weak HF fade possible", propXrNow);
+  else if (propXrMax[0] && propXrMaxUnix != 0 && propXrTagUnix >= propXrMaxUnix && propXrTagUnix - propXrMaxUnix < 86400UL)
+    snprintf(out, cap, "X-ray %.6s, last flare %.6s", propXrNow, propXrMax);
+  else snprintf(out, cap, "X-ray %.6s", propXrNow);
+  return lv;
+}
+
 static const char* propKpWord(float kp) {
   return kp < 3.0f ? "quiet" : kp < 4.0f ? "unsettled" : kp < 5.0f ? "active" : kp < 6.0f ? "storm G1" : kp < 7.0f ? "storm G2" : kp < 8.0f ? "storm G3" : kp < 9.0f ? "storm G4" : "storm G5";
 }
@@ -16082,6 +16151,7 @@ static void openRecomputeDist() {
 
 // Ana döngüden: indirilen listeyi alır; sayfa açıkken ya da uyarı açıkken 30 dakikada bir yeniler
 static void openService() {
+  openPosTick();                                        // ayrıntı sayfası: yeni öğrenilen yer / APRS durumu (68_acilimlar.ino)
   if (openReady) {
     openReady = false;
     openBusy = false;
@@ -16093,6 +16163,7 @@ static void openService() {
       openRecomputeDist();
       openFetchedUnix = (uint32_t)time(nullptr);
       openCheckAlert();
+      openBudRebuild();                                 // APRS-IS'ten yeri istenecek istasyonlar
     }
     if (screen == SCR_HAM_OPEN) drawHamOpen();
     else if (screen == SCR_HAM_OPEN_DET) openDetRefresh();   // (seçili açılım listeden düştüyse listeye döner)
@@ -18387,9 +18458,14 @@ static void drawHomeStatus() {
              fcStormNow(nullptr) ? "" : wx, fcStormNow(nullptr) || !wx[0] ? "" : "   ", homeName, cfgCall[0] ? cfgCall : "no callsign");
     lcd.drawString(buf, 240, 432);
   }
+  char bl[64];
   if (fcStormNow(nullptr)) {                            // yıldırım: sürüm yazısının yerine
     lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
     lcd.drawString("THUNDERSTORM NEAR - disconnect antennas (HAM RADIO > PROPAGATION > WEATHER)", 240, 452);
+  } else if (stStatusText(bl, sizeof(bl))) {            // izlenen balon (67_balon_takip.ino): sürüm yazısının yerine
+    snprintf(buf, sizeof(buf), "BALLOON %s", bl);
+    lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
+    lcd.drawString(buf, 240, 452);
   } else {
     lcd.setTextColor(greenDim, TFT_BLACK);
     lcd.drawString("HamDeck ESP32  v" FW_VERSION, 240, 452);     // (5.30: eski adı EVBoard AirRadar)
@@ -18642,6 +18718,8 @@ static void showScreen(int id) {
   else if (id == SCR_APRS_PROX)  drawProx();
   else if (id == SCR_IONO)       drawIono();
   else if (id == SCR_HAM_OPEN_DET) drawOpenDetail();
+  else if (id == SCR_AIR_XTRA)   drawAirXtra();
+  else if (id == SCR_SONDE_TRACK) drawSondeTrack();
   else if (id == SCR_HAM_TOOLS)  drawHamTools();
   else if (id == SCR_HAM_GRID)   drawHamGrid();
   else if (id == SCR_HAM_CALC)   drawHamCalc();
@@ -19340,6 +19418,7 @@ static void handleTap(int x, int y) {
         else if (ids[i] == MI_MESSAGES) showScreen(SCR_MESSAGES);
         else if (ids[i] == MI_PACKETS)  { meshFeedPage = 0; showScreen(SCR_MESH_FEED); }
         else if (ids[i] == MI_METAR)    showScreen(SCR_METAR_LIST);
+        else if (ids[i] == MI_XTRA)     showScreen(SCR_AIR_XTRA);
         else if (ids[i] == MI_AFSK)     showScreen(SCR_APRS_RF);
         else if (ids[i] == MI_RFLINKS)  aprsNetOpen();           // NETWORK: RF LINKS ve öteki ağ sayfaları (73_aprs_ag.ino)
         else                            showScreen(homeScreen());
@@ -19479,6 +19558,14 @@ static void handleTap(int x, int y) {
 
     case SCR_HAM_OPEN_DET:
       openDetTap(x, y);
+      break;
+
+    case SCR_AIR_XTRA:
+      airXtraTap(x, y);
+      break;
+
+    case SCR_SONDE_TRACK:
+      sondeTrackTap(x, y);
       break;
 
     case SCR_IONO:
@@ -19980,6 +20067,7 @@ void loop() {
   aprsRfService(now);
   themeService(now);
   propExtraService(now);
+  xtService(now);                                       // planörler (OGN) ve balonlar (SondeHub): 66_planor_balon.ino
   altService(now);
   sstvService(now);
   sstvTxService(now);

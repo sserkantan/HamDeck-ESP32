@@ -1,6 +1,6 @@
 # User manual
 
-For HamDeck ESP32 (formerly EVBoard AirRadar) v5.36.0. Button and row names are written as they appear on the screen.
+For HamDeck ESP32 (formerly EVBoard AirRadar) v5.40.0. Button and row names are written as they appear on the screen.
 
 [Home](../README.en.md) · [Türkçe kılavuz](KULLANIM.md) · [Changelog](../CHANGELOG.md)
 
@@ -230,6 +230,65 @@ Shows the aircraft around the location you chose. The data comes from two volunt
 | MOTION | Smooth movement between updates |
 | FILTER | Quick aircraft filter: ALL / MIL (military) / EMG (emergency) / LOW<10k / HI>10k |
 | LOCAL ADS-B | Local LAN `dump1090` / `readsb` JSON URL (e.g. `http://192.168.1.50/data/aircraft.json`); empty uses online feeds only |
+
+### GLIDERS: gliders and balloons (version 5.39)
+
+RADAR MENU > **GLIDERS**. Adds two more kinds of targets to the aircraft radar. Both are listed on this page; inside the radar range they also appear on the aircraft radar with their own symbol (glider: a diamond, balloon: a ring with its basket), and tapping one opens the same details page as for aircraft.
+
+**Gliders** come from the [Open Glider Network](https://www.glidernet.org) (ODbL data): gliders, tow planes, paragliders, helicopters and other aircraft carrying a FLARM or OGN device. A row gives the name, height, climb rate (m/s), distance and direction.
+
+- **Off by default.** The **OGN ON / OFF** button at the bottom switches it. It connects only in RADAR mode and while this page is open; the area is the radar range, at most 150 km.
+- **Privacy:** an aircraft is shown only after the OGN device database has been asked. If its owner does not want to be tracked, it is never shown. If it is not registered, or the owner does not want to be identified, it is shown by its type only (`GLIDER`, `PARA`, `TOW`...) without a registration. If the database cannot be reached, everything stays hidden. The line at the top says how many are shown, how many are hidden by their owner's choice and how many are being checked.
+- An aircraft that ADS-B already shows is not drawn twice. The details page of a glider makes no route lookup.
+- OGN data is only displayed; it is not stored or passed on. A target not heard for two minutes is removed.
+
+**Balloons** come from [SondeHub](https://sondehub.org) (CC BY-SA 2.0 data): weather radiosondes and amateur balloons heard within 300 km in the last 3 hours. A row gives the serial number, height, ascent (+) or descent (−) rate (m/s), distance, direction and how long ago it was heard.
+
+- SondeHub asks applications not to poll. So it is **asked only when you press UPDATE, at most every 10 minutes**; never when the page opens and never by itself.
+- The place shown is the last known one. A balloon stays on the radar, with a hollow symbol, for 15 minutes after it was heard; older ones remain in the list (for hunting a landed sonde).
+- The places in the list are those of the last UPDATE; tap a balloon for live following and a landing estimate.
+- **APRS balloons** (version 5.43): balloons heard while the APRS-IS link is up (in APRS mode, or with APRS SETTINGS > STAY CONNECTED on) join the list and the radar too: stations with the balloon symbol, and stations whose name ends in `-11` and that report a height at least 300 m above the ground. No new connection is made for this and the filter is not changed; after UPDATE the APRS balloons of the last 3 hours stay in the list. The status line says how many came by APRS.
+
+**Following one balloon** (version 5.40): tapping a balloon in the list opens its page. With **TRACK** on, the device follows only that balloon on SondeHub's live stream (the way SondeHub recommends; the list is not asked again): height, ascent or descent rate, drift, distance and direction from you, position, locator and when it was last heard are refreshed within seconds. The followed balloon is live in the list and on the radar too.
+
+- **Landing estimate:** once the balloon is coming down, the estimated landing point, its distance from you and the time left are shown. The sink rate is slowed down towards the ground, and your home altitude is used as the ground level.
+  - **For the followed balloon** (version 5.41) the wind is what the balloon itself measured: the device records the drift in every 500 m layer and, on the way down, crosses each layer with that layer's wind. The heading says for how much of the way down the wind is known (`its own winds known for 86% of the way down`). The earlier you switch TRACK on, the more layers are measured; where a layer is missing, the nearest measured one is used.
+  - In the layers the balloon did not measure, the **model wind** from SondeHub's prediction is used once that has been fetched (version 5.42); the heading gives both shares (`winds: own 6%, model 94% of the way down`). This is what repairs the estimate when TRACK was switched on late.
+  - **For a balloon that is not followed**, and while no wind has been recorded, the estimate is rough (`ROUGH`): the wind is taken as steady.
+  - Either way it is an estimate: the wind changes with time and the height of the terrain is not known. It improves as the balloon comes lower.
+- **SondeHub's prediction** (version 5.42): SondeHub computes a flight path for every balloon with a real wind model. **It is asked only when you ask:** once when you press TRACK, and when you tap the estimate area of the page (below the position rows); at most every 5 minutes for the same balloon. It is not refreshed by itself; the page says how old the prediction is.
+  - While the balloon is rising, the estimate area shows SondeHub's prediction: landing place, distance from you, landing time, and the expected burst height and time.
+  - While it is coming down, the device's own estimate (renewed with every reading) is on top and SondeHub's is one line below it. If they differ, the device's is the newer one; SondeHub's is as it was when asked.
+  - On the radar, white dots are SondeHub's predicted path and a white square with `SH` its landing place. GRAPH draws the same path as white dots.
+  - The hint line at the bottom gives the state: asking, when it can be asked again, an error number, or "no prediction for this balloon".
+- **Readings and the air profile** (version 5.43): the **AIR** row shows the sonde's temperature, humidity, pressure and battery (not every sonde sends all of them). With GRAPH open, a tap on the graph opens **AIR PROFILE**: temperature and dew point measured below 6000 m (left) and the M curve (right). A layer where M falls with height is a **duct** for VHF/UHF; the page gives its base, top and strength (dM) and draws it in red. Without a duct it gives the steepest gradient (standard air is -40 N/km, a duct is below -157). For 6 hours the result is also a note on the [OPENINGS](#9-ham-radio) page.
+  - It is a single sounding at the place the balloon flew through. For the low layers you must be following the balloon while it is near the ground. Which bands a duct would carry is not worked out.
+- **Status line** (version 5.43): while a balloon is followed, one line stays at the bottom of the HOME screen and along the lower edge of the radar, such as `W4200001 DOWN 49298ft, lands 47km ENE 26min`, so you can keep an eye on it from another page.
+- **Sound:** once when a balloon followed on its way up bursts; once when the estimated landing is within 100 km; once when its signal stops for two minutes on the way down (taken as landed). After that the page shows the last heard position and where it probably came down.
+- **Track on the radar** (version 5.41): while TRACK is on, the aircraft radar draws the balloon's track: blue on the way up, yellow on the way down; a white cross and `BURST` where it burst; a yellow sight and `LANDING` at the estimated landing place (`DOWN?` once the signal has stopped), with a dashed line from the last position.
+- **GRAPH** (version 5.41): height against time (blue up, yellow down, dashed the estimate to the ground, a cross at the burst). Below it: the highest point and its time, the average climb and sink rates, the strongest wind it met and the range of heights the wind record covers. The record starts when you switch TRACK on; it stays in the graph after TRACK is switched off and is cleared when another balloon is followed or the device restarts.
+- **MAP QR:** a QR code of the last heard position; scanned with a phone camera it opens the map at that point. Tapping the code switches to the device's landing estimate, then (if fetched) to SondeHub's prediction, then back to the last position.
+- If the stream drops it reconnects after a minute; after five failures in a row TRACK switches itself off. The stream is paused in DMR mode. One balloon at a time, for at most 6 hours.
+
+<table><tr>
+<td align="center"><img src="img/manual/sonde-track.png" width="240" alt="Following a balloon"><br>following a balloon</td>
+<td align="center"><img src="img/manual/sonde-qr.png" width="240" alt="Map QR code"><br>MAP QR</td>
+</tr><tr>
+<td align="center"><img src="img/manual/sonde-graph.png" width="240" alt="Flight graph of a balloon"><br>GRAPH</td>
+<td align="center"><img src="img/manual/radar-balloon-track.png" width="240" alt="Balloon track on the radar"><br>track, burst and estimated landing on the radar</td>
+</tr><tr>
+<td align="center"><img src="img/manual/sonde-sh-prediction.png" width="240" alt="SondeHub's prediction"><br>SondeHub's prediction for a rising balloon</td>
+<td align="center"><img src="img/manual/sonde-graph-sh.png" width="240" alt="SondeHub's predicted path in the graph"><br>GRAPH: the white dots are SondeHub's prediction</td>
+</tr><tr>
+<td align="center"><img src="img/manual/sonde-air-profile.png" width="240" alt="Air profile with a duct"><br>AIR PROFILE: the red layer is a duct</td>
+<td align="center"><img src="img/manual/air-xtra-aprs.png" width="240" alt="APRS balloons in the list"><br>balloons heard by APRS in the list</td>
+</tr></table>
+
+<table><tr>
+<td align="center"><img src="img/manual/air-xtra.png" width="240" alt="Gliders and balloons"><br>GLIDERS</td>
+<td align="center"><img src="img/manual/radar-gliders.png" width="240" alt="Gliders on the radar"><br>gliders on the radar</td>
+<td align="center"><img src="img/manual/glider-detail.png" width="240" alt="Glider details"><br>details</td>
+</tr></table>
 
 ## 5. APRS map
 
@@ -609,7 +668,7 @@ The PROPAGATION tile first opens a page of tiles: **ALL VIEW** (a summary of eve
 <td align="center"><img src="img/manual/prop-menu.png" width="240" alt="Propagation tiles"><br>PROPAGATION</td>
 </tr></table>
 
-**ALL VIEW** (version 5.25) sums up all propagation pages in six panels: the solar indicators (SFI, Kp, solar wind), the state of the eight HF bands for day or night as it is now, VHF DX (6 m / 2 m and the tropo index), openings, aurora and the Moon. Tapping a panel opens that page. While the page is open the data of the sub-pages refreshes at its usual intervals; it suits being left on as a station display (the PROP step of the auto cycle shows this page too).
+**ALL VIEW** (version 5.25) sums up all propagation pages in six panels: the solar indicators (SFI, Kp, solar wind), the state of the eight HF bands for day or night as it is now, VHF DX (6 m / 2 m and the tropo index), openings, aurora and the Moon. Tapping a panel opens that page. While the page is open the data of the sub-pages refreshes at its usual intervals; it suits being left on as a station display (the PROP step of the auto cycle shows this page too). The last line of the first panel gives the X-ray class and the last flare (version 5.38); for a fresh M-class or stronger measurement it turns into a yellow or red warning.
 
 <table><tr>
 <td align="center"><img src="img/manual/prop-all.png" width="240" alt="Propagation overview"><br>ALL VIEW</td>
@@ -630,9 +689,14 @@ The PROPAGATION tile first opens a page of tiles: **ALL VIEW** (a summary of eve
 - The warning is given only while the measurement is less than an hour old. The data is refreshed with the other indicators every 30 minutes, so short flares can be missed; tap UPDATE for the current state.
 - When the data on the page is more than 90 minutes old the bottom line `downloaded ... min ago` turns yellow.
 
-The **OPENINGS** tile shows VHF/UHF openings (version 5.10). The source is TA3HX's [APRS-Agent](https://aprsagent.com) service, which reports paths where an igate hears a station on 144.800 directly from unusually far away compared with its own history (tropo, sporadic E). Each row gives when it happened, the service's automated reading (e.g. tropo/medium), its distance and direction from you (e.g. 637 km SSE), the longest path (sending station > igate that heard it, distance) with the two countries (e.g. Turkey > Cyprus), and below it the nearest province and the Maidenhead square and how many more paths there are. A path reported again and again is shown once, with the number of earlier reports beside it. There are five openings per page; **PAGE** goes to the other pages (version 5.36; before that only the first three were visible). The device does not read the world feed: it reads your home square and, if you are near its edge, the neighbouring square, and merges them (keeping the newest 12 events); the status line says so, e.g. `grid KM KN only`.
+The **OPENINGS** tile shows VHF/UHF openings (version 5.10). The source is TA3HX's [APRS-Agent](https://aprsagent.com) service, which reports paths where an igate hears a station on 144.800 directly from unusually far away compared with its own history (tropo, sporadic E). Each row gives when it happened, the service's automated reading (e.g. tropo/medium), its distance and direction from you (e.g. 637 km SSE), the longest path (sending station > igate that heard it, distance) with the two countries (e.g. Turkey > Cyprus), and below it the nearest province and the Maidenhead square and how many more paths there are. A path reported again and again is shown once, with the number of earlier reports beside it. There are five openings per page; **PAGE** goes to the other pages (version 5.36; before that only the first three were visible). The device does not read the world feed: it reads your home square and, if you are near its edge, the neighbouring square, and merges them (keeping the newest 12 events); the status line says so, e.g. `grid KM KN only`. If you followed a sonde in the last 6 hours (RADAR MENU > GLIDERS), the note from its air profile is shown below the list as well: `sonde W4300001 16:45 UTC, 8km NE: DUCT 925m-1075m (dM 13)`, or that no duct was found (version 5.43).
 
-**Opening details** (version 5.36): tapping a row opens all paths of that opening (at most four). Each path gives the country and the place of the sender and of the igate. A place is known only when this device has heard that station on APRS: the Maidenhead locator, the province if within 80 km, distance and direction from you (e.g. `FROM YM4SRC (Turkey): KM56iv near Antalya, 388 km SSW of you`). Otherwise it says `position not known to this device`; the feed carries no station positions and nothing is guessed. **PREV / NEXT** step through the openings, **BACK** returns to the list.
+**Opening details** (version 5.36): tapping a row opens all paths of that opening (at most four). Each path gives the country and the place of the sender and of the igate: the Maidenhead locator, the province if within 80 km, distance and direction from you (e.g. `FROM YM4SRC (Turkey): KM56iv near Antalya, 388 km SSW of you`). **PREV / NEXT** step through the openings, **BACK** returns to the list.
+
+**Where the places come from** (version 5.37): the feed carries no station positions. The device asks APRS-IS separately for the call signs named in the openings (at most 20) and learns a station's place when that station sends its own position beacon. Until then the line says `waiting for its APRS beacon`; a fixed digipeater or igate beacons every 10 to 30 minutes, so the places fill in over time. Nothing is guessed.
+- Places are learnt only while APRS-IS is connected. The connection is opened by itself while the OPENINGS pages are shown (if your callsign is set); to learn them in the background as well, turn on APRS SETTINGS > **STAY CONNECTED**. The bottom of the page shows the connection state and how many stations are being listened for.
+- Such stations outside the map area are listened to only to learn their place: they do not appear on the APRS map, in the station list, in the NETWORK lists or RF LINKS, and they raise no alerts. (If a call sign on your friends list is heard this way, the friend alert still fires.)
+- The places learnt (at most 32 stations) are stored on the device (version 5.38) and survive a restart. A place older than a day says how old it is (e.g. `3 d ago`).
 
  **ALERT** (OFF / 300 / 1000 / ANY): a sound when a new opening is reported within that distance (quiet hours apply; the same path does not ring again within 7 days). With the alert on the feed is read every 30 minutes, with it off only while the page is open. If there was a nearby opening in the last three hours, the PROPAGATION tile under HAM RADIO says "VHF OPENING NOW" in yellow. The feed is used with TA3HX's permission.
 

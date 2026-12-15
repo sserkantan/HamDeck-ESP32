@@ -9,7 +9,7 @@
   <sub><a href="https://www.e-komponent.com/esp32-s3-lcd-ev-board">Türkiye'de satış: e-komponent</a></sub>
 </p>
 
-**v5.36.0** · [English](README.en.md) · [Kullanım kılavuzu](docs/KULLANIM.md) · [Sürüm geçmişi](CHANGELOG.md)
+**v5.43.0** · [English](README.en.md) · [Kullanım kılavuzu](docs/KULLANIM.md) · [Sürüm geçmişi](CHANGELOG.md)
 
 ## Tarayıcıda deneyin
 
@@ -90,6 +90,7 @@ APRS haritası dışındaki görüntüler bilgisayardaki simülasyondan alındı
 - Hızlı süzgeçler (`ALL / MIL / EMG / LOW<10k / HI>10k`) ve uzaklığa göre sıralı uçak listesi.
 - Uçağa dokununca ayrıntı sayfası açılır: tip, tescil, irtifa, hız, rota, squawk, rüzgâr ve güzergâh.
 - 7500 / 7600 / 7700 yayınlayan uçak için sesli ve LED'li acil durum uyarısı.
+- **Planörler ve balonlar:** Open Glider Network'ten planör, yamaç paraşütü ve hafif hava araçları (varsayılan kapalı; cihaz sahiplerinin gizlilik seçimlerine uyulur) ve SondeHub'dan yakındaki meteoroloji / amatör balonları (yalnızca UPDATE'e basınca sorulur); listede ve uçak radarında. Seçilen tek balon canlı izlenir: radarda uçuş izi, yükseklik grafiği, balonun kendi ölçtüğü rüzgârlarla iniş tahmini, istenince SondeHub'ın kendi tahmini, patlama ve iniş uyarısı, telefonda haritayı açan QR kod; sondanın ölçümlerinden hava profili ve VHF/UHF kanallaşma notu; ana ekranda ve radarda durum satırı. APRS'ten duyulan balonlar da aynı listeye girer.
 - Meydan hava raporu: çevredeki (400 km) meydanların listesi, METAR / TAF çözümü, pist yan/karşı rüzgâr hesabı (`RWY`) ve uçuş kategorisi (NOAA Aviation Weather Center).
 - İzler, güncellemeler arasında akıcı hareket ve veriden düşen uçağı 90 saniye tahmini konumla sürdürme.
 
@@ -194,6 +195,10 @@ EVBoard_AirRadar/
 ├── 55_mors_dtmf.ino      (Morse trainer and decoder, DTMF keypad and decoder)
 ├── 57_aprs_rf.ino        (APRS RF decoder: 1200 baud AFSK / AX.25 from the microphone)
 ├── 60_sstv.ino           (SSTV module: receiver, gallery, transmit, screens)
+├── 64_gzip.ino           (opens gzip answers: inflate with CRC-32 check; SondeHub's predictions always come compressed)
+├── 65_qr.ino             (small QR code generator: version 3-L, up to 53 characters)
+├── 66_planor_balon.ino   (gliders from the Open Glider Network and balloons from SondeHub and APRS on the aircraft radar)
+├── 67_balon_takip.ino    (following one balloon live: SondeHub MQTT over WebSocket, flight record, wind profile, landing estimate, SondeHub's own prediction, air profile and ducting hint, status line, radar track, graph, alerts, map QR)
 ├── 68_acilimlar.ino      (VHF / UHF OPENINGS pages: paged list and opening details)
 ├── 69_dx_yeni_ulke.ino   (DX CLUSTER: new country / new band marks from the device's own logbook)
 ├── 70_vhfdx.ino          (VHF DX module: PSK Reporter MQTT, tropo index, APRS direct)
@@ -280,7 +285,10 @@ Bu proje aşağıdaki servislerin verisini kullanır. Her birinin kendi kullanı
 | [adsb.lol](https://adsb.lol) | Uçak konumları | |
 | [adsbdb.com](https://www.adsbdb.com) | Güzergâh ve uçak tipi | Gönüllülerin derlediği veritabanı; her zaman doğru değildir |
 | [OpenStreetMap](https://www.openstreetmap.org/copyright) | Harita karoları | © OpenStreetMap katkıcıları. Karolar bir kez indirilip cihazda saklanır |
-| APRS-IS | APRS istasyonları ve mesajlar | Lisanslı amatörler içindir |
+| [Open Glider Network](https://www.glidernet.org) | Planör, yamaç paraşütü ve hafif hava araçlarının konumu (yalnızca OGN açıkken ve RADAR modunda; alan en çok 150 km) | ODbL. Cihaz veritabanındaki gizlilik seçimlerine uyulur; veri saklanmaz ve aktarılmaz |
+| OGN cihaz veritabanı (ddb.glidernet.org) | Görülen cihazların gizlilik seçimi ve tescili (yalnızca görülen kimlikler; en sık 20 saniyede bir, en çok 12 kimlik; her cihaz bir kez) | OGN ile aynı kurallar |
+| [SondeHub](https://sondehub.org) | Yakındaki meteoroloji radyosondaları ve amatör balonlar; TRACK açıkken izlenen tek balonun canlı akışı | CC BY-SA 2.0. Düzenli sorgu istenmiyor: liste yalnızca UPDATE'e basınca, en çok 10 dakikada bir; canlı izleme önerdikleri WebSocket / MQTT akışından, tek konuya abonelikle. İniş tahmini (`/predictions`) yalnızca kullanıcı isteyince: TRACK'e basınca bir kez ve sayfada tahmin alanına dokununca, aynı balon için en çok 5 dakikada bir; kendiliğinden sorulmaz. Uçuş geçmişi istenmez |
+| APRS-IS | APRS istasyonları ve mesajlar; VHF / UHF açılışlarında adı geçen istasyonların konum işareti (süzgece en çok 20 çağrı işareti eklenir); gelen paketlerdeki balonlar GLIDERS listesine de alınır (bunun için bağlantı ya da süzgeç eklenmez) | Lisanslı amatörler içindir |
 | BrandMeister | DMR etkinliği ve ses (Open Terminal) | Belgelenmemiş bir arayüz; değişirse bu mod çalışmaz |
 | [CelesTrak](https://celestrak.org) | Uydu yörünge verisi | Aynı veri sık sık istenmemeli; cihaz 12 saatte bir ister, hata alırsa 6 saat bekler |
 | [TA3UFS bant planı](https://github.com/firatsoygul/TurkiyeAmatorRadyoBandiPlani) | Türkiye VHF/UHF bant planı | v2024.02.28, GPLv3; yalnızca frekans bilgisi koda yazıldı. Bağlayıcı olan yürürlükteki mevzuattır |
@@ -323,7 +331,7 @@ Bu proje aşağıdaki servislerin verisini kullanır. Her birinin kendi kullanı
 
 ## Nasıl sınandı
 
-Kod, donanımı ve ağ servislerini taklit eden bir bilgisayar simülasyonunda çalıştırıldı: 5.36.0'da 1429 denetimin tamamı geçti (dokunmatik akışlar, kayıt dosyaları ve elektrik kesintisinden kurtarma, CW / DTMF / SSTV çözücüleri, AMBE+2 çözücünün bilgisayardaki referans çözümle karşılaştırılması, web paneli). 5.30.0'a kadar ESP32-S3 araç zinciriyle (kart paketi 4.0.0, Arduino IDE'nin otomatik prototip kuralıyla) yerelde de hatasız derlendi; 5.31.0'dan bu yana derlemeyi yalnızca GitHub Actions yapar. 5.31 arkadaş uyarısı, 5.32 hava durumu, 5.33 yaklaşma alarmı, 5.34 X-ışını / iyonosonda ve 5.35 DX CLUSTER ekleri (yeni ülke işareti, yorum sözcüğü) 2026-12-14'te kartta denendi ve çalıştığı görüldü. **5.35.1 ALL VIEW düzeltmesi ve 5.36 açılış listesi / ayrıntı sayfası yalnızca simülasyonda sınandı; APRS RF çözücü gerçek telsiz sesiyle henüz denenemedi.** APRS paket çözücü `aprslib`, uydu yörünge hesabı `sgp4` ve `skyfield` ile karşılaştırıldı; röle listesi `scripts/validate_repeaters.py` ile denetlendi. 5.19.1'e kadarki özellikler ESP32-S3 EV Board v1.5 kartta doğrulandı. 5.22.0 sürümü SUB2 (480×480) kartta denendi (2026-12-09): eski kayıtların açılması, bölünen modüller, VHF DX, APRS RF çözücü ve 5.20.1 düzeltmeleri. **5.23 tema ve sayfa döngüsü ile 5.24 kutulu menüler ve 5.25 yayılım özeti / Ay sayfası yalnızca simülasyonda sınandı. SUB3 (800×480) dokunmatik desteği yalnızca derlendi; hiçbir kartta denenmedi.** GitHub Actions her gönderimde kodu `arduino-cli` ile SUB2 ve SUB3 için derler.
+Kod, donanımı ve ağ servislerini taklit eden bir bilgisayar simülasyonunda çalıştırıldı: 5.43.0'da 1690 denetimin tamamı geçti (dokunmatik akışlar, kayıt dosyaları ve elektrik kesintisinden kurtarma, CW / DTMF / SSTV çözücüleri, AMBE+2 çözücünün bilgisayardaki referans çözümle karşılaştırılması, web paneli). 5.30.0'a kadar ESP32-S3 araç zinciriyle (kart paketi 4.0.0, Arduino IDE'nin otomatik prototip kuralıyla) yerelde de hatasız derlendi; 5.31.0'dan bu yana derlemeyi yalnızca GitHub Actions yapar. 5.31 arkadaş uyarısı, 5.32 hava durumu, 5.33 yaklaşma alarmı, 5.34 X-ışını / iyonosonda ve 5.35 DX CLUSTER ekleri (yeni ülke işareti, yorum sözcüğü) 2026-12-14'te kartta denendi ve çalıştığı görüldü. **5.35.1 ALL VIEW düzeltmesi, 5.36 açılış listesi / ayrıntı sayfası, 5.37–5.38 açılışlardaki istasyon yerleri (APRS-IS süzgeci) ve 5.39–5.40 planörler / balonlar / balon izleme (OGN, SondeHub; gerçek sunucularla denenmedi) yalnızca simülasyonda sınandı; APRS RF çözücü gerçek telsiz sesiyle henüz denenemedi.** APRS paket çözücü `aprslib`, uydu yörünge hesabı `sgp4` ve `skyfield` ile karşılaştırıldı; röle listesi `scripts/validate_repeaters.py` ile denetlendi. 5.19.1'e kadarki özellikler ESP32-S3 EV Board v1.5 kartta doğrulandı. 5.22.0 sürümü SUB2 (480×480) kartta denendi (2026-12-09): eski kayıtların açılması, bölünen modüller, VHF DX, APRS RF çözücü ve 5.20.1 düzeltmeleri. **5.23 tema ve sayfa döngüsü ile 5.24 kutulu menüler ve 5.25 yayılım özeti / Ay sayfası yalnızca simülasyonda sınandı. SUB3 (800×480) dokunmatik desteği yalnızca derlendi; hiçbir kartta denenmedi.** GitHub Actions her gönderimde kodu `arduino-cli` ile SUB2 ve SUB3 için derler.
 
 ## Yapılması planlananlar
 
@@ -357,8 +365,8 @@ Yazılım tarafı önce bitirilecek, ek donanım en sona bırakıldı. Sıra de�
 - **Beni kim duyuyor (HF):** PSK Reporter MQTT akışında kendi çağrı işaretiniz (`/P`, `/M` dahil) için gelen duyum raporları; liste (bant, SNR, uzaklık) ve gece-gündüz haritasında noktalar. MQTT bağlantısı VHF DX için zaten var. Fikir: microHAMCLOCK.
 - **HF dinleme (KiwiSDR):** dünyadaki herkese açık KiwiSDR alıcılarından internet üzerinden HF dinleme (AM, LSB, USB, CW); alıcı listesi uzaklığa göre sıralı, boş yer sayısıyla (kiwisdr.com/public, yedek rx.linkfanel.net). Asıl kazanç: DX CLUSTER ya da POTA spotuna dokununca istasyonun duyulabileceği en yakın alıcıda o frekansı açmak. Şelale (waterfall), sinyale dokunarak ayar, mevcut CW çözücüyle mors okuma; sonra FT8 çözme (ft8_lib, MIT). Ses yolu DMR dinlemeyle ortak (IMA-ADPCM, 12 kHz), bu yüzden DMR ile aynı anda çalışmaz. Alıcı sahiplerinin az yeri var: dinlenmiyorsa bağlantı kendiliğinden kapanır, alıcının süre sınırına uyulur, `too_busy` / şifre / bakım yanıtları ekranda açıkça yazar. Fikir ve protokol notları: Esp32-KiwiSDR-client (Edunts5962, MIT; protokol jks-prv/kiwiclient'tan; kendi belgesine göre henüz gerçek kartta ve gerçek bir KiwiSDR'da denenmemiş).
 - **Uydu üzerinden APRS:** APRS-IS'te RS0ISS (ISS) ve diğer APRS uydularından (ör. DP0SNX, YB0X-1) aktarılan paketler; geçiş sırasında kimin çalıştığı ve uydu geçiş alarmıyla birlikte gösterim. Fikir: ESP32-satellite-aprs-bot (rberaldo).
-- **Planörler ve hafif hava araçları (OGN):** Open Glider Network'ün APRS biçimli akışından planör, yamaç paraşütü ve FLARM'lı hava araçları uçak radarında ayrı simgeyle. Sunucu adresi ve kullanım koşulu doğrulanacak. Fikir: SoftRF (lyusupov).
-- **Yakındaki balonlar:** SondeHub'dan meteoroloji radyosondaları ve amatör balonlar (konum, yükseklik, iniş tahmini) uçak radarı gibi haritada. Fikir: TBTracker-ESP32 (RoelKroes). Servisin kullanım koşuluna bakılacak. LoRa modülü takılınca RS41 sondaları doğrudan radyodan da alınabilir (433 MHz LoRa maddesi).
+- **Balonlar için kendiliğinden uyarı:** "yakında bir balon iniyor" uyarısı düzenli sorgu gerektirir; önce SondeHub'a yazılacak (düzenli sorgu istemiyorlar). 5.42.0'da seçilen balonun tahmini yalnızca kullanıcı isteyince alınıyor.
+- **Kanalın taşıyacağı bantlar:** 5.43.0 kanalın tabanını, tavanını ve gücünü buluyor ama hangi bantları taşıyacağını hesaplamıyor; kesim dalga boyu formülü güvenilir bir kaynaktan doğrulanınca eklenecek.
 - **DX CLUSTER'da "yakınımda duyulanlar" süzgeci:** spotu verenin ülkesine göre 500 / 1000 km. Ülke koordinatı gerekir; cihazdaki önek tablosunda yok (aşağıdaki `cty.dat` maddesiyle birlikte gelir). Yeni ülke / yeni bant işareti 5.35.0'da yapıldı. Fikir: DX Live Panel (YO2CR).
 - **Durağan uydu çanak açıları:** QO-100 (Es'hail-2, 25,9° D) ve Türksat uyduları için bulunduğunuz yerden azimut, yükseklik ve LNB eğikliği; uydu sayfasında. Fikir: Telsiz İstasyonu Panosu (TA1KE).
 - **Hava ve yerli uydular:** uydu listesine hâlâ yayın yapan hava uyduları (Meteor-M2 serisi, 137 MHz LRPT) ile İMECE ve Göktürk-1. Uydular gruplara ayrılır (amatör, hava, yerli); her uydu için ayrı "listede göster" ve "geçişte hatırlat" seçimi. Fikir: TA1KE Telsiz İstasyonu Panosu.

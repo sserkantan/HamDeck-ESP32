@@ -1,6 +1,6 @@
 # Kullanım kılavuzu
 
-HamDeck ESP32 (eski adı EVBoard AirRadar) v5.36.0 için. Cihazdaki yazılar İngilizcedir; bu kılavuzda düğme ve satır adları ekranda göründüğü gibi yazılmıştır.
+HamDeck ESP32 (eski adı EVBoard AirRadar) v5.40.0 için. Cihazdaki yazılar İngilizcedir; bu kılavuzda düğme ve satır adları ekranda göründüğü gibi yazılmıştır.
 
 [Ana sayfa](../README.md) · [English manual](MANUAL.md) · [Sürüm geçmişi](../CHANGELOG.md)
 
@@ -229,6 +229,65 @@ Seçtiğiniz konumun çevresindeki uçakları gösterir. Veri iki gönüllü ADS
 | MOTION | Güncellemeler arasında akıcı hareket |
 | FILTER | Hızlı uçak süzgeci: ALL / MIL (askeri) / EMG (acil) / LOW<10k / HI>10k |
 | LOCAL ADS-B | Yerel ağınızdaki `dump1090` / `readsb` JSON adresi (ör. `http://192.168.1.50/data/aircraft.json`); boşsa yalnızca çevrimiçi ağlar kullanılır |
+
+### GLIDERS: planörler ve balonlar (sürüm 5.39)
+
+RADAR MENU > **GLIDERS**. Uçak radarına iki hedef türü daha ekler. İkisi de bu sayfada listelenir; radar menzilinin içindeyse uçak radarında kendi simgesiyle görünür (planör: baklava, balon: halka ve altında sepeti) ve dokununca uçaklarla aynı ayrıntı sayfası açılır.
+
+**Planörler** [Open Glider Network](https://www.glidernet.org)'ten gelir (veri ODbL lisanslıdır): planör, çekici uçak, yamaç paraşütü, helikopter gibi FLARM ya da OGN cihazı taşıyan hava araçları. Satırda ad, yükseklik, tırmanma hızı (m/s), uzaklık ve yön yazar.
+
+- **Varsayılan kapalıdır.** Alttaki **OGN ON / OFF** düğmesiyle açılır. Yalnızca RADAR modunda ve bu sayfa açıkken bağlanır; alan radar menzilidir, en çok 150 km.
+- **Gizlilik:** bir hava aracı ancak OGN cihaz veritabanına sorulduktan sonra gösterilir. Sahibi izlenmek istemediğini bildirdiyse hiç gösterilmez. Kayıtlı değilse ya da tanınmak istemediğini bildirdiyse yalnızca türüyle (`GLIDER`, `PARA`, `TOW`...) gösterilir; tescili yazılmaz. Veritabanına ulaşılamazsa hepsi gizli kalır. Üstteki satır kaçının gösterildiğini, kaçının sahibinin seçimiyle gizlendiğini ve kaçına bakıldığını yazar.
+- ADS-B'nin zaten gösterdiği bir uçak ikinci kez çizilmez. Planör ayrıntı sayfasında güzergâh sorgusu yapılmaz.
+- OGN verisi yalnızca ekranda gösterilir; saklanmaz, başka yere aktarılmaz. İki dakikadır duyulmayan hedef silinir.
+
+**Balonlar** [SondeHub](https://sondehub.org)'dan gelir (veri CC BY-SA 2.0): 300 km içinde, son 3 saatte duyulan meteoroloji radyosondaları ve amatör balonlar. Satırda seri numarası, yükseklik, yükselme (+) ya da alçalma (−) hızı (m/s), uzaklık, yön ve ne kadar önce duyulduğu yazar.
+
+- SondeHub uygulamalardan düzenli sorgu yapmamalarını ister. Bu yüzden **yalnızca UPDATE'e bastığınızda sorulur, en çok 10 dakikada bir**; sayfa açılınca ya da kendiliğinden sorulmaz.
+- Gösterilen yer son bilinen yerdir. Balon, duyulduktan sonraki 15 dakika boyunca radarda içi boş simgeyle durur; listede daha eskileri de kalır (yere inmiş bir sondayı aramak için).
+- Listedeki yerler son UPDATE'teki yerlerdir; canlı izleme ve iniş tahmini için bir balona dokunun.
+- **APRS balonları** (sürüm 5.43): APRS-IS bağlantısı açıkken (APRS modunda ya da APRS SETTINGS > STAY CONNECTED açıksa) duyulan balonlar da listeye ve radara girer: balon simgeli istasyonlar ile adı `-11` ile biten ve yerden en az 300 m yukarıda yükseklik bildirenler. Bunun için yeni bağlantı kurulmaz, süzgeç değişmez; UPDATE'ten sonra da son 3 saatin APRS balonları listede kalır. Durum satırı kaçının APRS'ten geldiğini yazar.
+
+**Bir balonu izlemek** (sürüm 5.40): listede bir balona dokununca sayfası açılır. **TRACK** açılınca cihaz yalnızca o balonu SondeHub'ın canlı akışından izler (SondeHub'ın önerdiği yol; liste yeniden sorulmaz): yükseklik, yükselme ya da alçalma hızı, sürüklenme, size uzaklık ve yön, konum, lokatör ve en son ne zaman duyulduğu saniyeler içinde yenilenir. İzlenen balon listede ve radarda da canlıdır.
+
+- **İniş tahmini:** balon alçalmaya geçince tahmini iniş noktası, size uzaklığı ve kalan süre yazar. Alçalma hızı yere doğru yavaşlatılır, yer yüksekliği olarak ev konumunuzun yüksekliği alınır.
+  - **İzlenen balonda** (sürüm 5.41) rüzgâr olarak balonun kendi ölçtükleri kullanılır: cihaz her 500 m'lik katmandaki sürüklenmeyi kaydeder ve alçalırken her katmandan o katmanın rüzgârıyla geçer. Başlık, yere kadar olan yolun yüzde kaçında rüzgârın bilindiğini yazar (`its own winds known for 86% of the way down`). TRACK'i ne kadar erken açarsanız o kadar çok katman ölçülür; geç açıldıysa eksik katmanlarda en yakın ölçülmüş katman kullanılır.
+  - Balonun ölçmediği katmanlarda, SondeHub'ın tahmini alındıysa onun **model rüzgârı** kullanılır (sürüm 5.42); başlık ikisinin payını yazar (`winds: own 6%, model 94% of the way down`). İzleme geç açıldığında tahmini düzelten budur.
+  - **İzlenmeyen balonda** ve hiç rüzgâr kaydı yokken tahmin kabadır (`ROUGH`): rüzgâr sabit sayılır.
+  - Her iki durumda da tahmindir: rüzgâr zamanla değişir, arazi yüksekliği bilinmez. Balon alçaldıkça iyileşir.
+- **SondeHub'ın tahmini** (sürüm 5.42): SondeHub her balon için gerçek rüzgâr modeliyle bir uçuş yolu hesaplar. **Yalnızca siz isteyince sorulur:** TRACK'e basınca bir kez ve sayfada tahmin alanına (konum satırlarının altı) dokununca; aynı balon için en çok 5 dakikada bir. Kendiliğinden yenilenmez; sayfa tahminin kaç dakikalık olduğunu yazar.
+  - Balon yükselirken tahmin alanında SondeHub'ın tahmini görünür: iniş yeri, size uzaklığı, iniş saati, beklenen patlama yüksekliği ve saati.
+  - Balon alçalırken üstte cihazın kendi tahmini (her ölçümde yenilenir), altında tek satırda SondeHub'ınki durur. İkisi ayrışırsa cihazınki daha yenidir; SondeHub'ınki istendiği andaki hâlidir.
+  - Radarda beyaz noktalar SondeHub'ın tahmini yolu, beyaz kare ve `SH` tahmini iniş yeridir. GRAPH'ta aynı yol beyaz noktalarla çizilir.
+  - En alttaki ipucu satırı durumu yazar: soruluyor, ne zaman yeniden sorulabileceği, hata numarası ya da "bu balon için tahmin yok".
+- **Ölçümler ve hava profili** (sürüm 5.43): **AIR** satırı sondanın sıcaklık, nem, basınç ve pil ölçümlerini gösterir (her sonda hepsini göndermez). GRAPH açıkken grafiğe dokununca **AIR PROFILE** açılır: 6000 m'nin altında ölçülen sıcaklık ve çiy noktası (solda) ile M eğrisi (sağda). M'nin yükseklikle azaldığı katman VHF/UHF için **kanal (duct)** demektir; sayfa tabanını, tavanını ve gücünü (dM) yazar, eğride kırmızı çizer. Kanal yoksa en dik gradyanı yazar (standart hava -40 N/km, kanal -157'nin altı). Sonuç 6 saat boyunca [OPENINGS](#9-ham-radio) sayfasında not olarak da durur.
+  - Bu, balonun geçtiği yerdeki tek bir sondajdır. Alt katmanlar için balonu yere yakınken izliyor olmanız gerekir. Kanalın hangi bantları taşıyacağı hesaplanmaz.
+- **Durum satırı** (sürüm 5.43): izleme sürerken HOME ekranının altında ve radarın alt kenarında tek satır durur: `W4200001 DOWN 49298ft, lands 47km ENE 26min` gibi. Başka bir sayfadayken balona bakmak için.
+- **Sesli uyarı:** yükselirken izlenen balon patlayınca bir kez; tahmini iniş 100 km içindeyse bir kez; alçalırken sinyali iki dakika kesilince (yere inmiş sayılır) bir kez. Sinyal kesildikten sonra sayfa son duyulan yeri ve "muhtemelen indiği" noktayı gösterir.
+- **Radarda iz** (sürüm 5.41): TRACK açıkken uçak radarında balonun izi çizilir: yükseliş mavi, alçalış sarı; patladığı yerde beyaz çarpı ve `BURST`; tahmini iniş yerinde sarı nişan ve `LANDING` (sinyal kesilince `DOWN?`), son yerden oraya kesik çizgi.
+- **GRAPH** (sürüm 5.41): yükseklik-zaman eğrisi (mavi yükseliş, sarı alçalış, kesik çizgi yere kadar tahmin, çarpı patlama). Altında en yüksek nokta ve saati, ortalama yükselme ve alçalma hızı, karşılaştığı en güçlü rüzgâr ve rüzgâr kaydının kapsadığı yükseklik aralığı yazar. Kayıt TRACK'i açtığınız andan başlar; TRACK kapatılınca grafikte kalır, yeni bir izleme başlayınca ya da cihaz kapanınca silinir.
+- **MAP QR:** son duyulan yerin QR kodu; telefonun kamerasıyla okutunca harita o noktada açılır. Koda dokununca cihazın iniş tahminine, sonra (alındıysa) SondeHub'ın tahminine, sonra yeniden son yere geçer.
+- Akış koparsa bir dakika sonra yeniden bağlanır; art arda beş hata olursa TRACK kendiliğinden kapanır. DMR modunda akış bekletilir. Aynı anda tek balon izlenir, izleme en çok 6 saat sürer.
+
+<table><tr>
+<td align="center"><img src="img/manual/sonde-track.png" width="240" alt="Balon izleme"><br>balon izleme</td>
+<td align="center"><img src="img/manual/sonde-qr.png" width="240" alt="Harita QR kodu"><br>MAP QR</td>
+</tr><tr>
+<td align="center"><img src="img/manual/sonde-graph.png" width="240" alt="Balonun uçuş grafiği"><br>GRAPH</td>
+<td align="center"><img src="img/manual/radar-balloon-track.png" width="240" alt="Radarda balonun izi"><br>radarda iz, patlama ve tahmini iniş</td>
+</tr><tr>
+<td align="center"><img src="img/manual/sonde-sh-prediction.png" width="240" alt="SondeHub'ın tahmini"><br>yükselen balonda SondeHub'ın tahmini</td>
+<td align="center"><img src="img/manual/sonde-graph-sh.png" width="240" alt="Grafikte SondeHub'ın tahmini yolu"><br>GRAPH: beyaz noktalar SondeHub'ın tahmini</td>
+</tr><tr>
+<td align="center"><img src="img/manual/sonde-air-profile.png" width="240" alt="Hava profili ve kanal"><br>AIR PROFILE: kırmızı katman kanal</td>
+<td align="center"><img src="img/manual/air-xtra-aprs.png" width="240" alt="Listede APRS balonları"><br>listede APRS'ten duyulan balonlar</td>
+</tr></table>
+
+<table><tr>
+<td align="center"><img src="img/manual/air-xtra.png" width="240" alt="Planörler ve balonlar"><br>GLIDERS</td>
+<td align="center"><img src="img/manual/radar-gliders.png" width="240" alt="Radarda planörler"><br>radarda planörler</td>
+<td align="center"><img src="img/manual/glider-detail.png" width="240" alt="Planör ayrıntısı"><br>ayrıntı</td>
+</tr></table>
 
 ## 5. APRS haritası
 
@@ -608,7 +667,7 @@ PROPAGATION kutusu önce kutulu bir seçim sayfası açar: **ALL VIEW** (hepsini
 <td align="center"><img src="img/manual/prop-menu.png" width="240" alt="Yayılım kutuları"><br>PROPAGATION</td>
 </tr></table>
 
-**ALL VIEW** (sürüm 5.25) bütün yayılım sayfalarını altı panelde özetler: güneş göstergeleri (SFI, Kp, güneş rüzgârı), o an gündüz ya da gece oluşuna göre sekiz HF bandının durumu, VHF DX (6 m / 2 m ve tropo göstergesi), açılışlar, aurora ve Ay. Bir panele dokununca o sayfa açılır. Sayfa açıkken alt sayfaların verileri kendi olağan aralıklarıyla yenilenir; istasyon ekranı olarak bırakmak için uygundur (otomatik döngünün PROP adımı da bu sayfayı gösterir).
+**ALL VIEW** (sürüm 5.25) bütün yayılım sayfalarını altı panelde özetler: güneş göstergeleri (SFI, Kp, güneş rüzgârı), o an gündüz ya da gece oluşuna göre sekiz HF bandının durumu, VHF DX (6 m / 2 m ve tropo göstergesi), açılışlar, aurora ve Ay. Bir panele dokununca o sayfa açılır. Sayfa açıkken alt sayfaların verileri kendi olağan aralıklarıyla yenilenir; istasyon ekranı olarak bırakmak için uygundur (otomatik döngünün PROP adımı da bu sayfayı gösterir). İlk panelin son satırında X-ışını sınıfı ve son patlama yazar (sürüm 5.38); M sınıfı ve üstünde, ölçüm tazeyse, sarı ya da kırmızı uyarıya döner.
 
 <table><tr>
 <td align="center"><img src="img/manual/prop-all.png" width="240" alt="Yayılım özeti"><br>ALL VIEW</td>
@@ -629,9 +688,14 @@ PROPAGATION kutusu önce kutulu bir seçim sayfası açar: **ALL VIEW** (hepsini
 - Uyarı yalnızca ölçüm son bir saatin içindeyse verilir. Veri öteki göstergelerle birlikte 30 dakikada bir yenilendiği için kısa patlamalar kaçabilir; anlık durum için UPDATE'e dokunun.
 - Sayfadaki veri 90 dakikadan eskiyse en alttaki `downloaded ... min ago` satırı sarıya döner.
 
-**OPENINGS** kutusu VHF/UHF açılışlarını gösterir (sürüm 5.10). Kaynak, TA3HX'in [APRS-Agent](https://aprsagent.com) servisidir; servis, bir igate'in 144.800'de bir istasyonu kendi geçmişine göre olağandışı uzaktan doğrudan duyduğu yolları (tropo, sporadik-E) yayınlar. Her satırda ne zaman olduğu, servisin otomatik yorumu (ör. tropo/medium), olayın size uzaklığı ve yönü (ör. 637 km SSE), en uzun yol (gönderen istasyon > onu duyan igate, mesafe) ve ikisinin ülkesi (ör. Turkey > Cyprus), altında yakınındaki il ve Maidenhead karesi, kaç yol daha olduğu yazar. Aynı yol tekrar tekrar bildirildiyse bir kez gösterilir, kaç kez daha bildirildiği yanına yazılır. Sayfa başına beş açılış vardır; **PAGE** öteki sayfalara geçer (sürüm 5.36; daha önce yalnızca ilk üçü görünüyordu). Cihaz dünya akışını değil, evinizin karesini ve kare sınırına yakınsanız komşu kareyi okur ve birleştirir (en yeni 12 olay tutulur); durum satırında `grid KM KN only` diye yazar.
+**OPENINGS** kutusu VHF/UHF açılışlarını gösterir (sürüm 5.10). Kaynak, TA3HX'in [APRS-Agent](https://aprsagent.com) servisidir; servis, bir igate'in 144.800'de bir istasyonu kendi geçmişine göre olağandışı uzaktan doğrudan duyduğu yolları (tropo, sporadik-E) yayınlar. Her satırda ne zaman olduğu, servisin otomatik yorumu (ör. tropo/medium), olayın size uzaklığı ve yönü (ör. 637 km SSE), en uzun yol (gönderen istasyon > onu duyan igate, mesafe) ve ikisinin ülkesi (ör. Turkey > Cyprus), altında yakınındaki il ve Maidenhead karesi, kaç yol daha olduğu yazar. Aynı yol tekrar tekrar bildirildiyse bir kez gösterilir, kaç kez daha bildirildiği yanına yazılır. Sayfa başına beş açılış vardır; **PAGE** öteki sayfalara geçer (sürüm 5.36; daha önce yalnızca ilk üçü görünüyordu). Cihaz dünya akışını değil, evinizin karesini ve kare sınırına yakınsanız komşu kareyi okur ve birleştirir (en yeni 12 olay tutulur); durum satırında `grid KM KN only` diye yazar. Son 6 saatte bir sonda izlediyseniz (RADAR MENU > GLIDERS), listenin altında onun hava profilinden çıkan not da durur: `sonde W4300001 16:45 UTC, 8km NE: DUCT 925m-1075m (dM 13)` ya da kanal bulunmadığı (sürüm 5.43).
 
-**Açılış ayrıntısı** (sürüm 5.36): bir satıra dokununca o açılışın bütün yolları (en çok dört) açılır. Her yolda gönderen ve duyan istasyonun ülkesi ile yeri yazar. Yer yalnızca cihaz o istasyonu APRS'te duyduysa bilinir: Maidenhead karesi, 80 km içindeyse il, size uzaklık ve yön (ör. `FROM YM4SRC (Turkey): KM56iv near Antalya, 388 km SSW of you`). Duymadıysa `position not known to this device` yazar; akışta istasyon konumu yoktur ve yer tahmin edilmez. **PREV / NEXT** öteki açılışlara geçer, **BACK** listeye döner.
+**Açılış ayrıntısı** (sürüm 5.36): bir satıra dokununca o açılışın bütün yolları (en çok dört) açılır. Her yolda gönderen ve duyan istasyonun ülkesi ile yeri yazar: Maidenhead karesi, 80 km içindeyse il, size uzaklık ve yön (ör. `FROM YM4SRC (Turkey): KM56iv near Antalya, 388 km SSW of you`). **PREV / NEXT** öteki açılışlara geçer, **BACK** listeye döner.
+
+**İstasyonların yeri nereden gelir** (sürüm 5.37): akışta istasyon konumu yoktur. Cihaz, açılışlarda adı geçen çağrı işaretlerini (en çok 20) APRS-IS'ten ayrıca ister ve istasyon kendi konum işaretini gönderince yerini öğrenir. O zamana kadar satırda `waiting for its APRS beacon` yazar; sabit bir aktarıcı ya da geçit işaretini 10–30 dakikada bir gönderdiği için yerler zamanla dolar. Yer tahmin edilmez.
+- Yerler yalnızca APRS-IS bağlıyken öğrenilir. OPENINGS sayfaları açıkken bağlantı kendiliğinden kurulur (çağrı işaretiniz girilmişse); arka planda da öğrenilsin isterseniz APRS SETTINGS > **STAY CONNECTED** açık olmalı. Sayfanın altında bağlantı durumu ve kaç istasyonun dinlendiği yazar.
+- Haritadaki alanın dışındaki bu istasyonlar yalnızca yer öğrenmek için dinlenir: APRS haritasına, istasyon listesine, NETWORK listelerine, RF LINKS'e ve uyarılara girmezler. (Arkadaş listenizdeki bir çağrı işareti bu yolla duyulursa arkadaş uyarısı yine çalışır.)
+- Öğrenilen yerler (en çok 32 istasyon) cihazda saklanır (sürüm 5.38); yeniden başlatınca kaybolmaz. Bir günden eski bir yerin yanına yaşı yazılır (ör. `3 d ago`).
 
  **ALERT** (OFF / 300 / 1000 / ANY): bu uzaklık içinde yeni bir açılış bildirilince sesli uyarı (sessiz saatlere uyar; aynı yol 7 gün içinde bir daha ötmez). Uyarı açıkken akış 30 dakikada bir okunur, kapalıyken yalnızca sayfa açıkken. Son üç saatte yakın bir açılış varsa HAM RADIO'daki PROPAGATION kutusunda sarı "VHF OPENING NOW" yazar. Akışın kullanımı için TA3HX'ten izin alınmıştır.
 
