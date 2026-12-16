@@ -2,6 +2,22 @@
 
 Yeni sürümler üstte. Sürüm numarası cihazda HOME ekranının altında (ve HOME > SETTINGS > SYS INFO sayfasında) yazar.
 
+## 5.49.0
+- **Menü ağacı yeniden düzenlendi (Miller yasası: bir menüde en çok yedi seçenek).** Hiçbir sayfa silinmedi, yalnızca yerleri değişti; ilgili sayfalar aynı kutuda toplandı. Önce: HOME 9, HAM RADIO 9 kutu + 2 düğme, PROPAGATION 9, TOOLS 9, SETTINGS 9, APRS NETWORK 8. Şimdi hepsi 7 ya da daha az; her menüde yeni sayfalar için boş kutu var.
+- **HOME:** yedi kutu ve sönük SETTINGS. CLOCK kutusunun adı **STATION** oldu: saat doğrudan açılır, altta **WEATHER** ve **GPS** düğmeleri vardır (GPS kutusu kalktı; GPS'ten BACK saate döner).
+- **HAM RADIO (7):** BAND PLAN, REPEATERS, PROPAGATION, **DX & LOG** (DX CLUSTER, POTA, LOGBOOK, PREFIX), **ON AIR**, TOOLS, EMERGENCY. Alttaki QUAKES ve CONTESTS düğmeleri kalktı. Yarışma ya da çevrim sürerken ON AIR, deprem uyarısından sonraki bir saat EMERGENCY kutusu sarı yanar.
+- **ON AIR:** NETS, CONTESTS ve SWL artık üç sekme; üçü de görünür (önceden tek düğme sırayla dolaştırıyordu). Sayfa ilk açılışta NETS ile açılır.
+- **EMERGENCY:** üçüncü sekme **QUAKES** deprem sayfasını açar.
+- **PROPAGATION (7):** ALL VIEW, HF INDICES, BEACONS, OPENINGS, VHF DX, AURORA, MOON / EME. IONOSONDE, HF INDICES sayfasında düğme oldu. WEATHER, STATION sayfasına taşındı. RF LINKS yalnızca APRS > NETWORK altında kaldı.
+- **TOOLS (6):** GRID, ANTENNA/RF, REFERENCE (fonetik, Q kodları, RST tek kutu), MORSE, DTMF, SSTV.
+- **SETTINGS (7):** WIFI, LOCATION, CALLSIGN, UNITS, TIME ZONE, DISPLAY (eski SCREEN/LED; THEME & CYCLE bu sayfadaki düğme), SOUND. Altta SYS INFO, BACK, RESET.
+- **APRS > NETWORK (7):** FRIENDS ve PROXIMITY tek kutu: **ALERTS**. Kutu FRIENDS sayfasını açar; PROXIMITY o sayfada düğmedir.
+- **HOME alt satırı dokunulabilir:** satırda yıldırım, deprem ya da izlenen balon yazıyorsa dokununca ilgili sayfa açılır (balon için TRACK sayfası, radar moduna geçerek).
+- **Önerdiğim ama yapmadığım:** mod menülerindeki HOME ve SETTINGS kutuları yerinde kaldı (menüler zaten en çok beş kutu; kaldırsaydım DMR ve SATELLITES menüsü boş kalırdı). GLIDERS sayfası planör ve balon diye ikiye bölünmedi.
+- Kılavuzların başına menü ağacı ve "ne nereye taşındı" tablosu eklendi; menü ekran görüntüleri yenilendi.
+- Yeni bir tablo ya da ağ isteği eklenmedi; bellek kullanımı değişmedi.
+- Simülasyon: 1866 denetim geçti (60'ı yeni; eski denetimlerin menü yolları yeni ağaca uyarlandı), iki koşu birebir aynı. **Kartta denendi (16.12.2026):** kullanıcı yeni menü ekranlarının çalıştığını bildirdi.
+
 ## 5.48.1
 - **Düzeltme (kartta görüldü): 5.44.0 - 5.48.0 arası sürümlerde cihaz hiçbir yere bağlanamıyordu.** APRS-IS, Mesh, indirmeler ve web paneli çalışmıyor, bazen açılışta yeniden başlıyordu (`phy_track_pll_init` hatası). Neden: yeni sayfaların tabloları (yarışmalar, çevrimler, yayınlar, depremler: yaklaşık 23 KB) iç RAM'e konmuştu ve şifreli bağlantılara bellek kalmadı; seri portta `bos ic bellek 3424` görünüyordu. Bu tablolar ve 5.39'da eklenen planör / balon tabloları (yaklaşık 9 KB) PSRAM'e taşındı; iç RAM'de yaklaşık 32 KB yer açıldı.
 - Bu hata simülasyonda görülemez (bilgisayarda bellek sınırı yok) ve derlemede de görünmez; ancak kartta çıkar. 5.44 - 5.48'i kartta denenmeden art arda yazmam hatayı büyüttü.

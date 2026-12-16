@@ -1266,6 +1266,16 @@ static void stOpen(int idx) {
   showScreen(SCR_SONDE_TRACK);
 }
 
+// HOME'un alt satırından açılış (ana dosya bu sekmenin değişkenlerini göremez)
+static int stTrackedIndex() {
+  return stFind();
+}
+
+static void stOpenTracked() {
+  const int i = stFind();
+  if (i >= 0) stOpen(i);
+}
+
 static void stRow(int row, const char* label, const char* value, uint16_t color) {
   const int y = 96 + row * 25;
   lcd.setTextDatum(top_left);

@@ -372,7 +372,7 @@ static void ionoTick() {
 }
 
 static void ionoTap(int x, int y) {
-  if (inRect(x, y, PRB_BACK_X, MB_Y, PRB_BACK_W, MB_H)) { showScreen(SCR_PROP_MENU); return; }
+  if (inRect(x, y, PRB_BACK_X, MB_Y, PRB_BACK_W, MB_H)) { showScreen(SCR_HAM_PROP); return; }   // 5.49: HF INDICES sayfasından açılır
   if (ionoAllowed && inRect(x, y, PRB_UPD_X, MB_Y, PRB_UPD_W, MB_H)) {
     const uint32_t unix = (uint32_t)time(nullptr);
     if (ionoTriedUnix == 0 || unix - ionoTriedUnix >= 60) { ionoRequest(); drawIono(); }             // elle: dakikada en çok bir

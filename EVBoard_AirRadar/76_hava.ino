@@ -297,6 +297,12 @@ static void fcClockLine() {
   lcd.drawString(buf, 240, FC_CLOCK_Y + FC_CLOCK_H / 2);
 }
 
+// STATION (saat) sayfasındaki WEATHER düğmesi (ana dosya bu sekmenin değişkenlerini göremez)
+static void stationWeather(int backTo) {
+  fcBackTo = backTo;
+  showScreen(SCR_FORECAST);
+}
+
 static bool fcClockTap(int x, int y) {
   if (y < FC_CLOCK_Y - 23 || y >= 404 || x < 10 || x > 470) return false;   // satır ve haritanın alt kenarı (BACK 404'ten aşağıda)
   fcBackTo = SCR_HAM_CLOCK;
@@ -556,7 +562,7 @@ static void fcTick() {
 
 static void forecastTap(int x, int y) {
   if (inRect(x, y, SP3_BACK_X, SATB_Y, SP3_W, SATB_H)) {
-    const int to = fcBackTo >= 0 ? fcBackTo : SCR_PROP_MENU;
+    const int to = fcBackTo >= 0 ? fcBackTo : SCR_HAM_CLOCK;      // 5.49: hava STATION sayfasında
     fcBackTo = -1;
     showScreen(to);
     return;

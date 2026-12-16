@@ -45,6 +45,53 @@ Then set these two (both under HOME > SETTINGS):
 
 The device always starts on the HOME screen. Tapping a tile opens that section. To move from one mode to another, first return here with that mode's MENU > HOME button.
 
+### Menu tree (version 5.49)
+
+No menu has more than seven choices; related pages share a tile. Square brackets are tabs or buttons inside a page.
+
+```
+HOME
+├─ RADAR ......... MENU: AIRPORT WX · GLIDERS (gliders and balloons)
+├─ APRS .......... MENU: MESSAGES · RF DECODER · NETWORK
+│                  NETWORK: RF LINKS · DIGIPEATERS · MY PACKETS · FREQUENCIES ·
+│                           BULLETINS · TELEMETRY · ALERTS [FRIENDS | PROXIMITY]
+├─ DMR
+├─ SATELLITES
+├─ MESH .......... MENU: PACKET LOG
+├─ HAM RADIO
+│   ├─ BAND PLAN
+│   ├─ REPEATERS
+│   ├─ PROPAGATION: ALL VIEW · HF INDICES [IONOSONDE] · BEACONS · OPENINGS ·
+│   │               VHF DX · AURORA · MOON / EME
+│   ├─ DX & LOG: DX CLUSTER · POTA · LOGBOOK · PREFIX
+│   ├─ ON AIR: [NETS | CONTESTS | SWL]
+│   ├─ TOOLS: GRID · ANTENNA/RF · REFERENCE · MORSE · DTMF · SSTV
+│   └─ EMERGENCY: [TR AFAD | IARU / INTL | QUAKES]
+├─ STATION ....... the clock; [WEATHER] and [GPS] at the bottom
+└─ SETTINGS: WIFI · LOCATION · CALLSIGN · UNITS · TIME ZONE · DISPLAY · SOUND
+             [SYS INFO] and [RESET] at the bottom
+```
+
+What moved since 5.48:
+
+| Page | Was | Now |
+|---|---|---|
+| BEACONS | HAM RADIO | HAM RADIO > PROPAGATION |
+| DX CLUSTER, POTA, LOGBOOK | HAM RADIO | HAM RADIO > DX & LOG |
+| PREFIX | HAM RADIO > TOOLS | HAM RADIO > DX & LOG |
+| CONTESTS, NETS, SWL | a button in HAM RADIO, one view after another | HAM RADIO > ON AIR, three tabs |
+| QUAKES | a button in HAM RADIO | HAM RADIO > EMERGENCY > QUAKES tab |
+| IONOSONDE | a PROPAGATION tile | PROPAGATION > HF INDICES > IONOSONDE button |
+| WEATHER | a PROPAGATION tile | HOME > STATION > WEATHER (the weather line on the clock opens it too) |
+| RF LINKS | PROPAGATION and APRS > NETWORK | APRS > MENU > NETWORK only |
+| GPS | a HOME tile | HOME > STATION > GPS |
+| PHONETIC, Q CODES, RST | three TOOLS tiles | TOOLS > REFERENCE (turn pages with `<` and `>`) |
+| FRIENDS, PROXIMITY | two NETWORK tiles | NETWORK > ALERTS (opens FRIENDS; PROXIMITY is a button) |
+| THEME & CYCLE | a SETTINGS tile | SETTINGS > DISPLAY > THEME & CYCLE |
+| SYS INFO | a SETTINGS tile | a button at the bottom of SETTINGS |
+
+When the bottom line of HOME reports a thunderstorm, an earthquake or the tracked balloon, a tap on the line opens that page.
+
 <table><tr>
 <td align="center"><img src="img/manual/home.png" width="240" alt="HOME"><br>HOME</td>
 </tr></table>
@@ -56,9 +103,8 @@ The device always starts on the HOME screen. Tapping a tile opens that section. 
 | DMR | Who is talking on which group on BrandMeister |
 | SATELLITES | Amateur satellite passes |
 | MESH | Messages and nodes on the Meshtastic network |
-| HAM RADIO | Beacons, band plan, repeaters, propagation, tools, logbook, DX CLUSTER, POTA / SOTA spots, emergency frequencies |
-| CLOCK | Station clock: UTC and local time, locator, sunrise and sunset, day/night map (described in the [HAM RADIO section](#clock)) |
-| GPS | Position from a GPS module connected to the board (see [GPS](#9c-gps)) |
+| HAM RADIO | Band plan, repeaters, propagation (with the beacons), DX CLUSTER / POTA / logbook, nets / contests / shortwave broadcasts, tools, emergency frequencies and earthquakes |
+| STATION | Station clock: UTC and local time, locator, sunrise and sunset, day/night map (described in the [HAM RADIO section](#clock)). The WEATHER and GPS buttons at the bottom open the forecast and the [GPS](#9c-gps) page (version 5.49: the former CLOCK and GPS tiles) |
 | SETTINGS | Settings shared by all modes |
 
 The top right corner of the APRS and MESH tiles shows the number of unread messages ("2 NEW"), "ON" while connected in the background, or "SOS" during an emergency alarm.
@@ -67,7 +113,7 @@ The bottom lines show WiFi status, date and time, location name, callsign and fi
 
 ## 3. Common settings
 
-HOME > SETTINGS. The page is nine tiles (version 5.24); under each tile is the current value of that setting. The THEME/CYCLE tile opens the theme and page cycle page. BACK and RESET are the buttons at the bottom.
+HOME > SETTINGS. The page is seven tiles (version 5.49); under each tile is the current value of that setting. The theme and page cycle open with the THEME & CYCLE button on the DISPLAY page. SYS INFO, BACK and RESET are the buttons at the bottom.
 
 <table><tr>
 <td align="center"><img src="img/manual/common-settings.png" width="240" alt="Common settings"><br>Common settings</td>
@@ -341,7 +387,7 @@ MENU > APRS SETTINGS (two pages; switch with `<` and `>`).
 | BEACON | Position reporting settings (below) |
 | MAP BRIGHTNESS | Brightness of the map |
 | CALLSIGN LABELS | Callsign next to each station |
-| RF LINKS ON MAP | Coloured lines for direct radio links on the map (see PROPAGATION > RF LINKS) |
+| RF LINKS ON MAP | Coloured lines for direct radio links on the map (see NETWORK > RF LINKS) |
 | KEEP STATIONS | How long a station that is no longer heard stays on the map |
 | STAY CONNECTED | Keeps the APRS connection open in other modes (OFF / IN ALL MODES); details in the [MESH section](#8b-mesh-meshtastic) |
 | APRS SERVER | APRS-IS server host (default `rotate.aprs2.net`; reconnects on change) |
@@ -393,7 +439,7 @@ The station page has new rows too: **PHG** (power, antenna height, gain and expe
 
 ### FRIENDS: friend alert (version 5.31)
 
-MENU > NETWORK > **FRIENDS** watches up to 8 call signs. When one is heard on APRS (for the first time, or after 30 minutes of silence) the device plays a short sound, wakes the screen if it is off and shows who was heard.
+MENU > NETWORK > ALERTS opens **FRIENDS** (version 5.49; a tile of its own before), which watches up to 8 call signs. When one is heard on APRS (for the first time, or after 30 minutes of silence) the device plays a short sound, wakes the screen if it is off and shows who was heard.
 
 - Tap an empty row and type the call sign. `TA1ABC` covers every SSID (TA1ABC-7, TA1ABC-9...); `TA1ABC-9` only that SSID. `X` on the right removes a row.
 - Each row shows when it was last heard, distance and bearing, how it was heard (`radio, gate ...`: a gate heard it by radio; `internet`; `heard by this device (RF DECODER)`) and under which SSID. Rows heard in the last 30 minutes are blue. Tap a row for the station page.
@@ -409,7 +455,7 @@ MENU > NETWORK > **FRIENDS** watches up to 8 call signs. When one is heard on AP
 
 ### PROXIMITY: proximity alert (version 5.33)
 
-MENU > NETWORK > **PROXIMITY** warns when any station, in a list or not, **comes** closer to your location than the distance you set.
+MENU > NETWORK > ALERTS > **PROXIMITY** (the button on the FRIENDS page since version 5.49) warns when any station, in a list or not, **comes** closer to your location than the distance you set.
 
 - **RADIUS:** 1, 2, 5 (default), 10, 20 or 50 km. **REPEAT AFTER:** the same station does not warn again before this time has passed (10, 30, 60, 120 minutes), for positions that hop back and forth over the edge. **MOVING ONLY:** when on, only stations that report a speed of 5 km/h or more count. **ALERT:** OFF (default), SOUND (sound + wakes the screen), SILENT (on screen only). Tap a row to change it; it is stored.
 - "Comes closer" means its last known position was outside and the new one is inside. A station seen for the first time already inside warns only if it is moving, so the fixed digipeaters, gates and home stations around you do not set off a flood of warnings when the device starts.
@@ -568,21 +614,24 @@ Shows the traffic that Meshtastic nodes forward to an MQTT server and sends mess
 
 ## 9. HAM RADIO
 
-HOME > HAM RADIO. Nine tiles: four pages, a tools menu, the logbook, POTA / SOTA spots, emergency frequencies and DX CLUSTER. The station clock has its own tile on the HOME screen.
+HOME > HAM RADIO. Seven tiles (version 5.49): BAND PLAN, REPEATERS, PROPAGATION, DX & LOG (DX CLUSTER, POTA, LOGBOOK, PREFIX), ON AIR (nets, contests, shortwave broadcasts), TOOLS and EMERGENCY (frequencies and earthquakes). The ON AIR tile is yellow while a contest or a net is running, the EMERGENCY tile for an hour after an earthquake alert. The station clock is the STATION tile on the HOME screen. The headings below describe the pages; where each one lives is in the [menu tree](#menu-tree-version-549).
 
 <table><tr>
 <td align="center"><img src="img/manual/ham-menu.png" width="240" alt="HAM RADIO menu"><br>HAM RADIO</td>
+<td align="center"><img src="img/manual/dx-menu.png" width="240" alt="DX & LOG menu"><br>DX &amp; LOG</td>
 </tr></table>
 
 ### CLOCK
 
-Opened with HOME > CLOCK; BACK returns to HOME.
+Opened with HOME > STATION; BACK returns to HOME. At the bottom **WEATHER** (the forecast) is to the left of BACK and **GPS** to the right (version 5.49).
 
 UTC and local time, callsign, Maidenhead locator, sunrise and sunset, and a world map with the day/night line. The yellow dot on the map is where the sun is directly overhead; the plus sign is your location.
 
 The line under the map shows the weather (version 5.32; needs WiFi); tap it for the WEATHER page, BACK returns to the clock. The line turns yellow when a thunderstorm is forecast.
 
 ### BEACONS
+
+HAM RADIO > PROPAGATION > BEACONS (since version 5.49).
 
 The 18 NCDXF/IARU beacons, each with its distance and bearing from you. Every beacon transmits for 10 seconds in turn on five bands (14.100, 18.110, 21.150, 24.930, 28.200 MHz); those on the air right now are shown on yellow rows with their band. The schedule follows UTC; the device cannot know whether a beacon is actually transmitting.
 
@@ -665,7 +714,7 @@ The repeater data is compiled from volunteer-maintained lists and has not been v
 
 ### PROPAGATION
 
-The PROPAGATION tile first opens a page of tiles: **ALL VIEW** (a summary of everything), **INDICES** (solar and geomagnetic indicators, the HF band table), **OPENINGS**, **VHF DX**, **AURORA**, **MOON / EME**, **RF LINKS**, **WEATHER** and **IONOSONDE**. The small text under each tile shows the current state (for example `SFI 148  Kp 5.3`, `6 m OPEN`); the OPENINGS tile turns yellow when there is an opening near you.
+The PROPAGATION tile first opens a page of tiles: **ALL VIEW** (a summary of everything), **HF INDICES** (solar and geomagnetic indicators, the HF band table; the **IONOSONDE** button is on this page), **BEACONS**, **OPENINGS**, **VHF DX**, **AURORA** and **MOON / EME** (version 5.49: seven tiles). RF LINKS is now under APRS > MENU > NETWORK only; WEATHER is on the HOME > STATION page. The small text under each tile shows the current state (for example `SFI 148  Kp 5.3`, `6 m OPEN`); the OPENINGS tile turns yellow when there is an opening near you.
 
 <table><tr>
 <td align="center"><img src="img/manual/prop-menu.png" width="240" alt="Propagation tiles"><br>PROPAGATION</td>
@@ -749,7 +798,7 @@ The **VHF DX** tile (version 5.21) watches for unusual propagation on 6 m and 2 
 <td align="center"><img src="img/manual/ham-vhfdx-duct.png" width="240" alt="Tropo"><br>High tropo index</td>
 </tr></table>
 
-**WEATHER** (version 5.32) shows the [Open-Meteo](https://open-meteo.com) forecast for your home location.
+**WEATHER** (version 5.32; HOME > STATION > WEATHER since 5.49) shows the [Open-Meteo](https://open-meteo.com) forecast for your home location.
 
 - **Top:** current temperature and conditions, feels-like temperature, humidity, sea-level pressure, wind (with direction) and gusts.
 - **NEXT HOURS:** the next 24 hours in 3-hour steps: local time, icon, temperature and chance of rain (blue).
@@ -769,7 +818,7 @@ The **VHF DX** tile (version 5.21) watches for unusual propagation on 6 m and 2 
 <td align="center"><img src="img/manual/ham-clock.png" width="240" alt="Station clock"><br>Weather line on STATION CLOCK</td>
 </tr></table>
 
-**IONOSONDE** (version 5.34) shows, from the values measured by ionosondes near you, the best band for short range (NVIS) and a rough state of the HF bands.
+**IONOSONDE** (version 5.34; a button on the HF INDICES page since 5.49) shows, from the values measured by ionosondes near you, the best band for short range (NVIS) and a rough state of the HF bands.
 
 > **Data source:** the measurements belong to GIRO (Lowell Global Ionospheric Radio Observatory) and are offered under CC BY-NC-SA 4.0 for educational and non-commercial use; prop.kc2g.com publishes them in one file. HamDeck is a non-commercial, educational project; the source is named at the bottom of the page. If you use the device commercially, turn this page off: built with `KC2G_API_ALLOWED` set to 0 in the source, the device never connects to that service.
 
@@ -787,7 +836,7 @@ The **VHF DX** tile (version 5.21) watches for unusual propagation on 6 m and 2 
 
 ### TOOLS
 
-Offline calculators and reference cards.
+Offline calculators and reference cards. Six tiles (version 5.49): GRID, ANTENNA/RF, REFERENCE (phonetic alphabet, Q codes, RST: turn pages with `<` and `>`), MORSE, DTMF and SSTV. PREFIX is under HAM RADIO > DX & LOG.
 
 <table><tr>
 <td align="center"><img src="img/manual/ham-tools.png" width="240" alt="Tools"><br>TOOLS</td>
@@ -886,7 +935,7 @@ A small logbook for your contacts (QSOs): up to 500, stored atomically (`.tmp` +
 
 ### EMERGENCY
 
-HOME > HAM RADIO > EMERGENCY. Emergency and disaster radio frequency reference in two tabs:
+HOME > HAM RADIO > EMERGENCY. Emergency and disaster radio frequency reference in two tabs; the third tab, **QUAKES**, opens the earthquake page (version 5.49):
 
 <table><tr>
 <td align="center"><img src="img/manual/ham-emergency.png" width="240" alt="Emergency frequencies"><br>EMERGENCY</td>
@@ -902,7 +951,7 @@ HOME > HAM RADIO > EMERGENCY. Emergency and disaster radio frequency reference i
 
 ### QUAKES (earthquakes)
 
-The **QUAKES** button to the left of HOME in the HAM RADIO menu opens the recent earthquakes (version 5.47): M3.0 and above of the last 24 hours, newest on top.
+The **QUAKES** tab on the HAM RADIO > EMERGENCY page opens the recent earthquakes (version 5.47; a button in the HAM RADIO menu until 5.49): M3.0 and above of the last 24 hours, newest on top.
 
 - A row gives the magnitude and the place; below it the time (UTC), distance and direction from you, and the depth. M4 and above are yellow, M5 and above red.
 - **ALERT ON** (default): the device refreshes the list in the background every 5 minutes. For an earthquake of the last 30 minutes that is M4.0 or above, or M3.0 or above and within 100 km of you, it sounds, wakes the screen and (from HOME or the clock) opens this page. For an hour the bottom line of HOME says so. **ALERT OFF** also stops the background requests.
@@ -911,20 +960,20 @@ The **QUAKES** button to the left of HOME in the HAM RADIO menu opens the recent
 
 <img src="img/manual/ham-quakes.png" width="240" alt="Recent earthquakes">
 
-### CONTESTS
+### ON AIR: CONTESTS, NETS, SWL
 
-The **CONTESTS** button to the right of HOME in the HAM RADIO menu opens the contest calendar (version 5.44): the running and coming contests of about a week.
+HAM RADIO > **ON AIR** is one page with three tabs (version 5.49): **NETS**, **CONTESTS** and **SWL**. It opens on the tab you looked at last, NETS the first time. The CONTESTS tab is the contest calendar (version 5.44): the running and coming contests of about a week.
 
 - Running contests are yellow and on top, with the time left on the right (`NOW, 3h 20m left`). Coming contests follow by start time (`in 1d 5h`).
 - Each row gives the start and the end; **times are UTC**. For a contest with several sessions the next session and the number of sessions are shown.
 - **PAGE** turns the page. **UPDATE** refreshes the list (at most once an hour).
-- With a list loaded, the CONTESTS button in the menu is lit while a contest is running.
+- With a list loaded, the ON AIR tile in the HAM RADIO menu is yellow while a contest or a net is running.
 - Source: [WA7BNM Contest Calendar](https://www.contestcalendar.com). The list is downloaded only while this page is open and the list is older than 12 hours; it is lost when the device restarts. See the source's site for rules and details.
 
-- **NETS** (version 5.45): switches to the weekly nets in Turkey; **CONTESTS** switches back. Nets are ordered by their next session; a running net is yellow. A row gives the day, the time (**Turkey time**), the length, the frequency or repeater, the tone and the callsign.
+- **NETS** (version 5.45): the weekly nets in Turkey. Nets are ordered by their next session; a running net is yellow. A row gives the day, the time (**Turkey time**), the length, the frequency or repeater, the tone and the callsign.
   - The list is the file `Code/cevrimler.csv` in the project's repository, compiled from [ta73.com.tr](https://ta73.com.tr/telsiz-cevrimleri). If a net is wrong or missing, correct the file on GitHub or report it.
   - Times and repeaters change; check the organiser's announcement before you call.
-- **SWL** (version 5.48): the view after NETS is the daily schedule of Turkish-language broadcasts on shortwave. Those on the air now are yellow (`ON AIR`); a row gives the frequency, the times (UTC and Turkey time), the metre band and the target area. The list is `Code/yayinlar.csv` in the repository; its first content is TRT's [Voice of Türkiye table](https://radyo.trt.net.tr/frekanslar). Schedules change at the end of March and October; once a season is over its rows are marked "old season".
+- **SWL** (version 5.48): the daily schedule of Turkish-language broadcasts on shortwave. Those on the air now are yellow (`ON AIR`); a row gives the frequency, the times (UTC and Turkey time), the metre band and the target area. The list is `Code/yayinlar.csv` in the repository; its first content is TRT's [Voice of Türkiye table](https://radyo.trt.net.tr/frekanslar). Schedules change at the end of March and October; once a season is over its rows are marked "old season".
 
 <img src="img/manual/ham-swl.png" width="240" alt="Turkish broadcasts on shortwave">
 
@@ -935,7 +984,7 @@ The **CONTESTS** button to the right of HOME in the HAM RADIO menu opens the con
 
 ### DX CLUSTER
 
-HOME > HAM RADIO > DX CLUSTER. Live spots from a DX cluster: who, on which frequency (up to 10.5 GHz, incl. 23 cm / 13 cm / QO-100), heard by whom. Newest on top.
+HOME > HAM RADIO > DX & LOG > DX CLUSTER. Live spots from a DX cluster: who, on which frequency (up to 10.5 GHz, incl. 23 cm / 13 cm / QO-100), heard by whom. Newest on top.
 
 - Your callsign must be set in SETTINGS; the cluster login uses it. The page only reads; it never sends spots.
 - The default cluster is `dxmaps.com:7300`, readable without registration. **HOST** sets another cluster (`host:port`); empty returns to the default.
@@ -947,7 +996,7 @@ HOME > HAM RADIO > DX CLUSTER. Live spots from a DX cluster: who, on which frequ
 - **NEW:** spots that are new according to the device's own LOGBOOK.
   - A country that is not in the logbook at all: the row turns **magenta** with `NEW` before the country name. A country that is in the logbook but not on that band: the row turns **light blue** with `NEW BAND`. The marks show without pressing the button; the **NEW** button reduces the list to these spots (it works together with BANDS and MODES).
   - With an empty logbook nothing is marked. The count is rebuilt by itself when a contact is added, deleted or corrected.
-  - The country comes from the prefix table on the device (the same table as HAM RADIO > TOOLS > PREFIX LOOKUP, the same count as "countries" in LOGBOOK > STATS). It is not the full DXCC list: regions without a row of their own count with their parent country, and special callsigns can be wrong. Confirmations (QSL, LoTW) are not known. Nothing is asked over the internet and no account is needed.
+  - The country comes from the prefix table on the device (the same table as HAM RADIO > DX & LOG > PREFIX, the same count as "countries" in LOGBOOK > STATS). It is not the full DXCC list: regions without a row of their own count with their parent country, and special callsigns can be wrong. Confirmations (QSL, LoTW) are not known. Nothing is asked over the internet and no account is needed.
 - **BANDS:** band filter (2200 m … 6 m, 2 m, 70 cm). **MODES:** CW / PHONE / DIGI. The mode comes from a word in the comment (FT8, CW, SSB, FM, DMR…), otherwise from the band plan segment.
 - The colour at the left of a row is the frequency's band plan segment (same colours as BAND PLAN). Frequencies in kHz, times in UTC.
 - **Tapping a row:** details. Country (from the prefix table), frequency, band and mode, band plan segment, comment, the spotter and their country, how many times it was heard. At the bottom the state against your logbook: `NEW COUNTRY`, `NEW BAND`, or that the country / the station is already in it. **LOG QSO** logs a snapshot of the selected spot into the logbook (unaffected by new incoming spots).
@@ -961,7 +1010,7 @@ HOME > HAM RADIO > DX CLUSTER. Live spots from a DX cluster: who, on which frequ
 
 ## 9b. POTA
 
-HOME > HAM RADIO > POTA. Shows who is on the air right now from parks (**POTA**, Parks on the Air), newest spot first. The **SOTA** (Summits on the Air) tab is ready but stays off until SOTA gives permission to use its data: the button reads `SOTA (OFF)`, a tap shows why, and sota.org.uk is never contacted.
+HOME > HAM RADIO > DX & LOG > POTA. Shows who is on the air right now from parks (**POTA**, Parks on the Air), newest spot first. The **SOTA** (Summits on the Air) tab is ready but stays off until SOTA gives permission to use its data: the button reads `SOTA (OFF)`, a tap shows why, and sota.org.uk is never contacted.
 
 <table><tr>
 <td align="center"><img src="img/manual/pota-list.png" width="240" alt="POTA spots"><br>POTA SPOTS</td>
@@ -979,7 +1028,7 @@ HOME > HAM RADIO > POTA. Shows who is on the air right now from parks (**POTA**,
 
 ## 9c. GPS
 
-HOME > GPS. A GPS module can be connected directly to the board and its position used as the device location.
+HOME > STATION > GPS. A GPS module can be connected directly to the board and its position used as the device location.
 
 <table><tr>
 <td align="center"><img src="img/manual/gps-fix.png" width="240" alt="GPS"><br>GPS</td>

@@ -248,7 +248,7 @@ static void pxTick() {
 }
 
 static void proxTap(int x, int y) {
-  if (inRect(x, y, SET_BACK_X, SATB_Y, SET_BACK_W, SATB_H)) { showScreen(SCR_APRS_NET); return; }
+  if (inRect(x, y, SET_BACK_X, SATB_Y, SET_BACK_W, SATB_H)) { showScreen(SCR_APRS_FRIENDS); return; }   // 5.49: ALERTS (FRIENDS) sayfasından açılır
   for (int r = 0; r < PXR_ROWS; r++) {
     if (!inRect(x, y, SET_X, SET_Y0 + r * SET_DY, SET_W, SET_H)) continue;
     if (r == PXR_RADIUS) pxRadIdx = (uint8_t)((pxRadIdx + 1) % PX_RAD_N);

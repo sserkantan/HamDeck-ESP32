@@ -28,8 +28,11 @@
 #define CT_URL "https://www.contestcalendar.com/calendar.rss"
 const int      CT_MAX = 40, CT_WIN = 3, CT_ROWS = 7;
 const uint32_t CT_PAGE_S = 43200, CT_MANUAL_S = 3600, CT_RETRY_S = 600;
-const int      CT_Y0 = 62, CT_DY = 46;
-const int      CTB_BACK_X = 16, CTB_BACK_W = 96, CTB_VIEW_X = 118, CTB_VIEW_W = 122, CTB_PAGE_X = 246, CTB_PAGE_W = 112, CTB_UPD_X = 364, CTB_UPD_W = 100;
+const int      CT_Y0 = 90, CT_DY = 42;                 // 5.49: üstte sekme sırası; yedi satır yine sığar
+const int      CTB_BACK_X = 20, CTB_BACK_W = 140, CTB_PAGE_X = 170, CTB_PAGE_W = 140, CTB_UPD_X = 320, CTB_UPD_W = 140;
+const int      CTT_Y = 52, CTT_H = 32, CTT_W = 140;    // 5.49: ON AIR sekmeleri (NETS, CONTESTS, SWL): üçü de görünür
+static const int     CTT_X[3] = {20, 170, 320};
+static const uint8_t CTT_VIEW[3] = {1, 0, 2};         // sekme sırası -> ctView (0 yarışmalar, 1 çevrimler, 2 Türkçe yayınlar)
 #define NT_URL "https://raw.githubusercontent.com/sserkantan/HamDeck-ESP32/main/Code/cevrimler.csv"
 const int      NT_MAX = 48;
 const uint32_t NT_PAGE_S = 86400, NT_TZ_S = 10800;      // liste 24 saatte bir; Türkiye saati UTC+3
@@ -47,7 +50,7 @@ static int      ctHttp = 0;
 static uint32_t ctFetchedUnix = 0, ctTriedUnix = 0;
 static int      ctShown[CT_MAX], ctShownN = 0;          // ekrandaki sıra (bitenler atılmış)
 static uint32_t ctDrawMs = 0;
-static uint8_t  ctView = 0;                             // 0 yarışmalar, 1 çevrimler
+static uint8_t  ctView = 1;                             // 0 yarışmalar, 1 çevrimler, 2 Türkçe yayınlar; 5.49: sayfa çevrimlerle açılır
 struct NtEvt { char name[38], where[26], call[12], tone[8]; uint8_t days; int16_t startMin; uint16_t durMin; };   // startMin < 0: bütün gün
 static NtEvt*   ntEvt = nullptr;                        // NT_MAX kayıt
 static NtEvt*   ntPend = nullptr;
@@ -486,7 +489,7 @@ static void drawNetsBody() {
   ctDrawMs = millis();
   ntBuild(unix);
   if (ctPage >= ntPages()) ctPage = 0;
-  lcd.fillRect(15, 58, 450, 340, TFT_BLACK);
+  lcd.fillRect(15, 86, 450, 312, TFT_BLACK);
   for (int r = 0; r < CT_ROWS; r++) {
     const int k = ctPage * CT_ROWS + r;
     if (k >= ntShownN) break;
@@ -685,7 +688,7 @@ static void drawSwlBody() {
   ctDrawMs = millis();
   swBuild(unix);
   if (ctPage >= swPages()) ctPage = 0;
-  lcd.fillRect(15, 58, 450, 340, TFT_BLACK);
+  lcd.fillRect(15, 86, 450, 312, TFT_BLACK);
   bool expired = false;
   for (int i = 0; i < swN; i++) if (!swInSeason(i, unix)) expired = true;
   for (int r = 0; r < CT_ROWS; r++) {
@@ -782,7 +785,7 @@ static void drawContestBody() {
   ctDrawMs = millis();
   ctBuild(unix);
   if (ctPage >= ctPages()) ctPage = 0;
-  lcd.fillRect(15, 58, 450, 340, TFT_BLACK);
+  lcd.fillRect(15, 86, 450, 312, TFT_BLACK);
   for (int r = 0; r < CT_ROWS; r++) {
     const int k = ctPage * CT_ROWS + r;
     if (k >= ctShownN) break;
@@ -837,7 +840,9 @@ static void drawContestBody() {
 }
 
 static void drawContests() {
-  uiTitle(ctView == 2 ? "TURKISH ON SHORTWAVE" : ctView ? "NETS (TR)" : "CONTESTS");
+  uiTitle("ON AIR");
+  { static const char* const TAB[3] = {"NETS", "CONTESTS", "SWL"};
+    for (int t = 0; t < 3; t++) uiButton(CTT_X[t], CTT_Y, CTT_W, CTT_H, TAB[t], CTT_VIEW[t] == ctView); }
   lcd.setTextDatum(top_right);
   lcd.setTextSize(1);
   lcd.setTextColor(green, TFT_BLACK);
@@ -849,7 +854,6 @@ static void drawContests() {
   char pg[16];
   snprintf(pg, sizeof(pg), "PAGE %d/%d", ctPage + 1, ctView == 2 ? swPages() : ctView ? ntPages() : ctPages());
   uiButton(CTB_BACK_X, MB_Y, CTB_BACK_W, MB_H, "BACK", false);
-  uiButton(CTB_VIEW_X, MB_Y, CTB_VIEW_W, MB_H, ctView == 2 ? "CONTESTS" : ctView ? "SWL" : "NETS", false);   // sıradaki görünüm
   uiButton(CTB_PAGE_X, MB_Y, CTB_PAGE_W, MB_H, pg, false);
   uiButton(CTB_UPD_X, MB_Y, CTB_UPD_W, MB_H, "UPDATE", ctView == 2 ? swBusy : ctView ? ntBusy : ctBusy);
 }
@@ -865,10 +869,9 @@ static void contestTap(int x, int y) {
     showScreen(SCR_HAM);
     return;
   }
-  if (inRect(x, y, CTB_VIEW_X, MB_Y, CTB_VIEW_W, MB_H)) {  // yarışmalar -> çevrimler -> Türkçe yayınlar -> yarışmalar
-    ctView = (uint8_t)((ctView + 1) % 3);
-    ctPage = 0;
-    drawContests();
+  for (int t = 0; t < 3; t++) {                          // sekmeler: NETS, CONTESTS, SWL
+    if (!inRect(x, y, CTT_X[t], CTT_Y, CTT_W, CTT_H)) continue;
+    if (ctView != CTT_VIEW[t]) { ctView = CTT_VIEW[t]; ctPage = 0; drawContests(); }
     return;
   }
   if (inRect(x, y, CTB_PAGE_X, MB_Y, CTB_PAGE_W, MB_H)) {

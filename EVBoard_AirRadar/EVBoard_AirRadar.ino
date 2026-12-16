@@ -124,7 +124,7 @@
 #include "src/mesh_crypto.h"              // Meshtastic AES-128/256-CTR PSK crypto
 
 
-#define FW_VERSION "5.48.1"
+#define FW_VERSION "5.49.0"
 
 // ============================================================================
 // [1] KULLANICI AYARLARI
@@ -432,6 +432,7 @@ static bool     sstvTxFromWeb = false;
 static uint32_t sstvGalAdd(uint8_t kind, int8_t mode, int rows, const char* note, const uint16_t* img);
 // Alt düğme sırası: Mors sayfalarının (55_mors_dtmf.ino) ve başka sayfaların ortak kullandığı konumlar
 // Yayılım göstergeleri (INDICES) sayfasının iki düğmesi: UPDATE, BACK
+const int PRI_UPD_X = 20, PRI_UPD_W = 130, PRI_ION_X = 158, PRI_ION_W = 124, PRI_BACK_X = 290, PRI_BACK_W = 170;   // HF INDICES: UPDATE, IONOSONDE, BACK
 const int PRB_UPD_X = 20, PRB_UPD_W = 210, PRB_BACK_X = 250, PRB_BACK_W = 210;      // (alt sayfalar PROPAGATION kutularından açılır: 78_kutu_menuler.ino)
 const int MB_Y = 404, MB_H = 60, MB_NEW_X = 12, MB_NEW_W = 100, MB_REP_X = 120, MB_REP_W = 124, MB_SHOW_X = 252, MB_SHOW_W = 108, MB_BACK_X = 368, MB_BACK_W = 100;
 // Uydu ekranlarının (40_uydu_ekran.ino) başka sayfalarca da kullanılan düğme konumları ve sayfa değişkenleri
@@ -4978,7 +4979,7 @@ bool splitScreen = false;             // true: radar + liste aynı anda (800x480
 // 480x480'de o an gösterilen ekran
 enum { SCR_RADAR = 0, SCR_LIST, SCR_MENU, SCR_WIFI_LIST, SCR_KEYBOARD, SCR_WIFI_RESULT, SCR_TOUCH_TEST,
        SCR_SETTINGS, SCR_LOCATION, SCR_DETAIL, SCR_APRS, SCR_STATION, SCR_BEACON, SCR_MESSAGES, SCR_STATIONS, SCR_DMR, SCR_DMR_ACCOUNT, SCR_SAT,
-       SCR_HOME, SCR_COMMON, SCR_RESET, SCR_SYSINFO, SCR_SAT_INFO, SCR_SAT_PASS, SCR_SAT_PICK, SCR_HAM, SCR_HAM_CLOCK, SCR_HAM_BEACONS, SCR_HAM_BAND, SCR_HAM_SEG, SCR_HAM_RPT, SCR_HAM_RPTMAP, SCR_HAM_RPTINFO, SCR_HAM_PROP, SCR_MSG_VIEW, SCR_MSG_QUICK, SCR_MESH, SCR_MESH_MSG, SCR_MESH_NODES, SCR_MESH_NODE, SCR_MESH_MAP, SCR_MESH_FEED, SCR_SLEEP, SCR_SCREEN_LED, SCR_WIFI, SCR_WIFI_NET, SCR_HAM_TOOLS, SCR_HAM_GRID, SCR_HAM_CALC, SCR_HAM_REF, SCR_SAT_DOPPLER, SCR_WEB, SCR_SOUND, SCR_LOG, SCR_LOG_QSO, SCR_HAM_PREFIX, SCR_HAM_MORSE, SCR_HAM_CWRX, SCR_APRS_WX, SCR_SPOTS, SCR_SPOT, SCR_GPS, SCR_HAM_EMG, SCR_HAM_OPEN, SCR_HAM_DTMF, SCR_METAR, SCR_METAR_LIST, SCR_HAM_LOS, SCR_DXC, SCR_DXC_SPOT, SCR_GPS_SKY, SCR_HAM_AURORA, SCR_HAM_SSTV, SCR_SSTV_GAL, SCR_SSTV_VIEW, SCR_SSTV_SEND, SCR_HAM_VHFDX, SCR_APRS_RF, SCR_THEME, SCR_PROP_MENU, SCR_PROP_ALL, SCR_MOON, SCR_PROP_INFO, SCR_SAT_MAP, SCR_RF_LINKS, SCR_APRS_NET, SCR_APRS_FRIENDS, SCR_FORECAST, SCR_APRS_PROX, SCR_IONO, SCR_HAM_OPEN_DET, SCR_AIR_XTRA, SCR_SONDE_TRACK, SCR_HAM_CONTEST, SCR_QUAKE };
+       SCR_HOME, SCR_COMMON, SCR_RESET, SCR_SYSINFO, SCR_SAT_INFO, SCR_SAT_PASS, SCR_SAT_PICK, SCR_HAM, SCR_HAM_CLOCK, SCR_HAM_BEACONS, SCR_HAM_BAND, SCR_HAM_SEG, SCR_HAM_RPT, SCR_HAM_RPTMAP, SCR_HAM_RPTINFO, SCR_HAM_PROP, SCR_MSG_VIEW, SCR_MSG_QUICK, SCR_MESH, SCR_MESH_MSG, SCR_MESH_NODES, SCR_MESH_NODE, SCR_MESH_MAP, SCR_MESH_FEED, SCR_SLEEP, SCR_SCREEN_LED, SCR_WIFI, SCR_WIFI_NET, SCR_HAM_TOOLS, SCR_HAM_GRID, SCR_HAM_CALC, SCR_HAM_REF, SCR_SAT_DOPPLER, SCR_WEB, SCR_SOUND, SCR_LOG, SCR_LOG_QSO, SCR_HAM_PREFIX, SCR_HAM_MORSE, SCR_HAM_CWRX, SCR_APRS_WX, SCR_SPOTS, SCR_SPOT, SCR_GPS, SCR_HAM_EMG, SCR_HAM_OPEN, SCR_HAM_DTMF, SCR_METAR, SCR_METAR_LIST, SCR_HAM_LOS, SCR_DXC, SCR_DXC_SPOT, SCR_GPS_SKY, SCR_HAM_AURORA, SCR_HAM_SSTV, SCR_SSTV_GAL, SCR_SSTV_VIEW, SCR_SSTV_SEND, SCR_HAM_VHFDX, SCR_APRS_RF, SCR_THEME, SCR_PROP_MENU, SCR_PROP_ALL, SCR_MOON, SCR_PROP_INFO, SCR_SAT_MAP, SCR_RF_LINKS, SCR_APRS_NET, SCR_APRS_FRIENDS, SCR_FORECAST, SCR_APRS_PROX, SCR_IONO, SCR_HAM_OPEN_DET, SCR_AIR_XTRA, SCR_SONDE_TRACK, SCR_HAM_CONTEST, SCR_QUAKE, SCR_DX_MENU };
 int screen = SCR_RADAR;
 static int      msgUnread();                              // okunmamış APRS mesajı (aşağıda tanımlı)
 static uint16_t meshUnread = 0;                           // MESH ekranı kapalıyken gelen mesajlar
@@ -6545,6 +6546,7 @@ static void drawMenu() {
 // değer değişir ya da düzenleme ekranı açılır.
 const int SET_X = 20, SET_W = 440, SET_Y0 = 54, SET_H = 44, SET_DY = 49;
 const int SET_BACK_X = 150, SET_BACK_Y = 404, SET_BACK_W = 180, SET_BACK_H = 60;
+const int STN_WX_X = 16, STN_GPS_X = 340, STN_BTN_W = 124;      // STATION (saat) sayfası: BACK'in solunda WEATHER, sağında GPS
 // Ayarlar sayfası hangi moddaysa onun ayarlarını gösterir (7 satırdan fazlaysa sayfalanır)
 const int SET_ROWS = 7;                   // bir ayar sayfasına sığan satır sayısı
 static int settingsPage = 0;              // çok sayfalı ayar listeleri için etkin sayfa (0..)
@@ -6553,7 +6555,7 @@ enum { ASET_BEACON = 0, ASET_BRIGHT, ASET_LABELS, ASET_KEEP, ASET_BG, ASET_SERVE
 static uint32_t aprsConfirmMs[2] = {0, 0};              // CLEAR satırlarına ilk dokunuşun anı (ikinci dokunuş onaylar)
 static int messageCountNow();                           // (mesaj sayısı; APRS bölümünde tanımlı)                                 // APRS
 enum { CSET_WIFI = 0, CSET_LOCATION, CSET_CALLSIGN, CSET_UNITS, CSET_TZ, CSET_TOUCH, CSET_SOUND, CSET_ROWS };   // ortak ayarlar
-const int CBTN_Y = 404, CBTN_H = 60, CBTN_W = 210, CBTN_BACK_X = 20, CBTN_RST_X = 250;
+const int CBTN_Y = 404, CBTN_H = 60, CBTN_W = 180, CBTN_BACK_X = 150, CBTN_SIDE_W = 124, CBTN_INFO_X = 16, CBTN_RST_X = 340;   // 5.49: SYS INFO, BACK (ortada), RESET
 enum { MSET_HOST = 0, MSET_PORT, MSET_TLS, MSET_USER, MSET_PASS, MSET_ROOT, MSET_CHAN, MSET_PSK_MODE, MSET_PSK, MSET_POS, MSET_BG, MSET_ROWS };  // MESH
 enum { SSET_MINEL = 0, SSET_ALARM, SSET_DOPSTEP, SSET_SATS, SSET_CUST1, SSET_CUST2, SSET_ROWS };          // uydular
 enum { DSET_ACCOUNT = 0, DSET_TURKEY, DSET_TG1, DSET_TG2, DSET_TG3, DSET_TG4, DSET_TG5, DSET_ROWS };                            // DMR
@@ -6732,13 +6734,14 @@ static void drawSettings() {
 }
 
 // ---------- Ortak ayarlar (HOME > SETTINGS) ----------
-static void drawCommonRow(int row) { drawCommonTile(row == CSET_SOUND ? 7 : row); }   // (ayar değişince ilgili kutu yeniden çizilir)
+static void drawCommonRow(int row) { drawCommonTile(row); }   // (ayar değişince ilgili kutu yeniden çizilir)
 
 static void drawCommon() {                              // (5.24: dokuz kutu; çizimi 78_kutu_menuler.ino'da)
   uiTitle("SETTINGS");
   drawCommonTiles();
   uiButton(CBTN_BACK_X, CBTN_Y, CBTN_W, CBTN_H, "BACK", false);
-  uiButton(CBTN_RST_X,  CBTN_Y, CBTN_W, CBTN_H, "RESET", false);
+  uiButton(CBTN_INFO_X, CBTN_Y, CBTN_SIDE_W, CBTN_H, "SYS INFO", false);
+  uiButton(CBTN_RST_X,  CBTN_Y, CBTN_SIDE_W, CBTN_H, "RESET", false);
 }
 
 // ---------- Fabrika ayarlarına dönüş ----------
@@ -11629,9 +11632,11 @@ static void greatCircle(double lat1, double lon1, double lat2, double lon2, doub
 // ----- Menü -----
 const int HAM_QK_X = 16, HAM_QK_W = 124;    // HAM RADIO menüsünde HOME'un solundaki QUAKES düğmesi (61_deprem.ino)
 const int HAM_CT_X = 340, HAM_CT_W = 124;   // HAM RADIO menüsünde HOME'un sağındaki CONTESTS düğmesi (63_yarismalar.ino)
-const int HAM_ITEMS = 9, HAM_TILES = 9;   // (saat HOME ekranındadır)
+const int HAM_ITEMS = 7, HAM_TILES = 9;   // 5.49: yedi kutu (Miller: bir menüde en çok yedi seçenek); son iki kutu boş
+enum { HM_BAND = 0, HM_RPT, HM_PROP, HM_DX, HM_ONAIR, HM_TOOLS, HM_EMG };   // HAM RADIO kutularının sırası
 const int HAM_COLS = 3, HAM_X0 = 13, HAM_W = 146, HAM_DX = 154, HAM_Y0 = 50, HAM_H = 108, HAM_DY = 114;
-const int TOOL_ITEMS = 9;                 // HAM TOOLS da HAM RADIO gibi 3x3 kutu
+const int TOOL_ITEMS = 6;                 // 5.49: GRID, ANTENNA/RF, REFERENCE, MORSE, DTMF, SSTV (PREFIX: DX & LOG menüsünde)
+enum { TL_GRID = 0, TL_CALC, TL_REF, TL_MORSE, TL_DTMF, TL_SSTV };
 static int hamTileX(int i) { return HAM_X0 + (i % HAM_COLS) * HAM_DX; }
 static int hamTileY(int i) { return HAM_Y0 + (i / HAM_COLS) * HAM_DY; }
 
@@ -11714,27 +11719,29 @@ static void drawHamIcon(int item, int cx, int cy, uint16_t c) {
 
 static bool openRecentNear();             // aşağıda tanımlı (yayılım açılışları)
 static void drawHam() {
-  static const char* const NAMES[HAM_ITEMS] = {"BEACONS", "BAND PLAN", "REPEATERS", "PROPAGATION", "TOOLS", "LOGBOOK", "POTA/SOTA", "EMERGENCY", "DX CLUSTER"};
-  static const char* const HINT[HAM_ITEMS] = {"NCDXF / IARU beacons", "HF, 6 m, TR 2 m / 70 cm", "list, map, LOS path", "SFI, Kp, HF bands", "calculators, Morse", "your contacts, ADIF", "parks & summits now", "disaster, health radio", "live DX, RBN, watch"};
+  static const char* const NAMES[HAM_ITEMS] = {"BAND PLAN", "REPEATERS", "PROPAGATION", "DX & LOG", "ON AIR", "TOOLS", "EMERGENCY"};
+  static const char* const HINT[HAM_ITEMS] = {"HF, 6 m, TR 2 m / 70 cm", "list, map, LOS path", "SFI, Kp, beacons, VHF", "cluster, POTA, logbook", "nets, contests, SWL", "calculators, decoders", "frequencies, quakes"};
+  static const int8_t ICON[HAM_ITEMS] = {2, 3, 4, 9, -1, 5, 8};        // drawHamIcon numaraları; -1: ON AIR (dalga simgesi)
   uiTitle("HAM RADIO");
   for (int i = 0; i < HAM_TILES; i++) {
     const int x = hamTileX(i), y = hamTileY(i);
     if (i >= HAM_ITEMS) { lcd.drawRoundRect(x, y, HAM_W, HAM_H, 8, greenDim); continue; }      // boş kutu
-    lcd.drawRoundRect(x, y, HAM_W, HAM_H, 8, greenBright);
-    if (i == 6) drawPotaIcon(x + HAM_W / 2, y + 34, greenBright);
-    else        drawHamIcon(i + 1, x + HAM_W / 2, y + 34, greenBright);       // (simge 0: saat, HOME'da kullanılır)
+    const bool openNow = i == HM_PROP && openRecentNear();
+    const bool onAir = i == HM_ONAIR && (ctRunningNow() || ntRunningNow());   // yarışma ya da çevrim sürüyor (63_yarismalar.ino)
+    const bool quake = i == HM_EMG && qkAlertActive();                         // son bir saatte deprem uyarısı (61_deprem.ino)
+    const uint16_t c = (onAir || quake) ? (uint16_t)TFT_YELLOW : greenBright;
+    lcd.drawRoundRect(x, y, HAM_W, HAM_H, 8, c);
+    if (ICON[i] < 0) tileIcon(TI_WAVE, x + HAM_W / 2, y + 34, c);
+    else             drawHamIcon(ICON[i], x + HAM_W / 2, y + 34, c);
     lcd.setTextDatum(middle_center);
     lcd.setTextSize(2);
-    lcd.setTextColor(greenBright, TFT_BLACK);
+    lcd.setTextColor(c, TFT_BLACK);
     lcd.drawString(NAMES[i], x + HAM_W / 2, y + 72);
     lcd.setTextSize(1);
-    const bool openNow = i == 3 && openRecentNear();
-    lcd.setTextColor(openNow ? (uint16_t)TFT_YELLOW : green, TFT_BLACK);
-    lcd.drawString(openNow ? "VHF OPENING NOW" : HINT[i], x + HAM_W / 2, y + 94);
+    lcd.setTextColor((openNow || onAir || quake) ? (uint16_t)TFT_YELLOW : green, TFT_BLACK);
+    lcd.drawString(openNow ? "VHF OPENING NOW" : onAir ? "ON AIR NOW" : quake ? "EARTHQUAKE ALERT" : HINT[i], x + HAM_W / 2, y + 94);
   }
   uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, "HOME", false);
-  uiButton(HAM_QK_X, SET_BACK_Y, HAM_QK_W, SET_BACK_H, "QUAKES", qkAlertActive());   // son bir saatte uyarı varsa yanar (61_deprem.ino)
-  uiButton(HAM_CT_X, SET_BACK_Y, HAM_CT_W, SET_BACK_H, "CONTESTS", ctRunningNow() || ntRunningNow());   // yarışma ya da çevrim sürüyorsa yanar (63_yarismalar.ino)
 }
 
 // ----- TOOLS: çevrimdışı hesaplayıcılar ve başvuru kartları (kutu görünümü) -----
@@ -11791,14 +11798,15 @@ static void drawToolIcon(int item, int cx, int cy, uint16_t c) {
 }
 
 static void drawHamTools() {
-  static const char* const NAMES[TOOL_ITEMS] = {"GRID", "ANTENNA/RF", "PHONETIC", "Q CODES", "RST", "PREFIX", "MORSE", "DTMF", "SSTV"};
-  static const char* const HINT[TOOL_ITEMS] = {"distance and bearing", "lengths, dBm, SWR", "ITU / NATO alphabet", "the common Q codes", "signal report", "callsign to country", "trainer and decoder", "keypad and decoder", "RX / gallery / TX"};
+  static const char* const NAMES[TOOL_ITEMS] = {"GRID", "ANTENNA/RF", "REFERENCE", "MORSE", "DTMF", "SSTV"};
+  static const char* const HINT[TOOL_ITEMS] = {"distance and bearing", "lengths, dBm, SWR", "phonetic, Q codes, RST", "trainer and decoder", "keypad and decoder", "RX / gallery / TX"};
+  static const int8_t ICON[TOOL_ITEMS] = {0, 1, 2, 6, 7, 8};           // drawToolIcon numaraları (eski dokuz kutunun simgeleri)
   uiTitle("HAM TOOLS");
   for (int i = 0; i < HAM_TILES; i++) {
     const int x = hamTileX(i), y = hamTileY(i);
     if (i >= TOOL_ITEMS) { lcd.drawRoundRect(x, y, HAM_W, HAM_H, 8, greenDim); continue; }     // boş kutu
     lcd.drawRoundRect(x, y, HAM_W, HAM_H, 8, greenBright);
-    drawToolIcon(i, x + HAM_W / 2, y + 34, greenBright);
+    drawToolIcon(ICON[i], x + HAM_W / 2, y + 34, greenBright);
     lcd.setTextDatum(middle_center);
     lcd.setTextSize(2);
     lcd.setTextColor(greenBright, TFT_BLACK);
@@ -12183,6 +12191,8 @@ static void drawHamClock() {
   drawHamClockTick();
   fcClockLine();                                        // hava ya da harita açıklaması (76_hava.ino)
   uiButton(SET_BACK_X, 410, SET_BACK_W, 56, "BACK", false);
+  uiButton(STN_WX_X, 410, STN_BTN_W, 56, "WEATHER", false);       // 5.49: STATION = saat + hava + GPS
+  uiButton(STN_GPS_X, 410, STN_BTN_W, 56, "GPS", false);
 }
 
 // ----- NCDXF / IARU işaret istasyonları -----
@@ -13482,7 +13492,7 @@ static void logTap(int x, int y) {
     }
     if (y >= LOG_BTN_Y - 4) {
       const int pages = qsoFiltCount > 0 ? (qsoFiltCount + LOG_VROWS - 1) / LOG_VROWS : 1;
-      if (inRect(x, y, LOG_BACK_X, LOG_BTN_Y, LOG_MID_W, LOG_BTN_H))      { qsoStatsMode = false; showScreen(SCR_HAM); }
+      if (inRect(x, y, LOG_BACK_X, LOG_BTN_Y, LOG_MID_W, LOG_BTN_H))      { qsoStatsMode = false; showScreen(SCR_DX_MENU); }
       else if (inRect(x, y, LOG_NEW_X, LOG_BTN_Y, LOG_MID_W, LOG_BTN_H)) { qsoSel = -1; qsoStatsMode = false; openKeyboard(KB_LOG_CALL, "CALLSIGN WORKED", "new contact: time is taken now", "", 11, 1); }
       else if (!qsoStatsMode && inRect(x, y, LOG_PREV_X, LOG_BTN_Y, LOG_PN_W, LOG_BTN_H)) { if (qsoPage > 0) { qsoPage--; showScreen(SCR_LOG); } }
       else if (!qsoStatsMode && inRect(x, y, LOG_NEXT_X, LOG_BTN_Y, LOG_PN_W, LOG_BTN_H)) { if (qsoPage + 1 < pages) { qsoPage++; showScreen(SCR_LOG); } }
@@ -13863,7 +13873,7 @@ static void potaTap(int x, int y) {
     }
     if (y >= LOG_BTN_Y - 4) {
       const int pages = potaViewCount > 0 ? (potaViewCount + SPOT_ROWS - 1) / SPOT_ROWS : 1;
-      if (inRect(x, y, PB_BACK_X, LOG_BTN_Y, PB_BACK_W, LOG_BTN_H))      showScreen(SCR_HAM);
+      if (inRect(x, y, PB_BACK_X, LOG_BTN_Y, PB_BACK_W, LOG_BTN_H))      showScreen(SCR_DX_MENU);
       else if (inRect(x, y, PB_FIL_X, LOG_BTN_Y, PB_FIL_W, LOG_BTN_H)) { potaFilter = (uint8_t)((potaFilter + 1) % PF_COUNT); potaPage = 0; drawSpots(); }
       else if (inRect(x, y, LOG_PREV_X, LOG_BTN_Y, LOG_PN_W, LOG_BTN_H)) { if (potaPage > 0) { potaPage--; drawSpots(); } }
       else if (inRect(x, y, LOG_NEXT_X, LOG_BTN_Y, LOG_PN_W, LOG_BTN_H)) { if (potaPage + 1 < pages) { potaPage++; drawSpots(); } }
@@ -13898,8 +13908,8 @@ static void potaTap(int x, int y) {
 // ---------- HAM RADIO > EMERGENCY: afet, acil sağlık ve IARU / uluslararası acil frekansları ----------
 // Sekme 0: T.C. Sağlık Bakanlığı / AFAD VHF-UHF (standart EIA CTCSS tonları).
 // Sekme 1: IARU Bölge 1 HF CoA, amatör VHF/UHF çağrı, deniz Ch 16 ve havacılık acil frekansı.
-const int EMG_TAB_Y = 44, EMG_TAB_H = 34, EMG_TAB_W = 210;
-static const int EMG_TAB_X[2] = {20, 250};
+const int EMG_TAB_Y = 44, EMG_TAB_H = 34, EMG_TAB_W = 140;
+static const int EMG_TAB_X[3] = {20, 170, 320};          // 5.49: üçüncü sekme QUAKES (deprem sayfasını açar)
 static uint8_t hamEmgTab = 0;
 
 static void emgSection(int& y, const char* title, const char* const* head, int cols, const char* const* rows, int nrows) {
@@ -13953,8 +13963,9 @@ static void drawHamEmg() {
     "AIR DISTR", "121.500", "AM"
   };
   uiTitle("EMERGENCY FREQUENCIES");
-  uiButton(EMG_TAB_X[0], EMG_TAB_Y, EMG_TAB_W, EMG_TAB_H, "TR AFAD/HEALTH", hamEmgTab == 0);
+  uiButton(EMG_TAB_X[0], EMG_TAB_Y, EMG_TAB_W, EMG_TAB_H, "TR AFAD", hamEmgTab == 0);
   uiButton(EMG_TAB_X[1], EMG_TAB_Y, EMG_TAB_W, EMG_TAB_H, "IARU / INTL", hamEmgTab == 1);
+  uiButton(EMG_TAB_X[2], EMG_TAB_Y, EMG_TAB_W, EMG_TAB_H, "QUAKES", qkAlertActive());
   int y = 84;
   if (hamEmgTab == 0) {
     emgSection(y, "WIDE AREA COVERAGE SYSTEM - LINK", H_LINK, 3, R_LINK, 2);
@@ -13983,6 +13994,7 @@ static void drawHamEmg() {
 static void hamEmgTap(int x, int y) {
   if (inRect(x, y, EMG_TAB_X[0], EMG_TAB_Y, EMG_TAB_W, EMG_TAB_H)) { if (hamEmgTab != 0) { hamEmgTab = 0; showScreen(SCR_HAM_EMG); } return; }
   if (inRect(x, y, EMG_TAB_X[1], EMG_TAB_Y, EMG_TAB_W, EMG_TAB_H)) { if (hamEmgTab != 1) { hamEmgTab = 1; showScreen(SCR_HAM_EMG); } return; }
+  if (inRect(x, y, EMG_TAB_X[2], EMG_TAB_Y, EMG_TAB_W, EMG_TAB_H)) { showScreen(SCR_QUAKE); return; }      // (61_deprem.ino)
   if (inRect(x, y, SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H)) showScreen(SCR_HAM);
 }
 
@@ -13991,19 +14003,15 @@ static void hamTap(int x, int y) {
   switch (screen) {
     case SCR_HAM:
       if (inRect(x, y, SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H)) { showScreen(SCR_HOME); break; }
-      if (inRect(x, y, HAM_CT_X, SET_BACK_Y, HAM_CT_W, SET_BACK_H)) { contestOpen(); break; }
-      if (inRect(x, y, HAM_QK_X, SET_BACK_Y, HAM_QK_W, SET_BACK_H)) { showScreen(SCR_QUAKE); break; }   // QUAKES (61_deprem.ino)   // CONTESTS (63_yarismalar.ino)
       for (int i = 0; i < HAM_ITEMS; i++) {
         if (!inRect(x, y, hamTileX(i), hamTileY(i), HAM_W, HAM_H)) continue;
-        if (i == 2) { openRepeaters(); break; }
-        if (i == 3) { showScreen(SCR_PROP_MENU); break; }
-        if (i == 4) { showScreen(SCR_HAM_TOOLS); break; }
-        if (i == 5) { qsoPage = 0; showScreen(SCR_LOG); break; }
-        if (i == 6) { potaPage = 0; showScreen(SCR_SPOTS); break; }
-        if (i == 7) { showScreen(SCR_HAM_EMG); break; }
-        if (i == 8) { dxcPage = 0; showScreen(SCR_DXC); break; }
-        if (i == 1) { bpPage = 0; bpPick = false; }
-        showScreen(i == 0 ? SCR_HAM_BEACONS : SCR_HAM_BAND);
+        if (i == HM_BAND)       { bpPage = 0; bpPick = false; showScreen(SCR_HAM_BAND); }
+        else if (i == HM_RPT)   openRepeaters();
+        else if (i == HM_PROP)  showScreen(SCR_PROP_MENU);
+        else if (i == HM_DX)    showScreen(SCR_DX_MENU);          // DX CLUSTER, POTA, LOGBOOK, PREFIX (78_kutu_menuler.ino)
+        else if (i == HM_ONAIR) contestOpen();                    // NETS, CONTESTS, SWL sekmeleri (63_yarismalar.ino)
+        else if (i == HM_TOOLS) showScreen(SCR_HAM_TOOLS);
+        else                    showScreen(SCR_HAM_EMG);          // frekanslar; QUAKES sekmesi deprem sayfasını açar
         break;
       }
       break;
@@ -14011,12 +14019,12 @@ static void hamTap(int x, int y) {
       if (inRect(x, y, SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H)) { showScreen(SCR_HAM); break; }
       for (int i = 0; i < TOOL_ITEMS; i++) {
         if (!inRect(x, y, hamTileX(i), hamTileY(i), HAM_W, HAM_H)) continue;
-        if (i == 5) { showScreen(SCR_HAM_PREFIX); break; }
-        if (i == 6) { showScreen(SCR_HAM_MORSE); break; }
-        if (i == 7) { showScreen(SCR_HAM_DTMF); break; }
-        if (i == 8) { showScreen(SCR_HAM_SSTV); break; }
-        if (i >= 2) refPage = i - 2;
-        showScreen(i == 0 ? SCR_HAM_GRID : i == 1 ? SCR_HAM_CALC : SCR_HAM_REF);
+        if (i == TL_GRID)       showScreen(SCR_HAM_GRID);
+        else if (i == TL_CALC)  showScreen(SCR_HAM_CALC);
+        else if (i == TL_REF)   { refPage = 0; showScreen(SCR_HAM_REF); }     // PHONETIC; < ve > ile Q CODES ve RST
+        else if (i == TL_MORSE) showScreen(SCR_HAM_MORSE);
+        else if (i == TL_DTMF)  showScreen(SCR_HAM_DTMF);
+        else                    showScreen(SCR_HAM_SSTV);
         break;
       }
       break;
@@ -14036,11 +14044,13 @@ static void hamTap(int x, int y) {
       else if (inRect(x, y, SATB_NEXT_X, SATB_Y, SATB_PN_W, SATB_H)) { refPage = (refPage + 1) % 3; drawHamRef(); }
       break;
     case SCR_HAM_CLOCK:                                 // (saat HOME ekranından açılır)
-      if (y >= 404) showScreen(SCR_HOME);
+      if (y >= 404 && inRect(x, y, STN_WX_X, 404, STN_BTN_W, 62))       stationWeather(SCR_HAM_CLOCK);   // (76_hava.ino)
+      else if (y >= 404 && inRect(x, y, STN_GPS_X, 404, STN_BTN_W, 62)) showScreen(SCR_GPS);
+      else if (y >= 404) showScreen(SCR_HOME);
       else fcClockTap(x, y);                            // hava satırı: hava sayfası (76_hava.ino)
       break;
     case SCR_HAM_BEACONS:
-      if (y >= 404) showScreen(SCR_HAM);
+      if (y >= 404) showScreen(SCR_PROP_MENU);              // 5.49: işaretçiler PROPAGATION menüsünde
       break;
     case SCR_HAM_BAND:
       if (inRect(x, y, SET_BACK_X, SATB_Y, SET_BACK_W, SATB_H)) showScreen(SCR_HAM);
@@ -14657,7 +14667,7 @@ static void dxcTap(int x, int y) {
     }
     return;
   }
-  if (inRect(x, y, SET_BACK_X, SATB_Y, SET_BACK_W, SATB_H)) { showScreen(SCR_HAM); return; }
+  if (inRect(x, y, SET_BACK_X, SATB_Y, SET_BACK_W, SATB_H)) { showScreen(SCR_DX_MENU); return; }
   if (inRect(x, y, SATB_PREV_X, SATB_Y, SATB_PN_W, SATB_H)) { if (dxcPage > 0) { dxcPage--; drawDxcList(); } return; }
   if (inRect(x, y, SATB_NEXT_X, SATB_Y, SATB_PN_W, SATB_H)) { if ((dxcPage + 1) * DXC_ROWS < dxcShownN) { dxcPage++; drawDxcList(); } return; }
   if (inRect(x, y, DXC_BAND_X, DXC_BTN_Y, DXC_BAND_W, DXC_BTN_H)) {     // hepsi > 2200m ... 6m > 2m > 70cm > hepsi
@@ -15875,8 +15885,9 @@ static void drawPropagation() {
   }
   lcd.setTextColor(color, TFT_BLACK);
   lcd.drawString(buf, 240, 381);
-  uiButton(PRB_UPD_X, MB_Y, PRB_UPD_W, MB_H, "UPDATE", propBusy);
-  uiButton(PRB_BACK_X, MB_Y, PRB_BACK_W, MB_H, "BACK", false);
+  uiButton(PRI_UPD_X, MB_Y, PRI_UPD_W, MB_H, "UPDATE", propBusy);
+  uiButton(PRI_ION_X, MB_Y, PRI_ION_W, MB_H, "IONOSONDE", false);      // 5.49: iyonosonda HF INDICES sayfasından açılır (71_iyonosonda.ino)
+  uiButton(PRI_BACK_X, MB_Y, PRI_BACK_W, MB_H, "BACK", false);
 }
 
 static void propRequest() {
@@ -15919,8 +15930,9 @@ static void propService() {
 
 static void propTap(int x, int y) {
   if (propInfoHit(x, y)) return;                        // SFI, Kp, WIND, Bz, Bt: açıklama kartı
-  if (inRect(x, y, PRB_BACK_X, MB_Y, PRB_BACK_W, MB_H)) showScreen(SCR_PROP_MENU);
-  else if (inRect(x, y, PRB_UPD_X, MB_Y, PRB_UPD_W, MB_H)) {
+  if (inRect(x, y, PRI_BACK_X, MB_Y, PRI_BACK_W, MB_H)) showScreen(SCR_PROP_MENU);
+  else if (inRect(x, y, PRI_ION_X, MB_Y, PRI_ION_W, MB_H)) showScreen(SCR_IONO);
+  else if (inRect(x, y, PRI_UPD_X, MB_Y, PRI_UPD_W, MB_H)) {
     const uint32_t unix = (uint32_t)time(nullptr);
     if (propTriedUnix == 0 || unix - propTriedUnix >= 60) { propRequest(); drawPropagation(); }       // elle: dakikada en çok bir
   }
@@ -18490,7 +18502,7 @@ static void drawHomeStatus() {
   char bl[64];
   if (fcStormNow(nullptr)) {                            // yıldırım: sürüm yazısının yerine
     lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
-    lcd.drawString("THUNDERSTORM NEAR - disconnect antennas (HAM RADIO > PROPAGATION > WEATHER)", 240, 452);
+    lcd.drawString("THUNDERSTORM NEAR - disconnect antennas (tap here for the forecast)", 240, 452);
   } else if (qkHomeLine(buf, sizeof(buf))) {            // son bir saatte uyarılan deprem (61_deprem.ino)
     lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
     lcd.drawString(buf, 240, 452);
@@ -18527,8 +18539,8 @@ static void drawHomeCounts() {
 }
 
 static void drawHome() {
-  static const char* const NAMES[HOME_TILES] = {"RADAR", "APRS", "DMR", "SATELLITES", "MESH", "HAM RADIO", "CLOCK", "GPS", "SETTINGS"};
-  static const int8_t ICON[HOME_TILES] = {MODE_RADAR, MODE_APRS, MODE_DMR, MODE_SAT, 7, 4, 10, 11, 9};      // 7: mesh, 4: HAM RADIO, 10: saat, 11: GPS, 9: ayarlar
+  static const char* const NAMES[HOME_TILES] = {"RADAR", "APRS", "DMR", "SATELLITES", "MESH", "HAM RADIO", "STATION", "", "SETTINGS"};   // 5.49: yedi kutu + sönük SETTINGS; GPS ve hava STATION (saat) sayfasında
+  static const int8_t ICON[HOME_TILES] = {MODE_RADAR, MODE_APRS, MODE_DMR, MODE_SAT, 7, 4, 10, -1, 9};      // 7: mesh, 4: HAM RADIO, 10: saat, 11: GPS, 9: ayarlar
   uiTitle("HOME");
   for (int i = 0; i < HOME_TILES; i++) {
     const int x = homeTileX(i), y = homeTileY(i);
@@ -18751,6 +18763,7 @@ static void showScreen(int id) {
   else if (id == SCR_IONO)       drawIono();
   else if (id == SCR_HAM_CONTEST) drawContests();
   else if (id == SCR_QUAKE)      drawQuakes();
+  else if (id == SCR_DX_MENU)    drawDxMenu();
   else if (id == SCR_HAM_OPEN_DET) drawOpenDetail();
   else if (id == SCR_AIR_XTRA)   drawAirXtra();
   else if (id == SCR_SONDE_TRACK) drawSondeTrack();
@@ -19288,10 +19301,15 @@ static void handleTap(int x, int y) {
         if (i == HT_SETTINGS)  showScreen(SCR_COMMON);
         else if (i == HT_HAM)  showScreen(SCR_HAM);
         else if (i == HT_CLOCK) showScreen(SCR_HAM_CLOCK);
-        else if (i == HT_GPS)   showScreen(SCR_GPS);
         else if (i == HT_MESH) setMode(MODE_MESH);
         else if (i <= HT_SAT)  setMode(i);              // (boş kutular bir şey yapmaz)
         break;
+      }
+      if (y >= 444 && y < 466) {                        // 5.49: alt satırdaki uyarıya dokununca ilgili sayfa açılır
+        char hl[96];
+        if (fcStormNow(nullptr))               stationWeather(SCR_HOME);      // yıldırım: hava sayfası (76_hava.ino)
+        else if (qkHomeLine(hl, sizeof(hl)))   showScreen(SCR_QUAKE);         // deprem (61_deprem.ino)
+        else if (stTrackedIndex() >= 0)        { setMode(MODE_RADAR); stOpenTracked(); }   // izlenen balon: TRACK sayfası (67_balon_takip.ino)
       }
       break;
 
@@ -19390,7 +19408,8 @@ static void handleTap(int x, int y) {
         showScreen(SCR_HOME);
         break;
       }
-      if (inRect(x, y, CBTN_RST_X, CBTN_Y, CBTN_W, CBTN_H)) {
+      if (inRect(x, y, CBTN_INFO_X, CBTN_Y, CBTN_SIDE_W, CBTN_H)) { showScreen(SCR_SYSINFO); break; }
+      if (inRect(x, y, CBTN_RST_X, CBTN_Y, CBTN_SIDE_W, CBTN_H)) {
         showScreen(SCR_RESET);
         break;
       }
@@ -19605,6 +19624,10 @@ static void handleTap(int x, int y) {
     case SCR_HAM_CONTEST:
       contestTap(x, y);                                   // 63_yarismalar.ino
       break;
+    case SCR_DX_MENU:
+      dxMenuTap(x, y);
+      break;
+
     case SCR_QUAKE:
       quakeTap(x, y);                                     // 61_deprem.ino
       break;

@@ -9,7 +9,7 @@ A multi-mode ham radio and aviation display for the [ESP32-S3-LCD-EV-Board](http
   <sub><a href="https://www.e-komponent.com/esp32-s3-lcd-ev-board">Available in Turkey: e-komponent</a></sub>
 </p>
 
-**v5.48.1** · [Türkçe](README.md) · [User manual](docs/MANUAL.md) · [Changelog](CHANGELOG.md)
+**v5.49.0** · [Türkçe](README.md) · [User manual](docs/MANUAL.md) · [Changelog](CHANGELOG.md)
 
 ## Try it in your browser
 
@@ -152,7 +152,7 @@ Apart from the APRS map, these images come from the host simulation: the same dr
 **General**
 - Starts on a tiled HOME screen: five modes, HAM RADIO, the station clock, GPS and the common settings.
 - Everything is set up on the touch screen: WiFi network and password, location, callsign, units, **timezone / DST (`TIMEZONE`)**, screen rotation.
-- Live system diagnostics page (`HOME > SETTINGS > SYS INFO` and `/api/diag`): heap/DMA, PSRAM, task stack headroom, FFat usage, WiFi and GPS/NMEA status.
+- Live system diagnostics page (`HOME > SETTINGS`, the `SYS INFO` button and `/api/diag`): heap/DMA, PSRAM, task stack headroom, FFat usage, WiFi and GPS/NMEA status.
 - WiFi: three networks are stored with their passwords and the one in range is joined automatically; per-network location and data saver options.
 - Web panel: for typing long texts from a phone or computer, backing up settings (`schema: 2`), uploading custom repeater CSVs, downloading the logbook, and updating firmware from a browser (**Web OTA**, gated by physical **ARM OTA** confirmation on the board); opened with the on-screen PIN, never shows passwords.
 - Automatic screen-off, automatic speaker PA muting, and status and message indication with the on-board RGB LED.
@@ -195,9 +195,9 @@ EVBoard_AirRadar/
 ├── 55_mors_dtmf.ino      (Morse trainer and decoder, DTMF keypad and decoder)
 ├── 57_aprs_rf.ino        (APRS RF decoder: 1200 baud AFSK / AX.25 from the microphone)
 ├── 60_sstv.ino           (SSTV module: receiver, gallery, transmit, screens)
-├── 61_deprem.ino         (recent earthquakes from AFAD and the earthquake alert, HAM RADIO > QUAKES)
+├── 61_deprem.ino         (recent earthquakes from AFAD and the earthquake alert, HAM RADIO > EMERGENCY > QUAKES)
 ├── 62_gunun_bilgisi.ino  (tip-of-the-hour strip and the ISS on the STATION CLOCK map)
-├── 63_yarismalar.ino     (contest calendar from the WA7BNM RSS feed, Turkish nets from Code/cevrimler.csv, Turkish shortwave broadcasts from Code/yayinlar.csv; HAM RADIO > CONTESTS)
+├── 63_yarismalar.ino     (contest calendar from the WA7BNM RSS feed, Turkish nets from Code/cevrimler.csv, Turkish shortwave broadcasts from Code/yayinlar.csv; HAM RADIO > ON AIR)
 ├── 64_gzip.ino           (opens gzip answers: inflate with CRC-32 check; SondeHub's predictions always come compressed)
 ├── 65_qr.ino             (small QR code generator: version 3-L, up to 53 characters)
 ├── 66_planor_balon.ino   (gliders from the Open Glider Network and balloons from SondeHub and APRS on the aircraft radar)
@@ -212,7 +212,7 @@ EVBoard_AirRadar/
 ├── 76_hava.ino           (weather forecast and storm alert, Open-Meteo)
 ├── 77_yakinlik.ino       (APRS proximity alert)
 ├── 75_tema_dongu.ino     (colour themes and auto page cycle)
-├── 78_kutu_menuler.ino   (tile menus: PROPAGATION, SETTINGS, mode menus)
+├── 78_kutu_menuler.ino   (tile menus: PROPAGATION, DX & LOG, SETTINGS, mode menus)
 ├── 79_yayilim_ozet.ino   (propagation ALL VIEW, Moon / EME, index cards)
 ├── 80_web.ino            (web panel and web OTA)
 └── src/
@@ -338,7 +338,7 @@ This project uses data from the services below. Each has its own terms; followin
 
 ## How it was tested
 
-The code runs in a PC simulation that stands in for the hardware and the network services: in 5.48.1 all 1806 checks pass (touch flows, storage files and recovery after a power cut, the CW / DTMF / SSTV decoders, the AMBE+2 decoder against a reference decode made on the PC, the web panel). Up to 5.30.0 it was also compiled locally without errors with the ESP32-S3 toolchain (board package 4.0.0, with the Arduino IDE's automatic prototype rule); since 5.31.0 the code is compiled only by GitHub Actions. The 5.31 friend alert, the 5.32 weather page, the 5.33 proximity alert, the 5.34 X-ray / ionosonde pages and the 5.35 DX CLUSTER additions (new-country marks, comment words) were tried on the board on 2026-12-14 and worked. **The 5.35.1 ALL VIEW fix, the 5.36 openings list / details page, the 5.37–5.38 station places in openings (APRS-IS filter) and the 5.39–5.40 gliders / balloons / balloon following (OGN, SondeHub; not tried against the real servers) were tested only in simulation; the APRS RF decoder has not yet been tried with audio from a real radio.** The APRS packet parser was compared with `aprslib`, satellite orbits with `sgp4` and `skyfield`; the repeater list is checked with `scripts/validate_repeaters.py`. Features up to 5.19.1 were confirmed on an ESP32-S3 EV Board v1.5. Version 5.22.0 was tried on the SUB2 (480×480) board (2026-12-09): opening of older stored files, the split modules, VHF DX, the APRS RF decoder and the 5.20.1 fixes. **The 5.23 themes and page cycle the 5.24 tile menus and the 5.25 propagation overview / Moon page were tested only in simulation. SUB3 (800×480) touch support has only been compiled; it has not been tried on any board.** GitHub Actions compiles the code with `arduino-cli` for SUB2 and SUB3 on every push.
+The code runs in a PC simulation that stands in for the hardware and the network services: in 5.49.0 all 1866 checks pass (touch flows, storage files and recovery after a power cut, the CW / DTMF / SSTV decoders, the AMBE+2 decoder against a reference decode made on the PC, the web panel). Up to 5.30.0 it was also compiled locally without errors with the ESP32-S3 toolchain (board package 4.0.0, with the Arduino IDE's automatic prototype rule); since 5.31.0 the code is compiled only by GitHub Actions. The 5.31 friend alert, the 5.32 weather page, the 5.33 proximity alert, the 5.34 X-ray / ionosonde pages and the 5.35 DX CLUSTER additions (new-country marks, comment words) were tried on the board on 2026-12-14 and worked. **The 5.35.1 ALL VIEW fix, the 5.36 openings list / details page, the 5.37–5.38 station places in openings (APRS-IS filter) and the 5.39–5.40 gliders / balloons / balloon following (OGN, SondeHub; not tried against the real servers) were tested only in simulation; the APRS RF decoder has not yet been tried with audio from a real radio.** The APRS packet parser was compared with `aprslib`, satellite orbits with `sgp4` and `skyfield`; the repeater list is checked with `scripts/validate_repeaters.py`. Features up to 5.19.1 were confirmed on an ESP32-S3 EV Board v1.5. Version 5.22.0 was tried on the SUB2 (480×480) board (2026-12-09): opening of older stored files, the split modules, VHF DX, the APRS RF decoder and the 5.20.1 fixes. **The 5.23 themes and page cycle the 5.24 tile menus and the 5.25 propagation overview / Moon page were tested only in simulation. SUB3 (800×480) touch support has only been compiled; it has not been tried on any board.** GitHub Actions compiles the code with `arduino-cli` for SUB2 and SUB3 on every push.
 
 ## Planned
 

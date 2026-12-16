@@ -1443,7 +1443,7 @@ static void tools2KeyboardDone(bool ok) {
 
 static void tools2Tap(int x, int y) {
   if (screen == SCR_HAM_PREFIX) {
-    if (inRect(x, y, SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H)) showScreen(SCR_HAM_TOOLS);
+    if (inRect(x, y, SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H)) showScreen(SCR_DX_MENU);        // 5.49: PREFIX, DX & LOG menüsünde
     else if (inRect(x, y, SET_X, SET_Y0, SET_W, SET_H)) openKeyboard(KB_PREFIX, "CALLSIGN OR PREFIX", "e.g. TA1ABC/POTA, VP2E/W1A", "", 15, 1);
     return;
   }

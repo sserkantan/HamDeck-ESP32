@@ -484,7 +484,7 @@ static void gpsService(uint32_t now) {
 }
 
 static void gpsTap(int x, int y) {
-  if (inRect(x, y, SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H)) { gpsNote[0] = 0; showScreen(SCR_HOME); return; }
+  if (inRect(x, y, SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H)) { gpsNote[0] = 0; showScreen(SCR_HAM_CLOCK); return; }   // 5.49: GPS, STATION (saat) sayfasından açılır
   if (inRect(x, y, GSKY_BTN_X, SET_BACK_Y, GSKY_BTN_W, SET_BACK_H)) { gpsNote[0] = 0; showScreen(SCR_GPS_SKY); return; }
   if (inRect(x, y, SET_X, SET_Y0 + GSET_RX * SET_DY, SET_W, SET_H)) {
     gpsOn = !gpsOn;

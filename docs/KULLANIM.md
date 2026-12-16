@@ -45,6 +45,53 @@ Sonra şu iki ayarı yapın (ikisi de HOME > SETTINGS altında):
 
 Cihaz her açılışta HOME ekranıyla başlar. Bir kutuya dokunmak o bölümü açar. Bir moddan ötekine geçmek için önce o modun MENU > HOME düğmesiyle buraya dönün.
 
+### Menü ağacı (sürüm 5.49)
+
+Hiçbir menüde yediden fazla seçenek yoktur; ilgili sayfalar aynı kutuda toplanmıştır. Köşeli parantezdekiler sayfa içindeki sekme ya da düğmelerdir.
+
+```
+HOME
+├─ RADAR ......... MENU: AIRPORT WX · GLIDERS (planörler ve balonlar)
+├─ APRS .......... MENU: MESSAGES · RF DECODER · NETWORK
+│                  NETWORK: RF LINKS · DIGIPEATERS · MY PACKETS · FREQUENCIES ·
+│                           BULLETINS · TELEMETRY · ALERTS [FRIENDS | PROXIMITY]
+├─ DMR
+├─ SATELLITES
+├─ MESH .......... MENU: PACKET LOG
+├─ HAM RADIO
+│   ├─ BAND PLAN
+│   ├─ REPEATERS
+│   ├─ PROPAGATION: ALL VIEW · HF INDICES [IONOSONDE] · BEACONS · OPENINGS ·
+│   │               VHF DX · AURORA · MOON / EME
+│   ├─ DX & LOG: DX CLUSTER · POTA · LOGBOOK · PREFIX
+│   ├─ ON AIR: [NETS | CONTESTS | SWL]
+│   ├─ TOOLS: GRID · ANTENNA/RF · REFERENCE · MORSE · DTMF · SSTV
+│   └─ EMERGENCY: [TR AFAD | IARU / INTL | QUAKES]
+├─ STATION ....... saat; altta [WEATHER] ve [GPS]
+└─ SETTINGS: WIFI · LOCATION · CALLSIGN · UNITS · TIME ZONE · DISPLAY · SOUND
+             altta [SYS INFO] ve [RESET]
+```
+
+5.48 ve öncesine göre yeri değişenler:
+
+| Sayfa | Eski yeri | Yeni yeri |
+|---|---|---|
+| BEACONS | HAM RADIO | HAM RADIO > PROPAGATION |
+| DX CLUSTER, POTA, LOGBOOK | HAM RADIO | HAM RADIO > DX & LOG |
+| PREFIX | HAM RADIO > TOOLS | HAM RADIO > DX & LOG |
+| CONTESTS, NETS, SWL | HAM RADIO'da alt düğme, sırayla dönen görünüm | HAM RADIO > ON AIR, üç sekme |
+| QUAKES | HAM RADIO'da alt düğme | HAM RADIO > EMERGENCY > QUAKES sekmesi |
+| IONOSONDE | PROPAGATION kutusu | PROPAGATION > HF INDICES > IONOSONDE düğmesi |
+| WEATHER | PROPAGATION kutusu | HOME > STATION > WEATHER (saat sayfasındaki hava satırı da açar) |
+| RF LINKS | PROPAGATION ve APRS > NETWORK | yalnızca APRS > MENU > NETWORK |
+| GPS | HOME kutusu | HOME > STATION > GPS |
+| PHONETIC, Q CODES, RST | TOOLS'ta üç kutu | TOOLS > REFERENCE (`<` ve `>` ile gezilir) |
+| FRIENDS, PROXIMITY | NETWORK'te iki kutu | NETWORK > ALERTS (FRIENDS açılır; PROXIMITY düğmesi) |
+| THEME & CYCLE | SETTINGS kutusu | SETTINGS > DISPLAY > THEME & CYCLE |
+| SYS INFO | SETTINGS kutusu | SETTINGS'te alt düğme |
+
+HOME'un en alt satırında yıldırım, deprem ya da izlenen balon yazıyorsa satıra dokunmak ilgili sayfayı açar.
+
 <table><tr>
 <td align="center"><img src="img/manual/home.png" width="240" alt="HOME"><br>HOME</td>
 </tr></table>
@@ -56,9 +103,8 @@ Cihaz her açılışta HOME ekranıyla başlar. Bir kutuya dokunmak o bölümü 
 | DMR | BrandMeister'da kim, hangi grupta konuşuyor |
 | SATELLITES | Amatör uyduların geçişleri |
 | MESH | Meshtastic ağındaki mesajlar ve düğümler |
-| HAM RADIO | İşaret istasyonları, bant planı, röleler, yayılım, araçlar, defter, DX CLUSTER, POTA / SOTA spotları, acil durum frekansları |
-| CLOCK | İstasyon saati: UTC ve yerel saat, lokator, gün doğumu ve batımı, gece-gündüz haritası ([HAM RADIO bölümünde](#clock) anlatılır) |
-| GPS | Karta bağlı GPS modülünden konum ([GPS](#9c-gps) bölümü) |
+| HAM RADIO | Bant planı, röleler, yayılım (işaret istasyonları dahil), DX CLUSTER / POTA / defter, çevrimler / yarışmalar / kısa dalga yayınları, araçlar, acil durum frekansları ve depremler |
+| STATION | İstasyon saati: UTC ve yerel saat, lokator, gün doğumu ve batımı, gece-gündüz haritası ([HAM RADIO bölümünde](#clock) anlatılır). Sayfanın altındaki WEATHER ve GPS düğmeleri hava tahminini ve [GPS](#9c-gps) sayfasını açar (sürüm 5.49: eski CLOCK ve GPS kutuları) |
 | SETTINGS | Bütün modların ortak ayarları |
 
 APRS ve MESH kutularının sağ üst köşesinde okunmamış mesaj sayısı ("2 NEW"), arka planda bağlıyken "ON", acil durum alarmında "SOS" görünür.
@@ -67,7 +113,7 @@ Altta WiFi durumu, tarih ve saat, konum adı, çağrı işareti ve yazılım sü
 
 ## 3. Ortak ayarlar
 
-HOME > SETTINGS. Sayfa dokuz kutudur (sürüm 5.24); her kutunun altında o ayarın şimdiki değeri yazar. THEME/CYCLE kutusu tema ve sayfa döngüsü sayfasını açar. Altta BACK ve RESET düğmeleri vardır.
+HOME > SETTINGS. Sayfa yedi kutudur (sürüm 5.49); her kutunun altında o ayarın şimdiki değeri yazar. Tema ve sayfa döngüsü DISPLAY sayfasındaki THEME & CYCLE düğmesiyle açılır. Altta SYS INFO, BACK ve RESET düğmeleri vardır.
 
 <table><tr>
 <td align="center"><img src="img/manual/common-settings.png" width="240" alt="Ortak ayarlar"><br>Ortak ayarlar</td>
@@ -340,7 +386,7 @@ MENU > APRS SETTINGS (iki sayfa; `<` ve `>` ile geçilir).
 | BEACON | Konum bildirme ayarları (aşağıda) |
 | MAP BRIGHTNESS | Haritanın parlaklığı |
 | CALLSIGN LABELS | İstasyonların yanında çağrı işareti |
-| RF LINKS ON MAP | Haritada doğrudan radyo bağlantılarının renkli çizgileri (bkz. PROPAGATION > RF LINKS) |
+| RF LINKS ON MAP | Haritada doğrudan radyo bağlantılarının renkli çizgileri (bkz. NETWORK > RF LINKS) |
 | KEEP STATIONS | Duyulmayan istasyonun haritada kalma süresi |
 | STAY CONNECTED | APRS bağlantısını başka modlarda da açık tutar (OFF / IN ALL MODES); ayrıntısı [MESH bölümünde](#8b-mesh-meshtastic) |
 | APRS SERVER | APRS-IS sunucu adresi (varsayılan `rotate.aprs2.net`; değişince yeniden bağlanır) |
@@ -392,7 +438,7 @@ APRS haritasında MENU > **NETWORK** kutusu, APRS paketlerinden çıkarılan ağ
 
 ### FRIENDS: arkadaş uyarısı (sürüm 5.31)
 
-MENU > NETWORK > **FRIENDS** en çok 8 çağrı işaretini izler. Biri APRS'te duyulunca (ilk kez ya da 30 dakika sustuktan sonra) cihaz kısa bir ses çalar, ekran kapalıysa açar ve kimin duyulduğunu gösterir.
+MENU > NETWORK > ALERTS, **FRIENDS** sayfasını açar (sürüm 5.49; önceden kendi kutusu vardı). Sayfa en çok 8 çağrı işaretini izler. Biri APRS'te duyulunca (ilk kez ya da 30 dakika sustuktan sonra) cihaz kısa bir ses çalar, ekran kapalıysa açar ve kimin duyulduğunu gösterir.
 
 - Boş satıra dokunup çağrı işaretini yazın. `TA1ABC` her SSID'yi (TA1ABC-7, TA1ABC-9...) kapsar; `TA1ABC-9` yalnızca o SSID'yi. Satırın sağındaki `X` siler.
 - Her satırda son duyulma, uzaklık ve yön, nereden duyulduğu (`radio, gate ...`: bir geçit radyodan duydu; `internet`; `heard by this device (RF DECODER)`) ve hangi SSID ile duyulduğu yazar. Son 30 dakikada duyulanlar mavi. Satıra dokununca istasyon sayfası açılır.
@@ -408,7 +454,7 @@ MENU > NETWORK > **FRIENDS** en çok 8 çağrı işaretini izler. Biri APRS'te d
 
 ### PROXIMITY: yaklaşma alarmı (sürüm 5.33)
 
-MENU > NETWORK > **PROXIMITY** listede olsun olmasın, herhangi bir istasyon konumunuza ayarladığınız uzaklıktan daha yakına **girince** uyarır.
+MENU > NETWORK > ALERTS > **PROXIMITY** (sürüm 5.49'dan beri FRIENDS sayfasındaki düğme) listede olsun olmasın, herhangi bir istasyon konumunuza ayarladığınız uzaklıktan daha yakına **girince** uyarır.
 
 - **RADIUS:** 1, 2, 5 (varsayılan), 10, 20 ya da 50 km. **REPEAT AFTER:** aynı istasyon bu kadar süre geçmeden yeniden uyarmaz (10, 30, 60, 120 dakika); sınırda gidip gelen konumlar için. **MOVING ONLY:** açıkken yalnızca hız bildiren ve 5 km/h ve üstünde giden istasyonlar sayılır. **ALERT:** OFF (varsayılan), SOUND (ses + ekranı uyandırır), SILENT (yalnızca ekranda). Satıra dokununca değer değişir ve saklanır.
 - "Girmek": istasyonun bir önceki bilinen yeri dışarıdaydı, şimdi içeride. İlk kez görülen bir istasyon içerideyse yalnızca hareket ediyorsa uyarır; böylece çevrenizdeki sabit aktarıcılar, geçitler ve ev istasyonları cihaz açılınca uyarı yağdırmaz.
@@ -567,21 +613,24 @@ Meshtastic düğümlerinin MQTT sunucusuna aktardığı trafiği gösterir ve ay
 
 ## 9. HAM RADIO
 
-HOME > HAM RADIO. Dokuz kutu: dört sayfa, araçlar menüsü (TOOLS), görüşme defteri (LOGBOOK), POTA / SOTA spotları, acil durum frekansları (EMERGENCY) ve DX CLUSTER. İstasyon saatinin HOME ekranında kendi kutusu vardır.
+HOME > HAM RADIO. Yedi kutu (sürüm 5.49): BAND PLAN, REPEATERS, PROPAGATION, DX & LOG (DX CLUSTER, POTA, LOGBOOK, PREFIX), ON AIR (çevrimler, yarışmalar, kısa dalga yayınları), TOOLS ve EMERGENCY (frekanslar ve depremler). Bir yarışma ya da çevrim sürerken ON AIR kutusu, son bir saatte deprem uyarısı olduysa EMERGENCY kutusu sarı yanar. İstasyon saati HOME ekranındaki STATION kutusundadır. Aşağıdaki başlıklar sayfaları anlatır; her sayfanın yeri [menü ağacındadır](#menü-ağacı-sürüm-549).
 
 <table><tr>
 <td align="center"><img src="img/manual/ham-menu.png" width="240" alt="HAM RADIO menüsü"><br>HAM RADIO</td>
+<td align="center"><img src="img/manual/dx-menu.png" width="240" alt="DX & LOG menüsü"><br>DX &amp; LOG</td>
 </tr></table>
 
 ### CLOCK
 
-HOME > CLOCK ile açılır; BACK ile HOME ekranına dönülür.
+HOME > STATION ile açılır; BACK ile HOME ekranına dönülür. Altta BACK'in solunda **WEATHER** (hava tahmini), sağında **GPS** düğmesi vardır (sürüm 5.49).
 
 UTC ve yerel saat, çağrı işareti, Maidenhead locator, gün doğumu ve batımı, gece-gündüz çizgili dünya haritası. Haritada sarı nokta güneşin tam tepede olduğu yer, artı işareti sizin konumunuzdur.
 
 Haritanın altındaki satırda hava durumu yazar (sürüm 5.32; WiFi gerekir); dokununca WEATHER sayfası açılır, BACK saate döner. Yıldırım tahmini varsa satır sarı olur.
 
 ### BEACONS
+
+HAM RADIO > PROPAGATION > BEACONS (sürüm 5.49'dan beri).
 
 18 NCDXF/IARU işaret istasyonu, her birinin size uzaklığı ve yönü. Her istasyon beş bantta (14.100, 18.110, 21.150, 24.930, 28.200 MHz) sırayla 10'ar saniye yayın yapar; o an yayında olanlar sarı satırda, bandıyla birlikte gösterilir. Çizelge UTC saatine bağlıdır; bir istasyonun gerçekten yayında olup olmadığını cihaz bilemez.
 
@@ -664,7 +713,7 @@ Röle bilgisi gönüllülerin tuttuğu listelerden derlenmiştir ve sahada doğr
 
 ### PROPAGATION
 
-PROPAGATION kutusu önce kutulu bir seçim sayfası açar: **ALL VIEW** (hepsinin özeti), **INDICES** (güneş ve jeomanyetik göstergeler, HF bant tablosu), **OPENINGS**, **VHF DX**, **AURORA**, **MOON / EME**, **RF LINKS**, **WEATHER** ve **IONOSONDE**. Kutuların altındaki küçük yazı o anki durumu gösterir (ör. `SFI 148  Kp 5.3`, `6 m OPEN`); yakınınızda açılış varsa OPENINGS kutusu sarı olur.
+PROPAGATION kutusu önce kutulu bir seçim sayfası açar: **ALL VIEW** (hepsinin özeti), **HF INDICES** (güneş ve jeomanyetik göstergeler, HF bant tablosu; **IONOSONDE** düğmesi bu sayfadadır), **BEACONS**, **OPENINGS**, **VHF DX**, **AURORA** ve **MOON / EME** (sürüm 5.49: yedi kutu). RF LINKS artık yalnızca APRS > MENU > NETWORK altındadır; WEATHER ise HOME > STATION sayfasındadır. Kutuların altındaki küçük yazı o anki durumu gösterir (ör. `SFI 148  Kp 5.3`, `6 m OPEN`); yakınınızda açılış varsa OPENINGS kutusu sarı olur.
 
 <table><tr>
 <td align="center"><img src="img/manual/prop-menu.png" width="240" alt="Yayılım kutuları"><br>PROPAGATION</td>
@@ -748,7 +797,7 @@ PROPAGATION kutusu önce kutulu bir seçim sayfası açar: **ALL VIEW** (hepsini
 <td align="center"><img src="img/manual/ham-vhfdx-duct.png" width="240" alt="Tropo"><br>Tropo göstergesi yüksek</td>
 </tr></table>
 
-**WEATHER** (sürüm 5.32) ev konumunuz için [Open-Meteo](https://open-meteo.com) tahminini gösterir.
+**WEATHER** (sürüm 5.32; 5.49'dan beri HOME > STATION > WEATHER) ev konumunuz için [Open-Meteo](https://open-meteo.com) tahminini gösterir.
 
 - **Üstte:** şimdiki sıcaklık ve durum, hissedilen sıcaklık, nem, deniz seviyesine indirgenmiş basınç, rüzgâr (yönüyle) ve hamle.
 - **NEXT HOURS:** önümüzdeki 24 saat, 3 saat arayla: yerel saat, simge, sıcaklık ve yağış olasılığı (mavi).
@@ -768,7 +817,7 @@ PROPAGATION kutusu önce kutulu bir seçim sayfası açar: **ALL VIEW** (hepsini
 <td align="center"><img src="img/manual/ham-clock.png" width="240" alt="İstasyon saati"><br>STATION CLOCK'ta hava satırı</td>
 </tr></table>
 
-**IONOSONDE** (sürüm 5.34) yakınınızdaki iyonosondaların ölçtüğü değerlerden yakın mesafe (NVIS) için en uygun bandı ve HF bantlarının kaba durumunu gösterir.
+**IONOSONDE** (sürüm 5.34; 5.49'dan beri HF INDICES sayfasındaki düğme) yakınınızdaki iyonosondaların ölçtüğü değerlerden yakın mesafe (NVIS) için en uygun bandı ve HF bantlarının kaba durumunu gösterir.
 
 > **Veri kaynağı:** ölçümler GIRO'ya (Lowell Global Ionospheric Radio Observatory) aittir ve CC BY-NC-SA 4.0 ile, eğitim ve ticari olmayan kullanım için sunulur; prop.kc2g.com bunları tek dosyada yayımlar. HamDeck ticari olmayan, eğitim amaçlı bir projedir; kaynak sayfanın altında yazar. Cihazı ticari bir işte kullanacaksanız bu sayfayı kapatın: kaynak kodda `KC2G_API_ALLOWED` 0 yapılıp derlenince cihaz o servise hiç bağlanmaz.
 
@@ -786,7 +835,7 @@ PROPAGATION kutusu önce kutulu bir seçim sayfası açar: **ALL VIEW** (hepsini
 
 ### TOOLS
 
-Çevrimdışı hesaplayıcılar ve başvuru kartları.
+Çevrimdışı hesaplayıcılar ve başvuru kartları. Altı kutu (sürüm 5.49): GRID, ANTENNA/RF, REFERENCE (fonetik alfabe, Q kodları, RST: `<` ve `>` ile gezilir), MORSE, DTMF ve SSTV. PREFIX, HAM RADIO > DX & LOG altındadır.
 
 <table><tr>
 <td align="center"><img src="img/manual/ham-tools.png" width="240" alt="Araçlar"><br>TOOLS</td>
@@ -885,7 +934,7 @@ Görüşmeleriniz (QSO) için küçük bir defter: en çok 500 kayıt, FFat'ta (
 
 ### EMERGENCY
 
-HOME > HAM RADIO > EMERGENCY. İki sekme halinde acil durum ve afet telsiz frekansları başvurusu:
+HOME > HAM RADIO > EMERGENCY. İki sekme halinde acil durum ve afet telsiz frekansları başvurusu; üçüncü sekme **QUAKES** deprem sayfasını açar (sürüm 5.49):
 
 <table><tr>
 <td align="center"><img src="img/manual/ham-emergency.png" width="240" alt="Acil durum frekansları"><br>EMERGENCY</td>
@@ -901,7 +950,7 @@ HOME > HAM RADIO > EMERGENCY. İki sekme halinde acil durum ve afet telsiz freka
 
 ### QUAKES (depremler)
 
-HAM RADIO menüsünde HOME'un solundaki **QUAKES** düğmesi son depremleri açar (sürüm 5.47): son 24 saatin M3.0 ve üstü depremleri, en yenisi üstte.
+HAM RADIO > EMERGENCY sayfasındaki **QUAKES** sekmesi son depremleri açar (sürüm 5.47; 5.49'a kadar HAM RADIO menüsünde alt düğmeydi): son 24 saatin M3.0 ve üstü depremleri, en yenisi üstte.
 
 - Satırda büyüklük ve yer; altında saat (UTC), size uzaklık ve yön, derinlik. M4 ve üstü sarı, M5 ve üstü kırmızıdır.
 - **ALERT ON** (varsayılan): cihaz listeyi arka planda 5 dakikada bir yeniler. Son 30 dakikada M4.0 ve üstü bir deprem ya da size 100 km'den yakın M3.0 ve üstü bir deprem olursa ses çalar, ekran uyanır ve (HOME ya da saat ekranındaysanız) bu sayfa açılır. Bir saat boyunca HOME'un alt satırında yazar. **ALERT OFF** arka plandaki isteği de durdurur.
@@ -910,20 +959,20 @@ HAM RADIO menüsünde HOME'un solundaki **QUAKES** düğmesi son depremleri aça
 
 <img src="img/manual/ham-quakes.png" width="240" alt="Son depremler">
 
-### CONTESTS
+### ON AIR: CONTESTS, NETS, SWL
 
-HAM RADIO menüsünde HOME'un sağındaki **CONTESTS** düğmesi yarışma takvimini açar (sürüm 5.44): yaklaşık bir haftanın süren ve yaklaşan yarışmaları.
+HAM RADIO > **ON AIR** üç sekmeli tek sayfadır (sürüm 5.49): **NETS**, **CONTESTS** ve **SWL**. Sayfa son bakılan sekmeyle, ilk açılışta NETS ile açılır. CONTESTS sekmesi yarışma takvimidir (sürüm 5.44): yaklaşık bir haftanın süren ve yaklaşan yarışmaları.
 
 - Süren yarışmalar sarıdır ve üstte durur; sağda kalan süre yazar (`NOW, 3h 20m left`). Gelecek yarışmalar başlama sırasıyladır (`in 1d 5h`).
 - Her satırda başlangıç ve bitiş vardır; **saatler UTC'dir**. Birden çok oturumu olan yarışmada sıradaki oturum ve oturum sayısı yazar.
 - **PAGE** sayfa değiştirir. **UPDATE** listeyi yeniler (en çok saatte bir).
-- Liste indirilmişse ve bir yarışma sürüyorsa menüdeki CONTESTS düğmesi yanar.
+- Liste indirilmişse ve bir yarışma ya da çevrim sürüyorsa HAM RADIO menüsündeki ON AIR kutusu sarı yanar.
 - Kaynak: [WA7BNM Contest Calendar](https://www.contestcalendar.com). Liste yalnızca bu sayfa açıkken ve 12 saatten eskiyse indirilir; cihaz yeniden başlayınca silinir. Kurallar ve ayrıntılar için kaynağın sitesine bakın.
 
-- **NETS** (sürüm 5.45): Türkiye'deki haftalık telsiz çevrimlerine geçer; **CONTESTS** geri döner. Çevrimler sıradaki oturuma göre sıralıdır; süren çevrim sarıdır. Satırda gün, saat (**Türkiye saati**), süre, frekans ya da röle, ton ve çağrı işareti yazar.
+- **NETS** (sürüm 5.45): Türkiye'deki haftalık telsiz çevrimleri. Çevrimler sıradaki oturuma göre sıralıdır; süren çevrim sarıdır. Satırda gün, saat (**Türkiye saati**), süre, frekans ya da röle, ton ve çağrı işareti yazar.
   - Liste projenin deposundaki `Code/cevrimler.csv` dosyasıdır; [ta73.com.tr](https://ta73.com.tr/telsiz-cevrimleri) sayfasından derlenmiştir. Yanlış ya da eksik bir çevrim görürseniz dosyayı GitHub'da düzeltin ya da bildirin.
   - Saatler ve röleler değişebilir; çağrıdan önce düzenleyenin duyurusuna bakın.
-- **SWL** (sürüm 5.48): NETS'ten sonraki görünüm, kısa dalgadaki Türkçe yayınların günlük çizelgesidir. O an yayında olanlar sarıdır (`ON AIR`); satırda frekans, saatler (UTC ve Türkiye saati), metre bandı ve hedef bölge yazar. Liste depodaki `Code/yayinlar.csv` dosyasıdır; ilk içerik TRT'nin [Türkiye'nin Sesi Radyosu tablosudur](https://radyo.trt.net.tr/frekanslar). Çizelgeler mart ve ekim sonunda değişir; dönem bitince satırlar "old season" olarak işaretlenir.
+- **SWL** (sürüm 5.48): kısa dalgadaki Türkçe yayınların günlük çizelgesidir. O an yayında olanlar sarıdır (`ON AIR`); satırda frekans, saatler (UTC ve Türkiye saati), metre bandı ve hedef bölge yazar. Liste depodaki `Code/yayinlar.csv` dosyasıdır; ilk içerik TRT'nin [Türkiye'nin Sesi Radyosu tablosudur](https://radyo.trt.net.tr/frekanslar). Çizelgeler mart ve ekim sonunda değişir; dönem bitince satırlar "old season" olarak işaretlenir.
 
 <img src="img/manual/ham-swl.png" width="240" alt="Kısa dalgada Türkçe yayınlar">
 
@@ -934,7 +983,7 @@ HAM RADIO menüsünde HOME'un sağındaki **CONTESTS** düğmesi yarışma takvi
 
 ### DX CLUSTER
 
-HOME > HAM RADIO > DX CLUSTER. Bir DX kümesinden canlı spotlar: kim, hangi frekansta (10,5 GHz'e kadar, 23 cm / 13 cm / QO-100 dahil), kimden duyulmuş. En yeni üstte.
+HOME > HAM RADIO > DX & LOG > DX CLUSTER. Bir DX kümesinden canlı spotlar: kim, hangi frekansta (10,5 GHz'e kadar, 23 cm / 13 cm / QO-100 dahil), kimden duyulmuş. En yeni üstte.
 
 - Bağlanmak için SETTINGS'te çağrı işaretinizin girili olması gerekir; kümeye o çağrı işaretiyle girilir. Sayfa yalnızca okur, spot göndermez.
 - Varsayılan küme `dxmaps.com:7300`. Kayıtsız kullanıcılar okuyabilir. **HOST** ile başka bir küme yazılabilir (`host:port`); boş bırakılırsa varsayılana döner.
@@ -946,7 +995,7 @@ HOME > HAM RADIO > DX CLUSTER. Bir DX kümesinden canlı spotlar: kim, hangi fre
 - **NEW:** cihazın kendi defterine (LOGBOOK) göre yeni olan spotlar.
   - Ülke defterde hiç yoksa satır **eflatun** olur, ülke adının önünde `NEW` yazar. Ülke defterde var ama o bantta yoksa satır **açık mavi** olur, `NEW BAND` yazar. İşaretler düğmeye basmadan da görünür; **NEW** düğmesi listeyi yalnızca bu spotlara indirir (BANDS ve MODES ile birlikte kullanılabilir).
   - Defter boşken hiçbir spot işaretlenmez. Deftere kayıt eklenince, silinince ya da düzeltilince sayım kendiliğinden yenilenir.
-  - Ülke, cihazdaki önek tablosundan bulunur (HAM RADIO > TOOLS > PREFIX LOOKUP ile aynı tablo, LOGBOOK > STATS'taki "countries" ile aynı sayım). Bu, DXCC listesinin tamamı değildir: tabloda ayrı satırı olmayan bölgeler bağlı oldukları ülkeyle sayılır, özel çağrı işaretlerinde yanılabilir. Onay (QSL, LoTW) durumu bilinmez. İnternetten bir şey sorulmaz, hesap istenmez.
+  - Ülke, cihazdaki önek tablosundan bulunur (HAM RADIO > DX & LOG > PREFIX ile aynı tablo, LOGBOOK > STATS'taki "countries" ile aynı sayım). Bu, DXCC listesinin tamamı değildir: tabloda ayrı satırı olmayan bölgeler bağlı oldukları ülkeyle sayılır, özel çağrı işaretlerinde yanılabilir. Onay (QSL, LoTW) durumu bilinmez. İnternetten bir şey sorulmaz, hesap istenmez.
 - **BANDS:** bant süzgeci (2200 m … 6 m, 2 m, 70 cm). **MODES:** CW / PHONE / DIGI. Mod önce yorumdaki sözcükten (FT8, CW, SSB, FM, DMR…), yoksa bant planındaki bölümden anlaşılır.
 - Satırın solundaki renk, frekansın bant planındaki bölümüdür (BAND PLAN ile aynı renkler). Frekanslar kHz, saatler UTC.
 - **Satıra dokunmak:** ayrıntı. Ülke (önek tablosundan), frekans, bant ve mod, bant planı bölümü, yorum, spotu gönderen ve ülkesi, kaç kez duyulduğu. Altta deftere göre durum: `NEW COUNTRY`, `NEW BAND`, ya da ülkenin / istasyonun defterde zaten olduğu. **LOG QSO** seçili spotun anlık kopyasını deftere yazar (yeni spotlar akarken yanlış istasyon yazılmaz).
@@ -960,7 +1009,7 @@ HOME > HAM RADIO > DX CLUSTER. Bir DX kümesinden canlı spotlar: kim, hangi fre
 
 ## 9b. POTA
 
-HOME > HAM RADIO > POTA. Şu anda parklardan (**POTA**, Parks on the Air) yayında olanları gösterir; en yeni spot üsttedir. **SOTA** (Summits on the Air) sekmesi hazırdır ama SOTA yönetiminden veri kullanma izni gelene kadar kapalıdır: düğmede `SOTA (OFF)` yazar, dokununca açıklama çıkar ve sota.org.uk'a bağlanılmaz.
+HOME > HAM RADIO > DX & LOG > POTA. Şu anda parklardan (**POTA**, Parks on the Air) yayında olanları gösterir; en yeni spot üsttedir. **SOTA** (Summits on the Air) sekmesi hazırdır ama SOTA yönetiminden veri kullanma izni gelene kadar kapalıdır: düğmede `SOTA (OFF)` yazar, dokununca açıklama çıkar ve sota.org.uk'a bağlanılmaz.
 
 <table><tr>
 <td align="center"><img src="img/manual/pota-list.png" width="240" alt="POTA spotları"><br>POTA SPOTS</td>
@@ -978,7 +1027,7 @@ HOME > HAM RADIO > POTA. Şu anda parklardan (**POTA**, Parks on the Air) yayın
 
 ## 9c. GPS
 
-HOME > GPS. Karta doğrudan bir GPS modülü bağlanabilir ve konumu cihazın konumu olarak kullanılabilir.
+HOME > STATION > GPS. Karta doğrudan bir GPS modülü bağlanabilir ve konumu cihazın konumu olarak kullanılabilir.
 
 <table><tr>
 <td align="center"><img src="img/manual/gps-fix.png" width="240" alt="GPS"><br>GPS</td>

@@ -144,7 +144,7 @@ static int tileAt(int x, int y, int y0, int count) {
 }
 
 // ---------- PROPAGATION ----------
-const int PM_ITEMS = 9;
+const int PM_ITEMS = 7;                                 // 5.49: yedi kutu. IONOSONDE: HF INDICES sayfasında; WEATHER: STATION sayfasında; RF LINKS: APRS > NETWORK
 
 static void drawPropMenu() {
   char h[32];
@@ -153,20 +153,17 @@ static void drawPropMenu() {
   if (!isnan(propSfi) && !isnan(kp)) snprintf(h, sizeof(h), "SFI %.0f  Kp %.1f", propSfi, kp); else snprintf(h, sizeof(h), "SFI, Kp, HF bands");
   tileBox(0, HAM_Y0, TI_ALL, "ALL VIEW", "everything on one page", green, false);
   { char xr[112];                                       // X-ışını patlaması (M5 ve üstü, son bir saat): kutu sarı
-    if (propXrayLine(xr, sizeof(xr)) >= 3) { snprintf(h, sizeof(h), "X-RAY %s: HF fade-out", propXrNow); tileBox(1, HAM_Y0, TI_SUN, "INDICES", h, TFT_YELLOW, true); }
-    else tileBox(1, HAM_Y0, TI_SUN, "INDICES", h, green, false); }
+    if (propXrayLine(xr, sizeof(xr)) >= 3) { snprintf(h, sizeof(h), "X-RAY %s: HF fade-out", propXrNow); tileBox(1, HAM_Y0, TI_SUN, "HF INDICES", h, TFT_YELLOW, true); }
+    else tileBox(1, HAM_Y0, TI_SUN, "HF INDICES", h, green, false); }
+  tileBox(2, HAM_Y0, TI_WAVE, "BEACONS", "NCDXF / IARU beacons", green, false);
   const bool openNow = openRecentNear();
-  tileBox(2, HAM_Y0, TI_OPEN, "OPENINGS", openNow ? "opening near you" : "VHF / UHF, APRS paths", openNow ? (uint16_t)TFT_YELLOW : green, openNow);
+  tileBox(3, HAM_Y0, TI_OPEN, "OPENINGS", openNow ? "opening near you" : "VHF / UHF, APRS paths", openNow ? (uint16_t)TFT_YELLOW : green, openNow);
   const int lv = vhfLevel[0] > vhfLevel[1] ? vhfLevel[0] : vhfLevel[1];
   if (lv > 0) snprintf(h, sizeof(h), "%s %s", vhfLevel[0] >= vhfLevel[1] ? "6 m" : "2 m", lv == 2 ? "OPEN" : "active"); else snprintf(h, sizeof(h), "6 m / 2 m, tropo");
-  tileBox(3, HAM_Y0, TI_VHF, "VHF DX", h, lv > 0 ? (uint16_t)TFT_YELLOW : green, lv == 2);
-  tileBox(4, HAM_Y0, TI_AURORA, "AURORA", "oval and Kp now", green, false);
+  tileBox(4, HAM_Y0, TI_VHF, "VHF DX", h, lv > 0 ? (uint16_t)TFT_YELLOW : green, lv == 2);
+  tileBox(5, HAM_Y0, TI_AURORA, "AURORA", "oval and Kp now", green, false);
   moonTileHint(h, sizeof(h));                           // (79_yayilim_ozet.ino)
-  tileBox(5, HAM_Y0, TI_MOON, "MOON / EME", h, green, false);
-  { const bool farLink = rfLinksTileHint(h, sizeof(h)); tileBox(6, HAM_Y0, TI_LINK, "RF LINKS", h, farLink ? (uint16_t)TFT_YELLOW : green, false); }   // (72_rf_baglanti.ino)
-  { const bool storm = fcTileHint(h, sizeof(h)); tileBox(7, HAM_Y0, TI_CLOUD, "WEATHER", h, storm ? (uint16_t)TFT_YELLOW : green, storm); }   // (76_hava.ino)
-  ionoTileHint(h, sizeof(h));                           // (71_iyonosonda.ino)
-  tileBox(8, HAM_Y0, TI_WAVE, "IONOSONDE", h, green, false);
+  tileBox(6, HAM_Y0, TI_MOON, "MOON / EME", h, green, false);
   for (int i = PM_ITEMS; i < 9; i++) tileBox(i, HAM_Y0, -1, "", "", green, false);
   uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, "BACK", false);
 }
@@ -174,21 +171,58 @@ static void drawPropMenu() {
 static void propMenuTap(int x, int y) {
   if (inRect(x, y, SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H)) { showScreen(SCR_HAM); return; }
   switch (tileAt(x, y, HAM_Y0, PM_ITEMS)) {
-    case 0: showScreen(SCR_PROP_ALL);   break;
-    case 1: showScreen(SCR_HAM_PROP);   break;
-    case 2: showScreen(SCR_HAM_OPEN);   break;
-    case 3: showScreen(SCR_HAM_VHFDX);  break;
-    case 4: showScreen(SCR_HAM_AURORA); break;
-    case 5: showScreen(SCR_MOON);       break;
-    case 6: showScreen(SCR_RF_LINKS);   break;
-    case 7: fcBackTo = SCR_PROP_MENU; showScreen(SCR_FORECAST); break;
-    case 8: showScreen(SCR_IONO);       break;
+    case 0: showScreen(SCR_PROP_ALL);    break;
+    case 1: showScreen(SCR_HAM_PROP);    break;         // IONOSONDE düğmesi bu sayfada
+    case 2: showScreen(SCR_HAM_BEACONS); break;
+    case 3: showScreen(SCR_HAM_OPEN);    break;
+    case 4: showScreen(SCR_HAM_VHFDX);   break;
+    case 5: showScreen(SCR_HAM_AURORA);  break;
+    case 6: showScreen(SCR_MOON);        break;
+    default: break;
+  }
+}
+
+// ---------- DX & LOG (HAM RADIO > DX & LOG) ----------                                sürüm 5.49
+// DX CLUSTER, POTA, LOGBOOK ve PREFIX tek öbek: küme "yeni ülke" için deftere bakar, PREFIX aynı işin başvurusudur.
+const int DXMENU_ITEMS = 4;
+
+static void drawDxMenu() {
+  static const char* const NAMES[DXMENU_ITEMS] = {"DX CLUSTER", "POTA", "LOGBOOK", "PREFIX"};
+  static const char* const HINT[DXMENU_ITEMS] = {"live DX, RBN, watch", "parks on the air now", "your contacts, ADIF", "callsign to country"};
+  uiTitle("DX & LOG");
+  for (int i = 0; i < 9; i++) {
+    const int x = hamTileX(i), y = hamTileY(i);
+    if (i >= DXMENU_ITEMS) { lcd.drawRoundRect(x, y, HAM_W, HAM_H, 8, greenDim); continue; }   // boş kutu
+    lcd.drawRoundRect(x, y, HAM_W, HAM_H, 8, greenBright);
+    const int cx = x + HAM_W / 2, cy = y + 34;
+    if (i == 0)      drawHamIcon(9, cx, cy, greenBright);
+    else if (i == 1) drawPotaIcon(cx, cy, greenBright);
+    else if (i == 2) drawHamIcon(6, cx, cy, greenBright);
+    else             drawToolIcon(5, cx, cy, greenBright);
+    lcd.setTextDatum(middle_center);
+    lcd.setTextSize(2);
+    lcd.setTextColor(greenBright, TFT_BLACK);
+    lcd.drawString(NAMES[i], cx, y + 72);
+    lcd.setTextSize(1);
+    lcd.setTextColor(green, TFT_BLACK);
+    lcd.drawString(HINT[i], cx, y + 94);
+  }
+  uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, "BACK", false);
+}
+
+static void dxMenuTap(int x, int y) {
+  if (inRect(x, y, SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H)) { showScreen(SCR_HAM); return; }
+  switch (tileAt(x, y, HAM_Y0, DXMENU_ITEMS)) {
+    case 0: dxcPage = 0; showScreen(SCR_DXC); break;
+    case 1: potaPage = 0; showScreen(SCR_SPOTS); break;
+    case 2: qsoPage = 0; showScreen(SCR_LOG); break;
+    case 3: showScreen(SCR_HAM_PREFIX); break;
     default: break;
   }
 }
 
 // ---------- SETTINGS ----------
-// Kutular: 0..5 = CSET_WIFI..CSET_TOUCH (ortak ayar sırası), 6 THEME & CYCLE, 7 SOUND, 8 SYS INFO
+// 5.49: yedi kutu = CSET_WIFI..CSET_SOUND (ortak ayar sırası). THEME & CYCLE, DISPLAY sayfasındaki düğmedir; SYS INFO alttaki düğme.
 static void drawCommonTile(int i) {
   char h[32];
   switch (i) {
@@ -207,17 +241,13 @@ static void drawCommonTile(int i) {
     }
     case 5:
       if (SLEEP_MIN[sleepIdx] == 0) snprintf(h, sizeof(h), "screen always on"); else snprintf(h, sizeof(h), "screen off: %d min", (int)SLEEP_MIN[sleepIdx]);
-      tileBox(i, HAM_Y0, TI_SCREEN, "SCREEN/LED", h, green, false);
+      tileBox(i, HAM_Y0, TI_SCREEN, "DISPLAY", h, green, false);
       break;
     case 6:
-      snprintf(h, sizeof(h), "%s%s", THEME_NAME[themeSel], CYC_SEC[cycIdx] ? ", cycle on" : "");
-      tileBox(i, HAM_Y0, TI_THEME, "THEME/CYCLE", h, green, false);
-      break;
-    case 7:
       if (sndVol == 0) tileBox(i, HAM_Y0, TI_SOUND, "SOUND", "muted", TFT_YELLOW, false);
       else { snprintf(h, sizeof(h), "volume %d of 6", (int)sndVol); tileBox(i, HAM_Y0, TI_SOUND, "SOUND", h, green, false); }
       break;
-    default: snprintf(h, sizeof(h), "version %s", FW_VERSION); tileBox(i, HAM_Y0, TI_INFO, "SYS INFO", h, green, false); break;
+    default: tileBox(i, HAM_Y0, -1, "", "", green, false); break;                  // boş kutu
   }
 }
 
@@ -228,10 +258,7 @@ static void drawCommonTiles() {
 static void commonTilesTap(int x, int y) {
   const int i = tileAt(x, y, HAM_Y0, 9);
   if (i < 0) return;
-  if (i <= 5) commonTap(i);                             // (UNITS ve TIME ZONE yerinde değişir, kutusu yeniden çizilir)
-  else if (i == 6) showScreen(SCR_THEME);
-  else if (i == 7) commonTap(CSET_SOUND);
-  else showScreen(SCR_SYSINFO);
+  if (i < CSET_ROWS) commonTap(i);                      // (UNITS ve TIME ZONE yerinde değişir, kutusu yeniden çizilir)
 }
 
 // ---------- Mod menüsü ----------

@@ -24,7 +24,7 @@ const uint32_t FR_NOTE_S = 600;                           // köşedeki ve harit
 enum { FR_VIA_NONE = 0, FR_VIA_NET, FR_VIA_GATE, FR_VIA_RF };
 enum { FRA_OFF = 0, FRA_SOUND, FRA_SILENT };
 const int FR_Y0 = 78, FR_DY = 40, FR_H = 36, FR_DEL_X = 410, FR_DEL_W = 56;
-const int FR_ALERT_X = 170, FR_ALERT_W = 290;
+const int FR_BACK_W = 110, FR_ALERT_X = 138, FR_ALERT_W = 192, FR_PROX_X = 338, FR_PROX_W = 122;   // 5.49: BACK, ALERT, PROXIMITY
 
 struct FriendRec {
   char     call[10];                                      // listedeki yazılış (SSID'siz: her SSID)
@@ -320,7 +320,8 @@ static void drawFriends() {
   uiTitle("FRIEND ALERT");
   drawFriendRows();
   static const char* const AL[3] = {"ALERT: OFF", "ALERT: SOUND", "ALERT: SILENT"};
-  uiButton(SP3_BACK_X, SATB_Y, SP3_W, SATB_H, "BACK", false);
+  uiButton(SP3_BACK_X, SATB_Y, FR_BACK_W, SATB_H, "BACK", false);
+  uiButton(FR_PROX_X, SATB_Y, FR_PROX_W, SATB_H, "PROXIMITY", false);      // yaklaşma alarmı (77_yakinlik.ino)
   uiButton(FR_ALERT_X, SATB_Y, FR_ALERT_W, SATB_H, AL[friendAlert % 3], friendAlert != FRA_OFF);
 }
 
@@ -331,7 +332,8 @@ static void friendTick() {
 }
 
 static void friendTap(int x, int y) {
-  if (inRect(x, y, SP3_BACK_X, SATB_Y, SP3_W, SATB_H)) { showScreen(SCR_APRS_NET); return; }
+  if (inRect(x, y, SP3_BACK_X, SATB_Y, FR_BACK_W, SATB_H)) { showScreen(SCR_APRS_NET); return; }
+  if (inRect(x, y, FR_PROX_X, SATB_Y, FR_PROX_W, SATB_H)) { showScreen(SCR_APRS_PROX); return; }
   if (inRect(x, y, FR_ALERT_X, SATB_Y, FR_ALERT_W, SATB_H)) {
     friendAlert = (uint8_t)(friendAlert == FRA_SOUND ? FRA_SILENT : friendAlert == FRA_SILENT ? FRA_OFF : FRA_SOUND);
     friendSave();
