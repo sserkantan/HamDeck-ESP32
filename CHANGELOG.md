@@ -2,6 +2,11 @@
 
 Yeni sürümler üstte. Sürüm numarası cihazda HOME ekranının altında (ve HOME > SETTINGS > SYS INFO sayfasında) yazar.
 
+## 5.48.1
+- **Düzeltme (kartta görüldü): 5.44.0 - 5.48.0 arası sürümlerde cihaz hiçbir yere bağlanamıyordu.** APRS-IS, Mesh, indirmeler ve web paneli çalışmıyor, bazen açılışta yeniden başlıyordu (`phy_track_pll_init` hatası). Neden: yeni sayfaların tabloları (yarışmalar, çevrimler, yayınlar, depremler: yaklaşık 23 KB) iç RAM'e konmuştu ve şifreli bağlantılara bellek kalmadı; seri portta `bos ic bellek 3424` görünüyordu. Bu tablolar ve 5.39'da eklenen planör / balon tabloları (yaklaşık 9 KB) PSRAM'e taşındı; iç RAM'de yaklaşık 32 KB yer açıldı.
+- Bu hata simülasyonda görülemez (bilgisayarda bellek sınırı yok) ve derlemede de görünmez; ancak kartta çıkar. 5.44 - 5.48'i kartta denenmeden art arda yazmam hatayı büyüttü.
+- Simülasyon: 1806 denetim geçti, iki koşu birebir aynı. **Kartta denendi (16.12.2026):** bağlantılar geri geldi, listeler yükleniyor; QUAKES, CONTESTS / NETS / SWL, saat ekranı, ALL VIEW ve OPENINGS çalışıyor. Balon takibinin canlı kısımları (uçan balon gerektirir) ve AFAD saatlerinin UTC olduğu ayrıca doğrulanmadı.
+
 ## 5.48.0
 - **Şu an Türkçe yayında (CONTESTS sayfasında SWL görünümü):** kısa dalgadaki Türkçe yayınların günlük çizelgesi. O an yayında olanlar sarı ve üstte (`ON AIR, 1h 29m left`), ötekiler başlamasına kalan süreyle. Satırda frekans, istasyon, saatler (UTC ve Türkiye saati), metre bandı ve hedef bölge. Görünüm düğmesi sırayla dolaşır: CONTESTS, NETS, SWL.
 - **Veri projenin kendi deposunda:** `Code/yayinlar.csv`. İlk içerik TRT'nin [frekanslar sayfasındaki](https://radyo.trt.net.tr/frekanslar) Türkiye'nin Sesi Radyosu tablosu: 25.10.2026 - 28.03.2027 dönemi, yedi Türkçe yayın. Cihaz TRT'ye gitmez; dosyayı kendi depomuzdan, yalnızca SWL açıkken ve 24 saatte bir indirir.

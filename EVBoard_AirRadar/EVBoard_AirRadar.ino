@@ -124,7 +124,7 @@
 #include "src/mesh_crypto.h"              // Meshtastic AES-128/256-CTR PSK crypto
 
 
-#define FW_VERSION "5.48.0"
+#define FW_VERSION "5.48.1"
 
 // ============================================================================
 // [1] KULLANICI AYARLARI

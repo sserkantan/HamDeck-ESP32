@@ -64,9 +64,10 @@ struct SondeRec {
 };
 enum { SONDE_SRC_HUB = 0, SONDE_SRC_APRS = 1 };
 
-static OgnTarget  ognTab[OGN_MAX];
+// (tablolar PSRAM'de, v5.48.1: xtMem ayırır; iç RAM şifreli bağlantılara kalsın)
+static OgnTarget* ognTab = nullptr;                     // OGN_MAX kayıt
 static int        ognN = 0;
-static OgnDdbRec  ognDdb[OGN_DDB_MAX];
+static OgnDdbRec* ognDdb = nullptr;                     // OGN_DDB_MAX kayıt
 static int        ognDdbN = 0;
 static bool       ognOn = false, ognLoaded = false;     // NVS "ogn" (varsayılan kapalı)
 static WiFiClient ognClient;
@@ -83,7 +84,8 @@ static OgnDdbRec  ognDdbPend[OGN_DDB_BATCH];            // indirme görevinin ya
 static int        ognDdbPendN = 0, ognDdbPendHttp = 0;
 static volatile bool ognDdbBusy = false, ognDdbReady = false;
 
-static SondeRec   sondes[SONDE_MAX], sondePend[SONDE_MAX];
+static SondeRec*  sondes = nullptr;                     // SONDE_MAX kayıt
+static SondeRec*  sondePend = nullptr;
 static int        sondeN = 0, sondePendN = 0, sondeHttp = 0, sondePendHttp = 0;
 static uint32_t   sondeFetchedUnix = 0, sondeTriedUnix = 0;
 static volatile bool sondeBusy = false, sondeReady = false;
@@ -114,7 +116,24 @@ static void ognSave() {
   prefs.end();
 }
 
+static void* xtAlloc(size_t n) {
+  void* p = ps_malloc(n);
+  if (p == nullptr) p = malloc(n);
+  if (p != nullptr) memset(p, 0, n);
+  return p;
+}
+
+// Planör ve balon tablolarını bir kez ayırır
+static bool xtMem() {
+  if (ognTab == nullptr)    ognTab = (OgnTarget*)xtAlloc(sizeof(OgnTarget) * OGN_MAX);
+  if (ognDdb == nullptr)    ognDdb = (OgnDdbRec*)xtAlloc(sizeof(OgnDdbRec) * OGN_DDB_MAX);
+  if (sondes == nullptr)    sondes = (SondeRec*)xtAlloc(sizeof(SondeRec) * SONDE_MAX);
+  if (sondePend == nullptr) sondePend = (SondeRec*)xtAlloc(sizeof(SondeRec) * SONDE_MAX);
+  return ognTab && ognDdb && sondes && sondePend;
+}
+
 static void ognLoad() {
+  xtMem();
   if (ognLoaded) return;
   ognLoaded = true;
   Preferences prefs;
@@ -736,6 +755,7 @@ static int abToList(int a) {
 
 // Ana dosyadan (aprsUpdateStations): bir APRS konum paketi. Balonsa listeye işler.
 static void abFeed(const char* name, float lat, float lon, int altM, int course, float speedKmh, char symTable, char symCode) {
+  if (!xtMem()) return;
   const size_t nl = strlen(name);
   const bool sym = symTable == '/' && symCode == 'O';
   const float ground = isnan(homeAltM) ? 0.0f : homeAltM;
@@ -935,6 +955,7 @@ static void airXtraTap(int x, int y) {
 
 // Ana döngüden
 static void xtService(uint32_t now) {
+  if (!xtMem()) return;
   ognService(now);
   if (sondeReady) {
     sondeReady = false;

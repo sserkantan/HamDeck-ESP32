@@ -35,7 +35,10 @@ const int      NT_MAX = 48;
 const uint32_t NT_PAGE_S = 86400, NT_TZ_S = 10800;      // liste 24 saatte bir; Türkiye saati UTC+3
 
 struct CtEvt { char name[40]; uint32_t st[CT_WIN], en[CT_WIN]; uint8_t n; };
-static CtEvt    ctEvt[CT_MAX], ctPend[CT_MAX];
+// İÇ BELLEK (v5.48.1): tablolar PSRAM'de tutulur. İç RAM'e konan sabit diziler şifreli bağlantılara kalan belleği bitirir
+// (5.48.0'da kartta hiçbir bağlantı kurulamadı: boş iç bellek 3,4 KB). Yeni tablo eklerken de böyle yapın.
+static CtEvt*   ctEvt = nullptr;                        // CT_MAX kayıt (ctMem ayırır)
+static CtEvt*   ctPend = nullptr;
 static int      ctN = 0, ctPendN = 0, ctPage = 0;
 static volatile bool ctReady = false;                   // (ctJob ana dosyadadır: arka plan görevi oradan okur)
 static volatile int  ctPendHttp = 0;
@@ -46,7 +49,8 @@ static int      ctShown[CT_MAX], ctShownN = 0;          // ekrandaki sıra (bite
 static uint32_t ctDrawMs = 0;
 static uint8_t  ctView = 0;                             // 0 yarışmalar, 1 çevrimler
 struct NtEvt { char name[38], where[26], call[12], tone[8]; uint8_t days; int16_t startMin; uint16_t durMin; };   // startMin < 0: bütün gün
-static NtEvt    ntEvt[NT_MAX], ntPend[NT_MAX];
+static NtEvt*   ntEvt = nullptr;                        // NT_MAX kayıt
+static NtEvt*   ntPend = nullptr;
 static int      ntN = 0, ntPendN = 0;
 static volatile bool ntReady = false;                   // (ntJob ana dosyadadır)
 static volatile int  ntPendHttp = 0;
@@ -57,7 +61,8 @@ static int      ntShown[NT_MAX], ntShownN = 0;
 #define SW_URL "https://raw.githubusercontent.com/sserkantan/HamDeck-ESP32/main/Code/yayinlar.csv"
 const int      SW_MAX = 40;
 struct SwEvt { char name[26], target[30]; uint16_t khz; int16_t startMin, endMin; uint32_t from, to; };   // dakikalar UTC
-static SwEvt    swEvt[SW_MAX], swPend[SW_MAX];
+static SwEvt*   swEvt = nullptr;                        // SW_MAX kayıt
+static SwEvt*   swPend = nullptr;
 static int      swN = 0, swPendN = 0;
 static volatile bool swReady = false;                   // (swJob ana dosyadadır)
 static volatile int  swPendHttp = 0;
@@ -65,6 +70,25 @@ static bool     swBusy = false;
 static int      swHttp = 0;
 static uint32_t swFetchedUnix = 0, swTriedUnix = 0;
 static int      swShown[SW_MAX], swShownN = 0;
+
+// PSRAM'den (yoksa iç bellekten) n bayt, sıfırlanmış
+static void* ctAlloc(size_t n) {
+  void* p = ps_malloc(n);
+  if (p == nullptr) p = malloc(n);
+  if (p != nullptr) memset(p, 0, n);
+  return p;
+}
+
+// Tabloları bir kez ayırır. false: bellek yok (hiçbir liste tutulamaz)
+static bool ctMem() {
+  if (ctEvt == nullptr)  ctEvt = (CtEvt*)ctAlloc(sizeof(CtEvt) * CT_MAX);
+  if (ctPend == nullptr) ctPend = (CtEvt*)ctAlloc(sizeof(CtEvt) * CT_MAX);
+  if (ntEvt == nullptr)  ntEvt = (NtEvt*)ctAlloc(sizeof(NtEvt) * NT_MAX);
+  if (ntPend == nullptr) ntPend = (NtEvt*)ctAlloc(sizeof(NtEvt) * NT_MAX);
+  if (swEvt == nullptr)  swEvt = (SwEvt*)ctAlloc(sizeof(SwEvt) * SW_MAX);
+  if (swPend == nullptr) swPend = (SwEvt*)ctAlloc(sizeof(SwEvt) * SW_MAX);
+  return ctEvt && ctPend && ntEvt && ntPend && swEvt && swPend;
+}
 
 // ---------- zaman ----------
 // Gün sayısı (1970-01-01'den): y-m-d (miladi)
@@ -210,6 +234,7 @@ static bool ctTag(const char* from, const char* to, const char* tag, char* out, 
 // Akışı ctPend'e işler; dönen: okunan yarışma sayısı (<0: RSS değil)
 static int ctParse(const char* text, uint32_t nowUnix) {
   ctPendN = 0;
+  if (!ctMem()) return -1;
   if (strstr(text, "<rss") == nullptr && strstr(text, "<channel") == nullptr) return -1;
   const char* p = text;
   char desc[160];
@@ -346,6 +371,7 @@ static void ntField(const char*& p, char* out, size_t n) {
 // Dosyayı ntPend'e işler; dönen: okunan çevrim sayısı (<0: beklenen dosya değil)
 static int ntParse(const char* text) {
   ntPendN = 0;
+  if (!ctMem()) return -1;
   if (strncmp(text, "name,days,time,duration_min,where,", 34) != 0) return -1;
   const char* p = strchr(text, '\n');
   char f[96], g[96];
@@ -534,6 +560,7 @@ static uint32_t swDate(const char* f) {
 
 static int swParse(const char* text) {
   swPendN = 0;
+  if (!ctMem()) return -1;
   if (strncmp(text, "station,language,khz,start,end,tz,", 34) != 0) return -1;
   const char* p = strchr(text, '\n');
   char f[96], g[96];
@@ -864,12 +891,13 @@ static void contestTap(int x, int y) {
 
 // Ana döngüden
 static void ctService(uint32_t now) {
+  if (!ctMem()) return;
   if (ctReady) {
     ctReady = false;
     ctBusy = false;
     ctHttp = ctPendHttp;
     if (ctPendHttp == 0) {
-      memcpy(ctEvt, ctPend, sizeof(ctEvt));
+      memcpy(ctEvt, ctPend, (sizeof(CtEvt) * CT_MAX));
       ctN = ctPendN;
       ctFetchedUnix = (uint32_t)time(nullptr);
     }
@@ -880,7 +908,7 @@ static void ctService(uint32_t now) {
     ntBusy = false;
     ntHttp = ntPendHttp;
     if (ntPendHttp == 0) {
-      memcpy(ntEvt, ntPend, sizeof(ntEvt));
+      memcpy(ntEvt, ntPend, (sizeof(NtEvt) * NT_MAX));
       ntN = ntPendN;
       ntFetchedUnix = (uint32_t)time(nullptr);
     }
@@ -891,7 +919,7 @@ static void ctService(uint32_t now) {
     swBusy = false;
     swHttp = swPendHttp;
     if (swPendHttp == 0) {
-      memcpy(swEvt, swPend, sizeof(swEvt));
+      memcpy(swEvt, swPend, (sizeof(SwEvt) * SW_MAX));
       swN = swPendN;
       swFetchedUnix = (uint32_t)time(nullptr);
     }

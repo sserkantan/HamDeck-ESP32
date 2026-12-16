@@ -23,7 +23,9 @@ const int      QKR_Y0 = 60, QKR_DY = 41;
 const int      QKB_BACK_X = 16, QKB_BACK_W = 92, QKB_ALERT_X = 114, QKB_ALERT_W = 118, QKB_EMG_X = 238, QKB_EMG_W = 124, QKB_UPD_X = 368, QKB_UPD_W = 96;
 
 struct QkEvt { uint32_t id, unix; float mag, lat, lon, depth, km; char place[30], type[4]; };
-static QkEvt    qkEvt[QK_MAX], qkPend[QK_MAX];
+// (tablolar PSRAM'de: iç RAM'deki sabit diziler şifreli bağlantılara kalan belleği bitiriyordu, bkz. 63_yarismalar.ino)
+static QkEvt*   qkEvt = nullptr;                        // QK_MAX kayıt (qkMem ayırır)
+static QkEvt*   qkPend = nullptr;
 static int      qkN = 0, qkPendN = 0;
 static volatile bool qkReady = false;                   // (qkJob ana dosyadadır)
 static volatile int  qkPendHttp = 0;
@@ -34,6 +36,20 @@ static uint8_t  qkOn = 1;                               // ALERT (NVS "quake"): 
 static bool     qkLoaded = false;
 static QkEvt    qkLast;                                 // son uyarılan deprem (HOME satırı için)
 static uint32_t qkLastAlertUnix = 0, qkAlerts = 0;
+
+static bool qkMem() {
+  if (qkEvt == nullptr) {
+    qkEvt = (QkEvt*)ps_malloc(sizeof(QkEvt) * QK_MAX);
+    if (qkEvt == nullptr) qkEvt = (QkEvt*)malloc(sizeof(QkEvt) * QK_MAX);
+    if (qkEvt != nullptr) memset(qkEvt, 0, sizeof(QkEvt) * QK_MAX);
+  }
+  if (qkPend == nullptr) {
+    qkPend = (QkEvt*)ps_malloc(sizeof(QkEvt) * QK_MAX);
+    if (qkPend == nullptr) qkPend = (QkEvt*)malloc(sizeof(QkEvt) * QK_MAX);
+    if (qkPend != nullptr) memset(qkPend, 0, sizeof(QkEvt) * QK_MAX);
+  }
+  return qkEvt != nullptr && qkPend != nullptr;
+}
 
 static void qkLoad() {
   if (qkLoaded) return;
@@ -73,6 +89,7 @@ static float qkNum(JsonVariantConst v) {
 // Cevabı qkPend'e işler (yeniden eskiye). <0: beklenen cevap değil
 static int qkParse(const char* text, size_t n) {
   qkPendN = 0;
+  if (!qkMem()) return -1;
   JsonDocument doc(&psramAllocator);
   if (deserializeJson(doc, text, n) || !doc.is<JsonArrayConst>()) return -1;
   for (JsonObjectConst o : doc.as<JsonArrayConst>()) {
@@ -287,13 +304,14 @@ static void quakeTap(int x, int y) {
 
 // Ana döngüden
 static void qkService(uint32_t now) {
+  if (!qkMem()) return;
   qkLoad();
   if (qkReady) {
     qkReady = false;
     qkBusy = false;
     qkHttp = qkPendHttp;
     if (qkPendHttp == 0) {
-      memcpy(qkEvt, qkPend, sizeof(qkEvt));
+      memcpy(qkEvt, qkPend, (sizeof(QkEvt) * QK_MAX));
       qkN = qkPendN;
       qkFetchedUnix = (uint32_t)time(nullptr);
       if (qkOn) qkCheckAlerts();
