@@ -124,7 +124,7 @@
 #include "src/mesh_crypto.h"              // Meshtastic AES-128/256-CTR PSK crypto
 
 
-#define FW_VERSION "5.43.0"
+#define FW_VERSION "5.48.0"
 
 // ============================================================================
 // [1] KULLANICI AYARLARI
@@ -3607,6 +3607,10 @@ static char     propPendKpTime[20];
 // propGot / propHttp'ye katılmaz: bu dosya gelmezse sayfanın geri kalanı etkilenmez.
 static char     propXrNow[8] = "", propXrMax[8] = "", propPendXrNow[8] = "", propPendXrMax[8] = "";
 static uint32_t propXrTagUnix = 0, propXrMaxUnix = 0, propPendXrTagUnix = 0, propPendXrMaxUnix = 0;
+static volatile bool ctJob = false;                     // yarışma takvimi (63_yarismalar.ino)
+static volatile bool qkJob = false;                     // deprem listesi (61_deprem.ino)
+static volatile bool swJob = false;                     // Türkçe yayın çizelgesi (63_yarismalar.ino)
+static volatile bool ntJob = false;                     // çevrim listesi (63_yarismalar.ino)
 static volatile bool ionoJob = false;                   // iyonosonda (71_iyonosonda.ino)
 
 static bool propNumber(JsonVariantConst v, double& out) {      // sayı ya da tırnak içinde sayı
@@ -4603,6 +4607,22 @@ static void fetchTask(void*) {
       TileBufLock tbGuard;
       if (tbGuard.locked) fcRun();
     }
+    if (ctJob && !rptReady && !tileInUse) {             // yarışma takvimi (akış ortak tampona indirilir)
+      TileBufLock tbGuard;
+      if (tbGuard.locked) { ctJob = false; ctRun(); }
+    }
+    if (qkJob && !rptReady && !tileInUse) {             // deprem listesi (AFAD)
+      TileBufLock tbGuard;
+      if (tbGuard.locked) { qkJob = false; qkRun(); }
+    }
+    if (swJob && !rptReady && !tileInUse) {             // Türkçe yayın çizelgesi (kendi depomuzdaki CSV)
+      TileBufLock tbGuard;
+      if (tbGuard.locked) { swJob = false; swRun(); }
+    }
+    if (ntJob && !rptReady && !tileInUse) {             // çevrim listesi (kendi depomuzdaki CSV)
+      TileBufLock tbGuard;
+      if (tbGuard.locked) { ntJob = false; ntRun(); }
+    }
     if (ionoJob && !rptReady && !tileInUse) {
       ionoJob = false;
       TileBufLock tbGuard;
@@ -4958,7 +4978,7 @@ bool splitScreen = false;             // true: radar + liste aynı anda (800x480
 // 480x480'de o an gösterilen ekran
 enum { SCR_RADAR = 0, SCR_LIST, SCR_MENU, SCR_WIFI_LIST, SCR_KEYBOARD, SCR_WIFI_RESULT, SCR_TOUCH_TEST,
        SCR_SETTINGS, SCR_LOCATION, SCR_DETAIL, SCR_APRS, SCR_STATION, SCR_BEACON, SCR_MESSAGES, SCR_STATIONS, SCR_DMR, SCR_DMR_ACCOUNT, SCR_SAT,
-       SCR_HOME, SCR_COMMON, SCR_RESET, SCR_SYSINFO, SCR_SAT_INFO, SCR_SAT_PASS, SCR_SAT_PICK, SCR_HAM, SCR_HAM_CLOCK, SCR_HAM_BEACONS, SCR_HAM_BAND, SCR_HAM_SEG, SCR_HAM_RPT, SCR_HAM_RPTMAP, SCR_HAM_RPTINFO, SCR_HAM_PROP, SCR_MSG_VIEW, SCR_MSG_QUICK, SCR_MESH, SCR_MESH_MSG, SCR_MESH_NODES, SCR_MESH_NODE, SCR_MESH_MAP, SCR_MESH_FEED, SCR_SLEEP, SCR_SCREEN_LED, SCR_WIFI, SCR_WIFI_NET, SCR_HAM_TOOLS, SCR_HAM_GRID, SCR_HAM_CALC, SCR_HAM_REF, SCR_SAT_DOPPLER, SCR_WEB, SCR_SOUND, SCR_LOG, SCR_LOG_QSO, SCR_HAM_PREFIX, SCR_HAM_MORSE, SCR_HAM_CWRX, SCR_APRS_WX, SCR_SPOTS, SCR_SPOT, SCR_GPS, SCR_HAM_EMG, SCR_HAM_OPEN, SCR_HAM_DTMF, SCR_METAR, SCR_METAR_LIST, SCR_HAM_LOS, SCR_DXC, SCR_DXC_SPOT, SCR_GPS_SKY, SCR_HAM_AURORA, SCR_HAM_SSTV, SCR_SSTV_GAL, SCR_SSTV_VIEW, SCR_SSTV_SEND, SCR_HAM_VHFDX, SCR_APRS_RF, SCR_THEME, SCR_PROP_MENU, SCR_PROP_ALL, SCR_MOON, SCR_PROP_INFO, SCR_SAT_MAP, SCR_RF_LINKS, SCR_APRS_NET, SCR_APRS_FRIENDS, SCR_FORECAST, SCR_APRS_PROX, SCR_IONO, SCR_HAM_OPEN_DET, SCR_AIR_XTRA, SCR_SONDE_TRACK };
+       SCR_HOME, SCR_COMMON, SCR_RESET, SCR_SYSINFO, SCR_SAT_INFO, SCR_SAT_PASS, SCR_SAT_PICK, SCR_HAM, SCR_HAM_CLOCK, SCR_HAM_BEACONS, SCR_HAM_BAND, SCR_HAM_SEG, SCR_HAM_RPT, SCR_HAM_RPTMAP, SCR_HAM_RPTINFO, SCR_HAM_PROP, SCR_MSG_VIEW, SCR_MSG_QUICK, SCR_MESH, SCR_MESH_MSG, SCR_MESH_NODES, SCR_MESH_NODE, SCR_MESH_MAP, SCR_MESH_FEED, SCR_SLEEP, SCR_SCREEN_LED, SCR_WIFI, SCR_WIFI_NET, SCR_HAM_TOOLS, SCR_HAM_GRID, SCR_HAM_CALC, SCR_HAM_REF, SCR_SAT_DOPPLER, SCR_WEB, SCR_SOUND, SCR_LOG, SCR_LOG_QSO, SCR_HAM_PREFIX, SCR_HAM_MORSE, SCR_HAM_CWRX, SCR_APRS_WX, SCR_SPOTS, SCR_SPOT, SCR_GPS, SCR_HAM_EMG, SCR_HAM_OPEN, SCR_HAM_DTMF, SCR_METAR, SCR_METAR_LIST, SCR_HAM_LOS, SCR_DXC, SCR_DXC_SPOT, SCR_GPS_SKY, SCR_HAM_AURORA, SCR_HAM_SSTV, SCR_SSTV_GAL, SCR_SSTV_VIEW, SCR_SSTV_SEND, SCR_HAM_VHFDX, SCR_APRS_RF, SCR_THEME, SCR_PROP_MENU, SCR_PROP_ALL, SCR_MOON, SCR_PROP_INFO, SCR_SAT_MAP, SCR_RF_LINKS, SCR_APRS_NET, SCR_APRS_FRIENDS, SCR_FORECAST, SCR_APRS_PROX, SCR_IONO, SCR_HAM_OPEN_DET, SCR_AIR_XTRA, SCR_SONDE_TRACK, SCR_HAM_CONTEST, SCR_QUAKE };
 int screen = SCR_RADAR;
 static int      msgUnread();                              // okunmamış APRS mesajı (aşağıda tanımlı)
 static uint16_t meshUnread = 0;                           // MESH ekranı kapalıyken gelen mesajlar
@@ -11607,6 +11627,8 @@ static void greatCircle(double lat1, double lon1, double lat2, double lon2, doub
 }
 
 // ----- Menü -----
+const int HAM_QK_X = 16, HAM_QK_W = 124;    // HAM RADIO menüsünde HOME'un solundaki QUAKES düğmesi (61_deprem.ino)
+const int HAM_CT_X = 340, HAM_CT_W = 124;   // HAM RADIO menüsünde HOME'un sağındaki CONTESTS düğmesi (63_yarismalar.ino)
 const int HAM_ITEMS = 9, HAM_TILES = 9;   // (saat HOME ekranındadır)
 const int HAM_COLS = 3, HAM_X0 = 13, HAM_W = 146, HAM_DX = 154, HAM_Y0 = 50, HAM_H = 108, HAM_DY = 114;
 const int TOOL_ITEMS = 9;                 // HAM TOOLS da HAM RADIO gibi 3x3 kutu
@@ -11711,6 +11733,8 @@ static void drawHam() {
     lcd.drawString(openNow ? "VHF OPENING NOW" : HINT[i], x + HAM_W / 2, y + 94);
   }
   uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, "HOME", false);
+  uiButton(HAM_QK_X, SET_BACK_Y, HAM_QK_W, SET_BACK_H, "QUAKES", qkAlertActive());   // son bir saatte uyarı varsa yanar (61_deprem.ino)
+  uiButton(HAM_CT_X, SET_BACK_Y, HAM_CT_W, SET_BACK_H, "CONTESTS", ctRunningNow() || ntRunningNow());   // yarışma ya da çevrim sürüyorsa yanar (63_yarismalar.ino)
 }
 
 // ----- TOOLS: çevrimdışı hesaplayıcılar ve başvuru kartları (kutu görünümü) -----
@@ -12101,6 +12125,7 @@ static void drawHamClockMap() {
     return;
   }
   worldMapBase(HC_MAP_X, HC_MAP_Y, (double)nowT);
+  issDrawOnMap(HC_MAP_X, HC_MAP_Y, (uint32_t)nowT);     // ISS'in yeri ve yer izi (62_gunun_bilgisi.ino)
 }
 
 // Saniyede bir yenilenen bölüm: saatler; harita dakikada bir
@@ -12133,6 +12158,7 @@ static void drawHamClockTick() {
     clockLastMapMin = (uint32_t)(t / 60);
     if (firstSync) drawHamClockSunLine(t);
     drawHamClockMap();
+    tipDrawClock();                                     // günün bilgisi / hatırlatma (62_gunun_bilgisi.ino)
   }
 }
 
@@ -12153,6 +12179,7 @@ static void drawHamClock() {
   drawHamClockSunLine(now);
   clockLastMapMin = (now > 1700000000) ? (uint32_t)(now / 60) : 0;
   drawHamClockMap();
+  tipDrawClock();
   drawHamClockTick();
   fcClockLine();                                        // hava ya da harita açıklaması (76_hava.ino)
   uiButton(SET_BACK_X, 410, SET_BACK_W, 56, "BACK", false);
@@ -13964,6 +13991,8 @@ static void hamTap(int x, int y) {
   switch (screen) {
     case SCR_HAM:
       if (inRect(x, y, SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H)) { showScreen(SCR_HOME); break; }
+      if (inRect(x, y, HAM_CT_X, SET_BACK_Y, HAM_CT_W, SET_BACK_H)) { contestOpen(); break; }
+      if (inRect(x, y, HAM_QK_X, SET_BACK_Y, HAM_QK_W, SET_BACK_H)) { showScreen(SCR_QUAKE); break; }   // QUAKES (61_deprem.ino)   // CONTESTS (63_yarismalar.ino)
       for (int i = 0; i < HAM_ITEMS; i++) {
         if (!inRect(x, y, hamTileX(i), hamTileY(i), HAM_W, HAM_H)) continue;
         if (i == 2) { openRepeaters(); break; }
@@ -18462,6 +18491,9 @@ static void drawHomeStatus() {
   if (fcStormNow(nullptr)) {                            // yıldırım: sürüm yazısının yerine
     lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
     lcd.drawString("THUNDERSTORM NEAR - disconnect antennas (HAM RADIO > PROPAGATION > WEATHER)", 240, 452);
+  } else if (qkHomeLine(buf, sizeof(buf))) {            // son bir saatte uyarılan deprem (61_deprem.ino)
+    lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
+    lcd.drawString(buf, 240, 452);
   } else if (stStatusText(bl, sizeof(bl))) {            // izlenen balon (67_balon_takip.ino): sürüm yazısının yerine
     snprintf(buf, sizeof(buf), "BALLOON %s", bl);
     lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
@@ -18717,6 +18749,8 @@ static void showScreen(int id) {
   else if (id == SCR_FORECAST)   drawForecast();
   else if (id == SCR_APRS_PROX)  drawProx();
   else if (id == SCR_IONO)       drawIono();
+  else if (id == SCR_HAM_CONTEST) drawContests();
+  else if (id == SCR_QUAKE)      drawQuakes();
   else if (id == SCR_HAM_OPEN_DET) drawOpenDetail();
   else if (id == SCR_AIR_XTRA)   drawAirXtra();
   else if (id == SCR_SONDE_TRACK) drawSondeTrack();
@@ -19568,6 +19602,12 @@ static void handleTap(int x, int y) {
       sondeTrackTap(x, y);
       break;
 
+    case SCR_HAM_CONTEST:
+      contestTap(x, y);                                   // 63_yarismalar.ino
+      break;
+    case SCR_QUAKE:
+      quakeTap(x, y);                                     // 61_deprem.ino
+      break;
     case SCR_IONO:
       ionoTap(x, y);                                      // 71_iyonosonda.ino
       break;
@@ -20051,6 +20091,8 @@ void loop() {
   fcService(now);                                       // hava durumu, yıldırım uyarısı (76_hava.ino)
   pxService(now);                                       // yaklaşma alarmı (77_yakinlik.ino)
   ionoService(now);                                     // iyonosonda / NVIS (71_iyonosonda.ino)
+  ctService(now);                                       // yarışma takvimi (63_yarismalar.ino)
+  qkService(now);                                       // depremler (61_deprem.ino)
   acEmgService(now);
   webService();
   morseService();

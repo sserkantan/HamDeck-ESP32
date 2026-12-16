@@ -590,6 +590,9 @@ Haritanın altındaki satırda hava durumu yazar (sürüm 5.32; WiFi gerekir); d
 <td align="center"><img src="img/manual/ham-beacons.png" width="240" alt="İşaret istasyonları"><br>BEACONS</td>
 </tr></table>
 
+- **ISS ve günün bilgisi** (sürüm 5.46): haritada ISS'in yeri ve önündeki bir turluk yer izi görünür (uydu öğeleri SATELLITES sayfalarından geldiyse); ISS ufkunuzun üstündeyken simge sarıdır. Güneş satırının altındaki şerit saatte bir değişen kısa bir bilgi gösterir; tek sayılı dakikalarda, varsa, süren ya da yaklaşan çevrimi ve yarışmayı hatırlatır (CONTESTS sayfasında indirilmiş listelerden).
+
+
 ### BAND PLAN
 
 15 bandın planı:
@@ -895,6 +898,39 @@ HOME > HAM RADIO > EMERGENCY. İki sekme halinde acil durum ve afet telsiz freka
   - Kaynak: T.C. Sağlık Bakanlığı. Gönderme ve alma kurum telsizinin gözünden yazılmıştır. Bunlar amatör frekansları değildir; yalnızca dinleme için başvuru amaçlıdır.
 - **IARU / INTL:** IARU Bölge 1 HF Acil Durum Merkezleri (CoA: `3760 / 7110 / 14300 / 18160 / 21360 kHz`), amatör VHF/UHF çağrı frekansları (`145.500 / 433.500 MHz`), Denizcilik Kanal 16 (`156.800 MHz`) ve Havacılık Acil (`121.500 MHz`).
 - Güvenmeden önce güncel mevzuatı ve kaynaktaki değişiklikleri kontrol edin.
+
+### QUAKES (depremler)
+
+HAM RADIO menüsünde HOME'un solundaki **QUAKES** düğmesi son depremleri açar (sürüm 5.47): son 24 saatin M3.0 ve üstü depremleri, en yenisi üstte.
+
+- Satırda büyüklük ve yer; altında saat (UTC), size uzaklık ve yön, derinlik. M4 ve üstü sarı, M5 ve üstü kırmızıdır.
+- **ALERT ON** (varsayılan): cihaz listeyi arka planda 5 dakikada bir yeniler. Son 30 dakikada M4.0 ve üstü bir deprem ya da size 100 km'den yakın M3.0 ve üstü bir deprem olursa ses çalar, ekran uyanır ve (HOME ya da saat ekranındaysanız) bu sayfa açılır. Bir saat boyunca HOME'un alt satırında yazar. **ALERT OFF** arka plandaki isteği de durdurur.
+- **EMERGENCY** tek dokunuşla [acil durum frekansları](#emergency) sayfasına geçer. **UPDATE** listeyi yeniler (dakikada en çok bir).
+- **Bu bir erken uyarı değildir:** veri depremden dakikalar sonra gelir. Kaynak: [AFAD](https://deprem.afad.gov.tr).
+
+<img src="img/manual/ham-quakes.png" width="240" alt="Son depremler">
+
+### CONTESTS
+
+HAM RADIO menüsünde HOME'un sağındaki **CONTESTS** düğmesi yarışma takvimini açar (sürüm 5.44): yaklaşık bir haftanın süren ve yaklaşan yarışmaları.
+
+- Süren yarışmalar sarıdır ve üstte durur; sağda kalan süre yazar (`NOW, 3h 20m left`). Gelecek yarışmalar başlama sırasıyladır (`in 1d 5h`).
+- Her satırda başlangıç ve bitiş vardır; **saatler UTC'dir**. Birden çok oturumu olan yarışmada sıradaki oturum ve oturum sayısı yazar.
+- **PAGE** sayfa değiştirir. **UPDATE** listeyi yeniler (en çok saatte bir).
+- Liste indirilmişse ve bir yarışma sürüyorsa menüdeki CONTESTS düğmesi yanar.
+- Kaynak: [WA7BNM Contest Calendar](https://www.contestcalendar.com). Liste yalnızca bu sayfa açıkken ve 12 saatten eskiyse indirilir; cihaz yeniden başlayınca silinir. Kurallar ve ayrıntılar için kaynağın sitesine bakın.
+
+- **NETS** (sürüm 5.45): Türkiye'deki haftalık telsiz çevrimlerine geçer; **CONTESTS** geri döner. Çevrimler sıradaki oturuma göre sıralıdır; süren çevrim sarıdır. Satırda gün, saat (**Türkiye saati**), süre, frekans ya da röle, ton ve çağrı işareti yazar.
+  - Liste projenin deposundaki `Code/cevrimler.csv` dosyasıdır; [ta73.com.tr](https://ta73.com.tr/telsiz-cevrimleri) sayfasından derlenmiştir. Yanlış ya da eksik bir çevrim görürseniz dosyayı GitHub'da düzeltin ya da bildirin.
+  - Saatler ve röleler değişebilir; çağrıdan önce düzenleyenin duyurusuna bakın.
+- **SWL** (sürüm 5.48): NETS'ten sonraki görünüm, kısa dalgadaki Türkçe yayınların günlük çizelgesidir. O an yayında olanlar sarıdır (`ON AIR`); satırda frekans, saatler (UTC ve Türkiye saati), metre bandı ve hedef bölge yazar. Liste depodaki `Code/yayinlar.csv` dosyasıdır; ilk içerik TRT'nin [Türkiye'nin Sesi Radyosu tablosudur](https://radyo.trt.net.tr/frekanslar). Çizelgeler mart ve ekim sonunda değişir; dönem bitince satırlar "old season" olarak işaretlenir.
+
+<img src="img/manual/ham-swl.png" width="240" alt="Kısa dalgada Türkçe yayınlar">
+
+<table><tr>
+<td align="center"><img src="img/manual/ham-contests.png" width="240" alt="Yarışma takvimi"><br>CONTESTS</td>
+<td align="center"><img src="img/manual/ham-nets.png" width="240" alt="Telsiz çevrimleri"><br>NETS</td>
+</tr></table>
 
 ### DX CLUSTER
 

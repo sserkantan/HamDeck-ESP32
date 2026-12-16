@@ -1,0 +1,21 @@
+name,days,time,duration_min,where,mode,tone,callsign,organizer,city,note,source
+Zonguldak Telsiz Çevrimi,1,21:00,30,145.725 MHz,FM,100.0,YM2KZ-R,TRAC Zonguldak Şubesi,Zonguldak,,TA73
+TRAC Karadeniz Ereğli Çevrimi,1,21:00,60,145.700 MHz,FM,88.5,YM2KJ-R,TRAC Karadeniz Ereğli Şubesi,Zonguldak,,TA73
+Eskişehir Telsiz Çevrimi,1,21:00,60,439.200 MHz -7.6,FM,88.5,YM2KF,TRAC Eskişehir Şubesi,Eskişehir,,TA73
+SAKRAD Telsiz Çevrimi,2,21:00,60,145.600 MHz,FM,82.5,YM2KY,SAKRAD,Sakarya,,TA73
+Gezen Telsizciler QST Bülteni,2,21:00,60,EchoLink GEZENTEL,EchoLink,,,Gezen Telsizciler Türkiye,,süre kaynakta yok: 60 dk varsayıldı,TA73
+ANTRAK Frekans Buluşması,3,20:00,60,145.775 MHz,FM,,YM2KA-R,ANTRAK,Ankara,,TA73
+Denizli Telsiz Çevrimi,3,20:30,60,439.250 MHz,FM,88.5,YM4KB,TRAC Denizli Şubesi,Denizli,,TA73
+İstanbul Tekstilkent Çevrimi,3,21:00,60,439.200 MHz,FM,88.5,YM1KSR,TRAC Sarıyer Şubesi,İstanbul,,TA73
+Gezen Telsizciler Türkiye Çevrimi,3,21:00,60,EchoLink GEZENTEL,EchoLink,,,Gezen Telsizciler Türkiye,,,TA73
+#APRSThursday,4,,1440,144.800 MHz APRS,APRS,,ANSRVR,APRSPH,,ANSRVR çağrısına "CQ HOTG" mesajı,TA73
+MERAT Telsiz Çevrimi,4,20:00,60,439.425 MHz,FM,88.5,YM5KSN,MERAT,Mersin,,TA73
+BAKTRAD Frekans Buluşması,4,21:00,60,145.600 MHz,FM,88.5,YM2KV-R,BAKTRAD,,,TA73
+Kapaklı Telsiz Çevrimi,4,21:00,60,439.4125 MHz,FM,67.0,YM1KPL-R,TRAC Kapaklı,Tekirdağ,,TA73
+Kadıköy Telsiz Çevrimi,4,21:00,60,röle her hafta değişir,FM,88.5,YM2KK,TRAC Kadıköy Şubesi,İstanbul,frekans için düzenleyenin duyurusuna bakın,TA73
+TRAC Bursa Şubesi Çevrimi,4,21:00,30,439.2125 MHz,FM,,,TRAC Bursa Şubesi,Bursa,,TA73
+APRS Türkiye Çevrimi,5,,1440,144.800 MHz APRS,APRS,,YM2KDZ,DARD,,çağrı işaretine ad / konum / mesaj gönderilir,TA73
+Dünya Geneli Check-in Çevrimi,6,19:00,60,DMR BM TG91,DMR,,,Worldwide Check-in,,,TA73
+GÜCUMRAD Telsiz Çevrimi,6,21:00,60,145.6875 MHz,FM,107.2,YM2KDC,GÜCUMRAD,,,TA73
+DMR Türkiye Çevrimi,7,19:00,60,DMR TG28600,DMR,,,DMR Türkiye,,,TA73
+Düzce Telsiz Çevrimi,7,21:00,60,145.750 MHz,FM,82.5,YM2KDZ-R,DARD,Düzce,,TA73

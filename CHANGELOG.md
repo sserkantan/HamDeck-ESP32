@@ -2,6 +2,41 @@
 
 Yeni sürümler üstte. Sürüm numarası cihazda HOME ekranının altında (ve HOME > SETTINGS > SYS INFO sayfasında) yazar.
 
+## 5.48.0
+- **Şu an Türkçe yayında (CONTESTS sayfasında SWL görünümü):** kısa dalgadaki Türkçe yayınların günlük çizelgesi. O an yayında olanlar sarı ve üstte (`ON AIR, 1h 29m left`), ötekiler başlamasına kalan süreyle. Satırda frekans, istasyon, saatler (UTC ve Türkiye saati), metre bandı ve hedef bölge. Görünüm düğmesi sırayla dolaşır: CONTESTS, NETS, SWL.
+- **Veri projenin kendi deposunda:** `Code/yayinlar.csv`. İlk içerik TRT'nin [frekanslar sayfasındaki](https://radyo.trt.net.tr/frekanslar) Türkiye'nin Sesi Radyosu tablosu: 25.10.2026 - 28.03.2027 dönemi, yedi Türkçe yayın. Cihaz TRT'ye gitmez; dosyayı kendi depomuzdan, yalnızca SWL açıkken ve 24 saatte bir indirir.
+- **Dönem denetimi:** kısa dalga çizelgeleri yılda iki kez değişir. Her satırda dönemin başı ve sonu yazar; dönem bitince satırlar "old season" diye soluklaşır ve sayfa uyarır. Otomatik denetim (`scripts/validate_yayinlar.py`) dosyanın biçimini sınar ve dönemi bitmiş satırlar için uyarı verir.
+- **Sınırları:** TRT'nin tablosunda saat dilimi yazmıyor; Türkiye saati sayıldı (bilinen UTC çizelgesiyle uyuşuyor, yine de bir yayını dinleyerek doğrulayın). Orta dalga yok: TRT'nin sayfasında orta dalga frekansı yer almıyor. Başka ülkelerin Türkçe yayınları için kullanmayı düşündüğüm EiBi listesi okunamadı; güvenilir bir kaynak gösterirseniz dosyaya eklenir.
+- "Tamamen çevrimdışı" yapılmadı: gömülü tablo altı ayda bir eskirdi. Dosya bir kez indirildikten sonra hesap cihazda yapılır.
+- Simülasyon: 1806 denetim geçti (18'i yeni), iki koşu birebir aynı. Kartta denenmedi.
+
+## 5.47.0
+- **Son depremler (HAM RADIO > QUAKES):** HAM RADIO menüsünde HOME'un solundaki yeni düğme. Son 24 saatin M3.0 ve üstü depremleri, yeniden eskiye: büyüklük, yer, saat (UTC), size uzaklık ve yön, derinlik. M4 ve üstü sarı, M5 ve üstü kırmızı. **EMERGENCY** düğmesi tek dokunuşla acil durum frekansları sayfasına geçer.
+- **Deprem uyarısı (ALERT, varsayılan açık):** cihaz listeyi arka planda 5 dakikada bir yeniler (veri tasarrufunda 15 dakikada bir). Son 30 dakikada olmuş bir deprem M4.0 ve üstüyse, ya da M3.0 ve üstü olup size 100 km'den yakınsa: ses çalar, ekran uyanır, HOME ya da saat ekranındaysanız deprem sayfası açılır. Bir saat boyunca HOME'un alt satırında yazar ve QUAKES düğmesi yanar. Aynı deprem bir kez bildirilir; ses sessiz saatlere uyar. ALERT kapatılırsa arka planda istek yapılmaz, liste yalnızca sayfa açıkken yenilenir.
+- **Bu bir erken uyarı değildir:** veri depremden dakikalar sonra yayımlanır. Cihaz sarsıntıyı önceden bildiremez.
+- **Kaynak: AFAD** deprem veri servisi (resmî, anahtarsız). Cevabın biçimi 2026-12-15'te gerçek cevaptan okundu. **Doğrulanmayan nokta:** cevaptaki saatte saat dilimi yazmıyor; UTC sayıldı. Kartta sayfadaki saati AFAD'ın sitesiyle karşılaştırın; üç saat kayıksa bildirin.
+- **Kandilli eklenmedi:** istenmişti, ama sayfası okunamadı (site otomatik erişim kurallarını vermedi); koşulu ve bugünkü biçimi görülmeden eklenmedi.
+- Simülasyon: 1788 denetim geçti (26'sı yeni), iki koşu birebir aynı. Kartta denenmedi.
+
+## 5.46.0
+- **Saat haritasında ISS (STATION CLOCK):** gece-gündüz haritasında ISS'in şimdiki yeri ve önündeki bir turluk yer izi (kesik mavi çizgi). ISS ufkunuzun üstündeyse simge sarı olur. Uydu öğeleri SATELLITES için indirilenlerdir; bunun için ek indirme yapılmaz, öğe yoksa çizilmez.
+- **Günün bilgisi şeridi:** saat ekranında güneş satırının altında tek satır; saatte bir değişir (Q kodları, fonetik alfabe, anten formülleri, rapor, işletme, bantlar, güvenlik: 42 satır, tamamen çevrimdışı). AUTO CYCLE saat ekranını gösterdiği için döngüde de görünür.
+- **Hatırlatma:** tek sayılı dakikalarda şerit, varsa hatırlatmaya döner (sarı): süren çevrim, bir saat içinde başlayacak çevrim, süren yarışma ya da 24 saat içinde başlayacak yarışma. Yalnızca eldeki listelerden çalışır; CONTESTS sayfasını o gün açmadıysanız hatırlatma olmaz (kendiliğinden indirme yok).
+- **Yapılmayan:** PROPAGATION sayfasına bant özeti. Sayfa zaten sekiz HF bandının gündüz ve gece durumunu gösteriyor.
+- Simülasyon: 1762 denetim geçti (17'si yeni), iki koşu birebir aynı. Kartta denenmedi.
+
+## 5.45.0
+- **Türkiye telsiz çevrimleri (CONTESTS sayfasında NETS düğmesi):** haftalık çevrimler, sıradaki oturuma göre sıralı. Süren çevrim sarı ve üstte (`NOW, 40min left`), gelecekler başlamasına kalan süreyle. Her satırda gün, saat (Türkiye saati), süre, frekans ya da röle, ton ve çağrı işareti. Bir çevrim sürerken HAM RADIO menüsündeki CONTESTS düğmesi yanar (liste indirilmişse).
+- **Veri projenin kendi deposunda:** `Code/cevrimler.csv` (20 çevrim). Liste [ta73.com.tr/telsiz-cevrimleri](https://ta73.com.tr/telsiz-cevrimleri) sayfasından 2026-12-15'te elle derlendi; cihaz o siteye gitmez. Düzeltme ve ekleme GitHub'dan yapılır; otomatik denetim dosyanın biçimini sınar (`scripts/validate_cevrimler.py`). Dosya yalnızca NETS görünümü açıkken ve 24 saatten eskiyse indirilir.
+- Çevrim saatleri ve röleleri değişebilir (Kadıköy çevriminin rölesi her hafta değişiyor); çağrıdan önce düzenleyenin duyurusuna bakın. Bir çevrimin süresi kaynakta yoktu, 60 dakika varsayıldı (dosyada notlu).
+- Simülasyon: 1745 denetim geçti (26'sı yeni), iki koşu birebir aynı. Kartta denenmedi.
+
+## 5.44.0
+- **Yarışma takvimi (HAM RADIO > CONTESTS):** süren ve yaklaşan yarışmalar, yaklaşık bir haftalık. Süren yarışmalar sarı ve üstte (`NOW, 3h 20m left`), gelecekler başlama sırasıyla (`in 1d 5h`); her satırda başlangıç ve bitiş (UTC), birden çok oturum varsa sayısı. PAGE ile sayfa değişir. Bir yarışma sürerken HAM RADIO menüsündeki CONTESTS düğmesi yanar (liste indirilmişse).
+- **Kaynak: WA7BNM Contest Calendar** RSS akışı; sayfada adı ve adresi yazar. Yük en azda: yalnızca sayfa açıkken ve eldeki liste 12 saatten eskiyse istenir; UPDATE en çok saatte bir; sayfa kapalıyken hiç istenmez. Liste kalıcı değildir.
+- **Kullanım koşulu notu:** sitenin koşulu otomatik erişimi, saydığı kullanımlar dışında yazılı izne bağlıyor; RSS için saydığı kullanım kulüp ve kâr amacı gütmeyen web siteleri. Bir cihazın okuması koşulda açıkça yer almıyor; özellik proje sahibinin kararıyla açıldı. `63_yarismalar.ino` içinde `CONTEST_RSS_ALLOWED 0` ile kapatılır. Bruce Horn'dan (WA7BNM) izin istemek hâlâ doğru adım.
+- Simülasyon: 1719 denetim geçti (29'u yeni), iki koşu birebir aynı. Akışın biçimi 2026-12-15'te gerçek akıştan okundu; kartta denenmedi.
+
 ## 5.43.0
 - **Sondanın ölçümleri:** balon sayfasında yeni **AIR** satırı: sıcaklık, nem, basınç ve pil gerilimi (lokatör POSITION satırına taşındı). Listeden (UPDATE) ve canlı akıştan gelir; her sonda hepsini göndermez.
 - **Hava profili ve kanallaşma göstergesi (GRAPH açıkken grafiğe dokunun: AIR PROFILE):** izlenen sondanın 6000 m altındaki sıcaklık ve nem ölçümleri 50 m'lik katmanlarda toplanır (yükselirken de alçalırken de). Solda sıcaklık ve çiy noktası, sağda M eğrisi çizilir. M'nin yükseklikle azaldığı katman **kanal (duct)** olarak bildirilir: tabanı, tavanı ve gücü (dM). Kanal yoksa en dik gradyan yazılır (standart hava yaklaşık -40 N/km; -79'dan dik olan `STEEP GRADIENT`; kanal -157'nin altıdır). Basınç göndermeyen sondada standart atmosfer basıncı kullanılır ve sayfada belirtilir.

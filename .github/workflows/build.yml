@@ -24,6 +24,12 @@ jobs:
       - name: Validate Code/repeaters.csv
         run: python3 scripts/validate_repeaters.py
 
+      - name: Validate Code/cevrimler.csv
+        run: python3 scripts/validate_cevrimler.py
+
+      - name: Validate Code/yayinlar.csv
+        run: python3 scripts/validate_yayinlar.py
+
   build-firmware:
     name: Compile EVBoard_AirRadar (${{ matrix.profile }})
     runs-on: ubuntu-latest

@@ -591,6 +591,9 @@ The 18 NCDXF/IARU beacons, each with its distance and bearing from you. Every be
 <td align="center"><img src="img/manual/ham-beacons.png" width="240" alt="Beacons"><br>BEACONS</td>
 </tr></table>
 
+- **ISS and the tip of the hour** (version 5.46): the map shows where the ISS is and the ground track of its next orbit (if orbit data came from the SATELLITES pages); the symbol is yellow while the ISS is above your horizon. The strip below the sun line shows a short tip that changes every hour; in odd minutes it reminds you of a running or coming net or contest, if there is one (from the lists downloaded on the CONTESTS page).
+
+
 ### BAND PLAN
 
 Plans for 15 bands:
@@ -896,6 +899,39 @@ HOME > HAM RADIO > EMERGENCY. Emergency and disaster radio frequency reference i
   - Source: Republic of Turkey Ministry of Health. TX and RX are as seen by the agency radio. These are not amateur frequencies; use them for listening reference only.
 - **IARU / INTL:** IARU Region 1 HF Centres of Activity (`3760 / 7110 / 14300 / 18160 / 21360 kHz`), amateur VHF/UHF calling frequencies (`145.500 / 433.500 MHz`), Marine Ch 16 (`156.800 MHz`) and Aviation Distress (`121.500 MHz`).
 - Check current regulations and official sources for changes before relying on them.
+
+### QUAKES (earthquakes)
+
+The **QUAKES** button to the left of HOME in the HAM RADIO menu opens the recent earthquakes (version 5.47): M3.0 and above of the last 24 hours, newest on top.
+
+- A row gives the magnitude and the place; below it the time (UTC), distance and direction from you, and the depth. M4 and above are yellow, M5 and above red.
+- **ALERT ON** (default): the device refreshes the list in the background every 5 minutes. For an earthquake of the last 30 minutes that is M4.0 or above, or M3.0 or above and within 100 km of you, it sounds, wakes the screen and (from HOME or the clock) opens this page. For an hour the bottom line of HOME says so. **ALERT OFF** also stops the background requests.
+- **EMERGENCY** goes to the [emergency frequencies](#emergency) page with one tap. **UPDATE** refreshes the list (at most once a minute).
+- **This is not an early warning:** the data arrives minutes after the earthquake. Source: [AFAD](https://deprem.afad.gov.tr).
+
+<img src="img/manual/ham-quakes.png" width="240" alt="Recent earthquakes">
+
+### CONTESTS
+
+The **CONTESTS** button to the right of HOME in the HAM RADIO menu opens the contest calendar (version 5.44): the running and coming contests of about a week.
+
+- Running contests are yellow and on top, with the time left on the right (`NOW, 3h 20m left`). Coming contests follow by start time (`in 1d 5h`).
+- Each row gives the start and the end; **times are UTC**. For a contest with several sessions the next session and the number of sessions are shown.
+- **PAGE** turns the page. **UPDATE** refreshes the list (at most once an hour).
+- With a list loaded, the CONTESTS button in the menu is lit while a contest is running.
+- Source: [WA7BNM Contest Calendar](https://www.contestcalendar.com). The list is downloaded only while this page is open and the list is older than 12 hours; it is lost when the device restarts. See the source's site for rules and details.
+
+- **NETS** (version 5.45): switches to the weekly nets in Turkey; **CONTESTS** switches back. Nets are ordered by their next session; a running net is yellow. A row gives the day, the time (**Turkey time**), the length, the frequency or repeater, the tone and the callsign.
+  - The list is the file `Code/cevrimler.csv` in the project's repository, compiled from [ta73.com.tr](https://ta73.com.tr/telsiz-cevrimleri). If a net is wrong or missing, correct the file on GitHub or report it.
+  - Times and repeaters change; check the organiser's announcement before you call.
+- **SWL** (version 5.48): the view after NETS is the daily schedule of Turkish-language broadcasts on shortwave. Those on the air now are yellow (`ON AIR`); a row gives the frequency, the times (UTC and Turkey time), the metre band and the target area. The list is `Code/yayinlar.csv` in the repository; its first content is TRT's [Voice of Türkiye table](https://radyo.trt.net.tr/frekanslar). Schedules change at the end of March and October; once a season is over its rows are marked "old season".
+
+<img src="img/manual/ham-swl.png" width="240" alt="Turkish broadcasts on shortwave">
+
+<table><tr>
+<td align="center"><img src="img/manual/ham-contests.png" width="240" alt="Contest calendar"><br>CONTESTS</td>
+<td align="center"><img src="img/manual/ham-nets.png" width="240" alt="Nets in Turkey"><br>NETS</td>
+</tr></table>
 
 ### DX CLUSTER
 
