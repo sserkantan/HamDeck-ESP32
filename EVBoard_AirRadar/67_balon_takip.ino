@@ -89,8 +89,9 @@ static int      stHistN = 0;
 static uint32_t stHistGapS = ST_HIST_GAP_S;
 static char     stHistSerial[12] = "";                  // geçmiş ve rüzgâr profili hangi balonun
 static double   stHistHomeLat = 0, stHistHomeLon = 0;   // xe, yn hangi ev konumuna göre hesaplandı
-static float    stWe[ST_LAYERS], stWn[ST_LAYERS];       // katmanın rüzgârı (m/sn; doğuya, kuzeye): ölçümlerin ortalaması
-static uint16_t stWc[ST_LAYERS];                        // katmandaki ölçüm sayısı (0: ölçülmedi)
+static float* stWe = nullptr;       // katmanın rüzgârı (m/sn; doğuya, kuzeye): ölçümlerin ortalaması
+static float* stWn = nullptr;   // 5.52: PSRAM (memInit)
+static uint16_t* stWc = nullptr;                        // katmandaki ölçüm sayısı (0: ölçülmedi)
 static float    stSinkSl = NAN;                         // deniz düzeyine indirgenmiş alçalma hızı (m/sn), yumuşatılmış
 static bool     stBurst = false;                        // yükselirken izlendi ve patladığı görüldü
 static float    stTopLat = NAN, stTopLon = NAN, stTopXe = 0, stTopYn = 0;        // en yüksek noktanın yeri
@@ -646,7 +647,7 @@ static void spService(uint32_t now) {
     }
     stDirty = true;
   }
-  if (spBusy && now - spAskMs > 90000UL) {              // (görev hiç çalışamadı)
+  if (spBusy && (int32_t)(now - spAskMs) > 90000) {     // (görev hiç çalışamadı) 5.52.1: işaretli; spAskMs aynı turda now'dan sonra yazılabilir
     spBusy = false;
     sondePredJob = false;
     spHttp = -1;
@@ -1095,9 +1096,9 @@ static void stStart() {
   snprintf(stHistSerial, sizeof(stHistSerial), "%s", stSerial);
   stHistHomeLat = homeLat;
   stHistHomeLon = homeLon;
-  memset(stWc, 0, sizeof(stWc));
-  memset(stWe, 0, sizeof(stWe));
-  memset(stWn, 0, sizeof(stWn));
+  memset(stWc, 0, (sizeof(uint16_t) * (ST_LAYERS)));
+  memset(stWe, 0, (sizeof(float) * (ST_LAYERS)));
+  memset(stWn, 0, (sizeof(float) * (ST_LAYERS)));
   if (stAir == nullptr) stAir = (StAir*)ps_malloc(sizeof(StAir));
   if (stAir != nullptr) memset(stAir, 0, sizeof(StAir));       // hava profili baştan (eski sonuç sdUnix'e kadar geçerli kalır)
   sdDirty = false;
@@ -1905,4 +1906,13 @@ static void sondeTrackTap(int x, int y) {
     else { stStop(false); stStart(); }
     drawSondeTrack();
   }
+}
+
+
+// ---- 5.52: bu dosyanın büyük tabloları PSRAM'de durur (iç RAM Wi-Fi ve TLS'e kalsın). setup()'ın başında çağrılır;
+// sizeof(tablo) işaretçi boyu verir: boy için sizeof(Tip) * ADET yazın.
+static void memInit_67_balon_takip() {
+  stWe = (float*)memTab((sizeof(float) * (ST_LAYERS)));
+  stWn = (float*)memTab((sizeof(float) * (ST_LAYERS)));
+  stWc = (uint16_t*)memTab((sizeof(uint16_t) * (ST_LAYERS)));
 }

@@ -32,7 +32,7 @@ const int PX_LIST_Y = 298, PX_LIST_DY = 20;
 
 struct PxTrack { char call[10]; float km; uint32_t seen, alerted; };
 struct PxLogRec { char call[10]; float km, brg, kmh; uint32_t unix; };
-static PxTrack  pxTr[PX_TRACK];
+static PxTrack* pxTr = nullptr;   // 5.52: PSRAM (memInit)
 static int      pxTrN = 0;
 static PxLogRec pxLog[PX_LOG];                            // en yenisi başta
 static int      pxLogN = 0;
@@ -269,4 +269,12 @@ static void proxTap(int x, int y) {
   selStation = stations[si];
   stationFromList = false;
   showScreen(SCR_STATION);
+}
+
+
+// ---- 5.52: bu dosyanın büyük tabloları PSRAM'de durur (iç RAM Wi-Fi ve TLS'e kalsın). setup()'ın başında çağrılır;
+// sizeof(tablo) işaretçi boyu verir: boy için sizeof(Tip) * ADET yazın.
+static void memInit_77_yakinlik() {
+  static_assert(std::is_trivially_copyable<PxTrack>::value, "PxTrack PSRAM'e sifirlanarak konur");
+  pxTr = (PxTrack*)memTab((sizeof(PxTrack) * (PX_TRACK)));
 }

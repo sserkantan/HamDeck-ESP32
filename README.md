@@ -9,7 +9,7 @@
   <sub><a href="https://www.e-komponent.com/esp32-s3-lcd-ev-board">Türkiye'de satış: e-komponent</a></sub>
 </p>
 
-**v5.51.1** · [English](README.en.md) · [Kullanım kılavuzu](docs/KULLANIM.md) · [Sürüm geçmişi](CHANGELOG.md)
+**v5.52.1** · [English](README.en.md) · [Kullanım kılavuzu](docs/KULLANIM.md) · [Sürüm geçmişi](CHANGELOG.md)
 
 ## Tarayıcıda deneyin
 
@@ -252,6 +252,7 @@ Board olarak "ESP32 Dev Module" seçilirse derleme `Bus_RGB` hatasıyla durur; S
   pio run -e sub2   # ya da -e sub3
   ```
 - **GitHub Actions CI (`.github/workflows/build.yml`):** her push/PR'da `sub2` ve `sub3` profillerini derler ve `Code/repeaters.csv` doğrulamasını çalıştırır.
+- **İç RAM bütçesi (`scripts/check_ram_budget.py`):** otomatik derleme, sabit değişkenlerin toplamını (`Global variables use`) `scripts/bellek_butcesi.txt` içindeki sınırla karşılaştırır; aşılırsa derleme başarısız olur. Büyük tablolar PSRAM'de tutulur (sürüm 5.52).
 - **Röle listesi doğrulama (`scripts/validate_repeaters.py`):**
   ```bash
   python3 scripts/validate_repeaters.py
@@ -340,7 +341,7 @@ Bu proje aşağıdaki servislerin verisini kullanır. Her birinin kendi kullanı
 
 ## Nasıl sınandı
 
-Kod, donanımı ve ağ servislerini taklit eden bir bilgisayar simülasyonunda çalıştırıldı: 5.51.1'de 1960 denetimin tamamı geçti (dokunmatik akışlar, kayıt dosyaları ve elektrik kesintisinden kurtarma, CW / DTMF / SSTV çözücüleri, AMBE+2 çözücünün bilgisayardaki referans çözümle karşılaştırılması, web paneli). 5.30.0'a kadar ESP32-S3 araç zinciriyle (kart paketi 4.0.0, Arduino IDE'nin otomatik prototip kuralıyla) yerelde de hatasız derlendi; 5.31.0'dan bu yana derlemeyi yalnızca GitHub Actions yapar. 5.31 arkadaş uyarısı, 5.32 hava durumu, 5.33 yaklaşma alarmı, 5.34 X-ışını / iyonosonda ve 5.35 DX CLUSTER ekleri (yeni ülke işareti, yorum sözcüğü) 2026-12-14'te kartta denendi ve çalıştığı görüldü. **5.35.1 ALL VIEW düzeltmesi, 5.36 açılış listesi / ayrıntı sayfası, 5.37–5.38 açılışlardaki istasyon yerleri (APRS-IS süzgeci) ve 5.39–5.40 planörler / balonlar / balon izleme (OGN, SondeHub; gerçek sunucularla denenmedi) yalnızca simülasyonda sınandı; APRS RF çözücü gerçek telsiz sesiyle henüz denenemedi.** APRS paket çözücü `aprslib`, uydu yörünge hesabı `sgp4` ve `skyfield` ile karşılaştırıldı; röle listesi `scripts/validate_repeaters.py` ile denetlendi. 5.19.1'e kadarki özellikler ESP32-S3 EV Board v1.5 kartta doğrulandı. 5.22.0 sürümü SUB2 (480×480) kartta denendi (2026-12-09): eski kayıtların açılması, bölünen modüller, VHF DX, APRS RF çözücü ve 5.20.1 düzeltmeleri. **5.23 tema ve sayfa döngüsü ile 5.24 kutulu menüler ve 5.25 yayılım özeti / Ay sayfası yalnızca simülasyonda sınandı. SUB3 (800×480) dokunmatik desteği yalnızca derlendi; hiçbir kartta denenmedi.** GitHub Actions her gönderimde kodu `arduino-cli` ile SUB2 ve SUB3 için derler.
+Kod, donanımı ve ağ servislerini taklit eden bir bilgisayar simülasyonunda çalıştırıldı: 5.52.1'de 1971 denetimin tamamı geçti (dokunmatik akışlar, kayıt dosyaları ve elektrik kesintisinden kurtarma, CW / DTMF / SSTV çözücüleri, AMBE+2 çözücünün bilgisayardaki referans çözümle karşılaştırılması, web paneli). 5.30.0'a kadar ESP32-S3 araç zinciriyle (kart paketi 4.0.0, Arduino IDE'nin otomatik prototip kuralıyla) yerelde de hatasız derlendi; 5.31.0'dan bu yana derlemeyi yalnızca GitHub Actions yapar. 5.31 arkadaş uyarısı, 5.32 hava durumu, 5.33 yaklaşma alarmı, 5.34 X-ışını / iyonosonda ve 5.35 DX CLUSTER ekleri (yeni ülke işareti, yorum sözcüğü) 2026-12-14'te kartta denendi ve çalıştığı görüldü. **5.35.1 ALL VIEW düzeltmesi, 5.36 açılış listesi / ayrıntı sayfası, 5.37–5.38 açılışlardaki istasyon yerleri (APRS-IS süzgeci) ve 5.39–5.40 planörler / balonlar / balon izleme (OGN, SondeHub; gerçek sunucularla denenmedi) yalnızca simülasyonda sınandı; APRS RF çözücü gerçek telsiz sesiyle henüz denenemedi.** APRS paket çözücü `aprslib`, uydu yörünge hesabı `sgp4` ve `skyfield` ile karşılaştırıldı; röle listesi `scripts/validate_repeaters.py` ile denetlendi. 5.19.1'e kadarki özellikler ESP32-S3 EV Board v1.5 kartta doğrulandı. 5.22.0 sürümü SUB2 (480×480) kartta denendi (2026-12-09): eski kayıtların açılması, bölünen modüller, VHF DX, APRS RF çözücü ve 5.20.1 düzeltmeleri. **5.23 tema ve sayfa döngüsü ile 5.24 kutulu menüler ve 5.25 yayılım özeti / Ay sayfası yalnızca simülasyonda sınandı. SUB3 (800×480) dokunmatik desteği yalnızca derlendi; hiçbir kartta denenmedi.** GitHub Actions her gönderimde kodu `arduino-cli` ile SUB2 ve SUB3 için derler.
 
 ## Yapılması planlananlar
 

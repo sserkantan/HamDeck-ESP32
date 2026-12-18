@@ -63,20 +63,24 @@ jobs:
 
       - name: Compile sketch (${{ matrix.profile }})
         run: |
+          set -o pipefail   # tee derleme hatasını gizlemesin
           if [ -n "${{ matrix.extra_flags }}" ]; then
             arduino-cli compile \
               --profile "${{ matrix.profile }}" \
               --build-property "compiler.cpp.extra_flags=${{ matrix.extra_flags }}" \
               --warnings default \
               --output-dir "build/${{ matrix.profile }}" \
-              EVBoard_AirRadar
+              EVBoard_AirRadar 2>&1 | tee "compile-${{ matrix.profile }}.log"
           else
             arduino-cli compile \
               --profile "${{ matrix.profile }}" \
               --warnings default \
               --output-dir "build/${{ matrix.profile }}" \
-              EVBoard_AirRadar
+              EVBoard_AirRadar 2>&1 | tee "compile-${{ matrix.profile }}.log"
           fi
+
+      - name: Internal RAM budget (${{ matrix.profile }})
+        run: python3 scripts/check_ram_budget.py "compile-${{ matrix.profile }}.log" scripts/bellek_butcesi.txt
 
       - name: Upload compiled firmware artifacts
         uses: actions/upload-artifact@v4

@@ -344,9 +344,10 @@ static void sstvService(uint32_t now) {
 }
 
 
+static uint16_t* mt2_line = nullptr;   // 5.52: aşağıdaki işlevin line[SSTV_W] tamponu, PSRAM'de
 static void drawSstvRows() {
   if (screen != SCR_HAM_SSTV || sstvImg == nullptr) return;
-  static uint16_t line[SSTV_W];                         // ekran belleği baytları ters sırada ister (swap565)
+  uint16_t* const line = mt2_line;                         // ekran belleği baytları ters sırada ister (swap565)
   while (sstvDrawn < sstvRows) {
     const uint16_t* src = &sstvImg[sstvDrawn * SSTV_W];
     for (int x = 0; x < SSTV_W; x++) line[x] = (uint16_t)((src[x] >> 8) | (src[x] << 8));
@@ -1211,6 +1212,7 @@ static void sstvGalTap(int x, int y) {
   }
 }
 
+static uint16_t* mt3_line = nullptr;   // 5.52: aşağıdaki işlevin line[SSTV_W] tamponu, PSRAM'de
 static void drawSstvView() {
   char buf[80], tm[20];
   if (sstvViewIdx < 0 || sstvViewIdx >= sstvItemN) { showScreen(SCR_SSTV_GAL); return; }
@@ -1218,7 +1220,7 @@ static void drawSstvView() {
   snprintf(buf, sizeof(buf), "%s PICTURE #%lu", it.kind == SSTV_K_RX ? "RECEIVED" : "TO SEND", (unsigned long)it.id);
   uiTitle(buf);
   if (sstvTxImg == nullptr) sstvTxImg = (uint16_t*)ps_malloc(sizeof(uint16_t) * SSTV_W * SSTV_H);     // (gönderme belleği ara bellek olarak)
-  static uint16_t line[SSTV_W];
+  uint16_t* const line = mt3_line;   // 5.52: PSRAM (memInit)
   if (sstvTxImg && !sstvTxOn && !sstvTxBusy && sstvGalRead(it.id, sstvTxImg)) {
     for (int y = 0; y < SSTV_H; y++) {
       for (int x = 0; x < SSTV_W; x++) { const uint16_t v = sstvTxImg[y * SSTV_W + x]; line[x] = (uint16_t)((v >> 8) | (v << 8)); }
@@ -1278,9 +1280,10 @@ static void sstvCompactBtn(int x, int y, int w, int h, const char* label, bool a
   lcd.drawString(label, x + w / 2, y + h / 2);
 }
 
+static uint16_t* mt4_line = nullptr;   // 5.52: aşağıdaki işlevin line[SSTV_W] tamponu, PSRAM'de
 static void drawSstvSendPreview() {
   if (!sstvTxPrepare(true)) return;
-  static uint16_t line[SSTV_W];
+  uint16_t* const line = mt4_line;   // 5.52: PSRAM (memInit)
   for (int y = 0; y < SSTV_H; y++) {
     for (int x = 0; x < SSTV_W; x++) { const uint16_t v = sstvTxImg[y * SSTV_W + x]; line[x] = (uint16_t)((v >> 8) | (v << 8)); }
     lcd.pushImage(SSTV_X, SSTV_Y + y, SSTV_W, 1, line);
@@ -1403,6 +1406,8 @@ static void sstvRxSave() {
 }
 
 // Web: galeri resmini BMP (24 bit, alttan üste) olarak yollar; th: 80 x 64 küçük resim
+static uint16_t* mt5_src = nullptr;   // 5.52: aşağıdaki işlevin src[SSTV_W] tamponu, PSRAM'de
+static uint8_t* mt6_row = nullptr;   // 5.52: aşağıdaki işlevin row[SSTV_W * 3] tamponu, PSRAM'de
 static bool sstvWebBmp(WiFiClient& c, uint32_t id, bool thumb, bool headOnly) {
   const int gi = sstvGalFind(id);
   if (gi < 0 || !meshFsReady()) return false;
@@ -1432,8 +1437,8 @@ static bool sstvWebBmp(WiFiClient& c, uint32_t id, bool thumb, bool headOnly) {
   bool ok = webWriteAll(c, (const uint8_t*)head, hnLen);
   if (ok && !headOnly) {
     ok = webWriteAll(c, hd, 54);
-    static uint16_t src[SSTV_W];
-    static uint8_t row[SSTV_W * 3];
+    uint16_t* const src = mt5_src;   // 5.52: PSRAM (memInit)
+    uint8_t* const row = mt6_row;   // 5.52: PSRAM (memInit)
     for (int r = h - 1; r >= 0 && ok; r--) {
       f.seek((uint32_t)r * (uint32_t)w * 2u);
       if (f.read((uint8_t*)src, (size_t)w * 2) != (size_t)w * 2) {             // 5.51.1: okunamayan satır siyaha boyanmaz;
@@ -1526,4 +1531,15 @@ static void tools2Tap(int x, int y) {
     drawHamMorseButtons();
     return;
   }
+}
+
+
+// ---- 5.52: bu dosyanın büyük tabloları PSRAM'de durur (iç RAM Wi-Fi ve TLS'e kalsın). setup()'ın başında çağrılır;
+// sizeof(tablo) işaretçi boyu verir: boy için sizeof(Tip) * ADET yazın.
+static void memInit_60_sstv() {
+  mt2_line = (uint16_t*)memTab((sizeof(uint16_t) * (SSTV_W)));
+  mt3_line = (uint16_t*)memTab((sizeof(uint16_t) * (SSTV_W)));
+  mt4_line = (uint16_t*)memTab((sizeof(uint16_t) * (SSTV_W)));
+  mt5_src = (uint16_t*)memTab((sizeof(uint16_t) * (SSTV_W)));
+  mt6_row = (uint8_t*)memTab((sizeof(uint8_t) * (SSTV_W * 3)));
 }

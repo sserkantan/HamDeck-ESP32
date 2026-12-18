@@ -42,7 +42,8 @@ struct IonoStn {
   float    km, brg, fof2, mufd, hmf2;                     // mufd / hmf2 yoksa NAN
   uint32_t unix;
 };
-static IonoStn  ionoStn[IONO_KEEP], ionoPendStn[IONO_KEEP];
+static IonoStn* ionoStn = nullptr;   // 5.52: PSRAM (memInit)
+static IonoStn* ionoPendStn = nullptr;   // 5.52: PSRAM (memInit)
 static int      ionoN = 0, ionoPendN = 0;                 // listedeki istasyon
 static int      ionoUsed = 0, ionoPendUsed = 0;           // ortalamaya giren (1500 km içinde)
 static int      ionoTotal = 0, ionoPendTotal = 0;         // dosyadaki kayıt
@@ -337,7 +338,7 @@ static void ionoService(uint32_t now) {
     ionoBusy = false;
     ionoHttp = ionoPendHttp;
     if (ionoPendHttp == 0) {
-      memcpy(ionoStn, ionoPendStn, sizeof(ionoStn));
+      memcpy(ionoStn, ionoPendStn, (sizeof(IonoStn) * (IONO_KEEP)));
       ionoN = ionoPendN;
       ionoUsed = ionoPendUsed;
       ionoTotal = ionoPendTotal;
@@ -377,4 +378,14 @@ static void ionoTap(int x, int y) {
     const uint32_t unix = (uint32_t)time(nullptr);
     if (ionoTriedUnix == 0 || unix - ionoTriedUnix >= 60) { ionoRequest(); drawIono(); }             // elle: dakikada en çok bir
   }
+}
+
+
+// ---- 5.52: bu dosyanın büyük tabloları PSRAM'de durur (iç RAM Wi-Fi ve TLS'e kalsın). setup()'ın başında çağrılır;
+// sizeof(tablo) işaretçi boyu verir: boy için sizeof(Tip) * ADET yazın.
+static void memInit_71_iyonosonda() {
+  static_assert(std::is_trivially_copyable<IonoStn>::value, "IonoStn PSRAM'e sifirlanarak konur");
+  ionoStn = (IonoStn*)memTab((sizeof(IonoStn) * (IONO_KEEP)));
+  static_assert(std::is_trivially_copyable<IonoStn>::value, "IonoStn PSRAM'e sifirlanarak konur");
+  ionoPendStn = (IonoStn*)memTab((sizeof(IonoStn) * (IONO_KEEP)));
 }

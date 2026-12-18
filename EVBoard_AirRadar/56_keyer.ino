@@ -252,10 +252,13 @@ static bool kyNextSeg() {
 
 // Ana döngüden: tamponda yer oldukça sıradaki sesi yazar; sayfadan çıkılınca ve süre dolunca durur
 static void kyService(uint32_t now) {
-  if (kyDelAsk >= 0 && now - kyDelAskMs > 3000) { kyDelAsk = -1; if (screen == SCR_KEYER) drawKeyer(); }
+  // 5.52.1: süreler işaretli hesaplanır. "now" döngünün başında alınır; dokunma aynı turda daha sonra işlenip
+  // kyStartMs = millis() yazdığında now, kyStartMs'ten birkaç ms KÜÇÜK kalır. İşaretsiz çıkarma bunu 49 güne
+  // çevirip gönderimi başladığı anda "TIME LIMIT" diye durduruyordu (kartta görüldü; simülatörde saat tur içinde ilerlemez).
+  if (kyDelAsk >= 0 && (int32_t)(now - kyDelAskMs) > 3000) { kyDelAsk = -1; if (screen == SCR_KEYER) drawKeyer(); }
   if (kyState == KY_IDLE) return;
   if (screen != SCR_KEYER) { kyStop("stopped: page closed"); return; }
-  if (now - kyStartMs > (kyState == KY_CW ? KY_CW_MAX_MS : KY_VOICE_MAX_MS)) { kyStop("STOPPED: TIME LIMIT"); drawKeyer(); return; }
+  if ((int32_t)(now - kyStartMs) > (int32_t)(kyState == KY_CW ? KY_CW_MAX_MS : KY_VOICE_MAX_MS)) { kyStop("STOPPED: TIME LIMIT"); drawKeyer(); return; }
   int16_t chunk[160];
   const float w = 2.0f * (float)M_PI * (float)MORSE_HZ[morseToneIdx] / AUDIO_RATE;
   for (int guard = 0; guard < 24; guard++) {              // tur başına en çok 0,24 s

@@ -32,7 +32,7 @@ static RfLink* rfl = nullptr;                             // PSRAM'de, ilk bağl
 static int     rflCount = 0;
 static bool    rflDirty = false;
 static uint32_t rflDrawMs = 0;
-static int16_t rflOrder[RFL_MAX];                         // listede gösterilen sıra (uzaktan yakına)
+static int16_t* rflOrder = nullptr;                         // listede gösterilen sıra (uzaktan yakına)
 static int     rflShown = 0, rflPage = 0;
 static char    rflFilter[10] = "";                        // yalnızca bu istasyonun bağlantıları
 
@@ -429,4 +429,11 @@ static void aprsStationRepeater() {
     lcd.setTextDatum(top_right);
     lcd.drawString(buf, 462, 120);
   }
+}
+
+
+// ---- 5.52: bu dosyanın büyük tabloları PSRAM'de durur (iç RAM Wi-Fi ve TLS'e kalsın). setup()'ın başında çağrılır;
+// sizeof(tablo) işaretçi boyu verir: boy için sizeof(Tip) * ADET yazın.
+static void memInit_72_rf_baglanti() {
+  rflOrder = (int16_t*)memTab((sizeof(int16_t) * (RFL_MAX)));
 }

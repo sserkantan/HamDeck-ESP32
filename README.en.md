@@ -9,7 +9,7 @@ A multi-mode ham radio and aviation display for the [ESP32-S3-LCD-EV-Board](http
   <sub><a href="https://www.e-komponent.com/esp32-s3-lcd-ev-board">Available in Turkey: e-komponent</a></sub>
 </p>
 
-**v5.51.1** · [Türkçe](README.md) · [User manual](docs/MANUAL.md) · [Changelog](CHANGELOG.md)
+**v5.52.1** · [Türkçe](README.md) · [User manual](docs/MANUAL.md) · [Changelog](CHANGELOG.md)
 
 ## Try it in your browser
 
@@ -252,6 +252,7 @@ If "ESP32 Dev Module" is selected the build stops with a `Bus_RGB` error; pick t
   pio run -e sub2   # or -e sub3
   ```
 - **GitHub Actions CI (`.github/workflows/build.yml`):** compiles both `sub2` and `sub3` profiles and validates `Code/repeaters.csv` on every push/PR.
+- **Internal RAM budget (`scripts/check_ram_budget.py`):** the automatic build compares the total of the static variables (`Global variables use`) with the limit in `scripts/bellek_butcesi.txt` and fails above it. Large tables are kept in PSRAM (version 5.52).
 - **Repeater list validator (`scripts/validate_repeaters.py`):**
   ```bash
   python3 scripts/validate_repeaters.py
@@ -340,7 +341,7 @@ This project uses data from the services below. Each has its own terms; followin
 
 ## How it was tested
 
-The code runs in a PC simulation that stands in for the hardware and the network services: in 5.51.1 all 1960 checks pass (touch flows, storage files and recovery after a power cut, the CW / DTMF / SSTV decoders, the AMBE+2 decoder against a reference decode made on the PC, the web panel). Up to 5.30.0 it was also compiled locally without errors with the ESP32-S3 toolchain (board package 4.0.0, with the Arduino IDE's automatic prototype rule); since 5.31.0 the code is compiled only by GitHub Actions. The 5.31 friend alert, the 5.32 weather page, the 5.33 proximity alert, the 5.34 X-ray / ionosonde pages and the 5.35 DX CLUSTER additions (new-country marks, comment words) were tried on the board on 2026-12-14 and worked. **The 5.35.1 ALL VIEW fix, the 5.36 openings list / details page, the 5.37–5.38 station places in openings (APRS-IS filter) and the 5.39–5.40 gliders / balloons / balloon following (OGN, SondeHub; not tried against the real servers) were tested only in simulation; the APRS RF decoder has not yet been tried with audio from a real radio.** The APRS packet parser was compared with `aprslib`, satellite orbits with `sgp4` and `skyfield`; the repeater list is checked with `scripts/validate_repeaters.py`. Features up to 5.19.1 were confirmed on an ESP32-S3 EV Board v1.5. Version 5.22.0 was tried on the SUB2 (480×480) board (2026-12-09): opening of older stored files, the split modules, VHF DX, the APRS RF decoder and the 5.20.1 fixes. **The 5.23 themes and page cycle the 5.24 tile menus and the 5.25 propagation overview / Moon page were tested only in simulation. SUB3 (800×480) touch support has only been compiled; it has not been tried on any board.** GitHub Actions compiles the code with `arduino-cli` for SUB2 and SUB3 on every push.
+The code runs in a PC simulation that stands in for the hardware and the network services: in 5.52.1 all 1971 checks pass (touch flows, storage files and recovery after a power cut, the CW / DTMF / SSTV decoders, the AMBE+2 decoder against a reference decode made on the PC, the web panel). Up to 5.30.0 it was also compiled locally without errors with the ESP32-S3 toolchain (board package 4.0.0, with the Arduino IDE's automatic prototype rule); since 5.31.0 the code is compiled only by GitHub Actions. The 5.31 friend alert, the 5.32 weather page, the 5.33 proximity alert, the 5.34 X-ray / ionosonde pages and the 5.35 DX CLUSTER additions (new-country marks, comment words) were tried on the board on 2026-12-14 and worked. **The 5.35.1 ALL VIEW fix, the 5.36 openings list / details page, the 5.37–5.38 station places in openings (APRS-IS filter) and the 5.39–5.40 gliders / balloons / balloon following (OGN, SondeHub; not tried against the real servers) were tested only in simulation; the APRS RF decoder has not yet been tried with audio from a real radio.** The APRS packet parser was compared with `aprslib`, satellite orbits with `sgp4` and `skyfield`; the repeater list is checked with `scripts/validate_repeaters.py`. Features up to 5.19.1 were confirmed on an ESP32-S3 EV Board v1.5. Version 5.22.0 was tried on the SUB2 (480×480) board (2026-12-09): opening of older stored files, the split modules, VHF DX, the APRS RF decoder and the 5.20.1 fixes. **The 5.23 themes and page cycle the 5.24 tile menus and the 5.25 propagation overview / Moon page were tested only in simulation. SUB3 (800×480) touch support has only been compiled; it has not been tried on any board.** GitHub Actions compiles the code with `arduino-cli` for SUB2 and SUB3 on every push.
 
 ## Planned
 

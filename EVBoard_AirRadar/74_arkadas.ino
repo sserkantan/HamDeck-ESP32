@@ -35,7 +35,7 @@ struct FriendRec {
   bool     hasPos;
   uint8_t  via;
 };
-static FriendRec friends[FR_MAX];
+static FriendRec* friends = nullptr;   // 5.52: PSRAM (memInit)
 static int      friendN = 0;
 static uint8_t  friendAlert = FRA_SOUND;
 static bool     friendLoaded = false;
@@ -56,7 +56,7 @@ static void friendLoad() {
   friendAlert = pf.getUChar("fral", FRA_SOUND);
   pf.end();
   if (friendAlert > FRA_SILENT) friendAlert = FRA_SOUND;
-  memset(friends, 0, sizeof(friends));
+  memset(friends, 0, (sizeof(FriendRec) * (FR_MAX)));
   friendN = 0;
   char* save = nullptr;
   for (char* t = strtok_r(s, ",", &save); t && friendN < FR_MAX; t = strtok_r(nullptr, ",", &save)) {
@@ -94,7 +94,7 @@ static void friendSetAll(char calls[][10], int n, uint8_t alert) {
   FriendRec old[FR_MAX];
   memcpy(old, friends, sizeof(old));
   const int oldN = friendN;
-  memset(friends, 0, sizeof(friends));
+  memset(friends, 0, (sizeof(FriendRec) * (FR_MAX)));
   friendN = 0;
   for (int i = 0; i < n && friendN < FR_MAX; i++) {
     if (!calls[i][0]) continue;
@@ -369,4 +369,12 @@ static void friendKeyboardDone(bool ok) {
     }
   }
   showScreen(SCR_APRS_FRIENDS);
+}
+
+
+// ---- 5.52: bu dosyanın büyük tabloları PSRAM'de durur (iç RAM Wi-Fi ve TLS'e kalsın). setup()'ın başında çağrılır;
+// sizeof(tablo) işaretçi boyu verir: boy için sizeof(Tip) * ADET yazın.
+static void memInit_74_arkadas() {
+  static_assert(std::is_trivially_copyable<FriendRec>::value, "FriendRec PSRAM'e sifirlanarak konur");
+  friends = (FriendRec*)memTab((sizeof(FriendRec) * (FR_MAX)));
 }

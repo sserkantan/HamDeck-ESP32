@@ -29,7 +29,7 @@ const uint32_t OPEN_BUD_GAP_MS = 5UL * 60UL * 1000UL;   // süzgeç değişikli�
 const uint32_t OPEN_POS_SAVE_GAP_MS = 5UL * 60UL * 1000UL, OPEN_POS_SAVE_WAIT_MS = 60000UL;
 struct OpenPos { char call[10]; float lat, lon; uint32_t ms; uint32_t unix; };       // ms: bu açılıştaki son duyulma (0: kayıttan); unix: yerin öğrenildiği an
 struct OpenPosStored { char call[10]; float lat, lon; uint32_t unix; };               // NVS "opos"
-static OpenPos  openPosTab[OPEN_POS_MAX];
+static OpenPos* openPosTab = nullptr;   // 5.52: PSRAM (memInit)
 static int      openPosN = 0;
 static bool     openPosDirty = false;                   // yeni bir yer öğrenildi: ayrıntı sayfası yenilensin
 static bool     openPosLoaded = false, openPosSaveDue = false;
@@ -126,14 +126,15 @@ static int openBudCount() {
 }
 
 // Açılışta bir kez: saklanan yerleri yükler
+static OpenPosStored* mt8_st = nullptr;   // 5.52: aşağıdaki işlevin st[OPEN_POS_MAX] tamponu, PSRAM'de
 static void openPosLoad() {
   if (openPosLoaded) return;
   openPosLoaded = true;
-  static OpenPosStored st[OPEN_POS_MAX];
+  OpenPosStored* const st = mt8_st;   // 5.52: PSRAM (memInit)
   Preferences prefs;
   prefs.begin("airradar", true);
   const size_t bytes = prefs.getBytesLength("opos");
-  if (bytes >= sizeof(OpenPosStored) && bytes <= sizeof(st) && bytes % sizeof(OpenPosStored) == 0) {
+  if (bytes >= sizeof(OpenPosStored) && bytes <= (sizeof(OpenPosStored) * (OPEN_POS_MAX)) && bytes % sizeof(OpenPosStored) == 0) {
     prefs.getBytes("opos", st, bytes);
     const int n = (int)(bytes / sizeof(OpenPosStored));
     for (int i = 0; i < n && openPosN < OPEN_POS_MAX; i++) {
@@ -150,9 +151,10 @@ static void openPosLoad() {
   prefs.end();
 }
 
+static OpenPosStored* mt9_st = nullptr;   // 5.52: aşağıdaki işlevin st[OPEN_POS_MAX] tamponu, PSRAM'de
 static void openPosSave() {
-  static OpenPosStored st[OPEN_POS_MAX];
-  memset(st, 0, sizeof(st));
+  OpenPosStored* const st = mt9_st;   // 5.52: PSRAM (memInit)
+  memset(st, 0, (sizeof(OpenPosStored) * (OPEN_POS_MAX)));
   for (int i = 0; i < openPosN; i++) {
     snprintf(st[i].call, sizeof(st[i].call), "%s", openPosTab[i].call);
     st[i].lat = openPosTab[i].lat;
@@ -571,4 +573,16 @@ static void openDetTap(int x, int y) {
   openSelId = openEvts[openShownIdx[np]].id;
   openPage = np / OPEN_ROWS;                            // BACK'te liste aynı sayfada açılsın
   drawOpenDetail();
+}
+
+
+// ---- 5.52: bu dosyanın büyük tabloları PSRAM'de durur (iç RAM Wi-Fi ve TLS'e kalsın). setup()'ın başında çağrılır;
+// sizeof(tablo) işaretçi boyu verir: boy için sizeof(Tip) * ADET yazın.
+static void memInit_68_acilimlar() {
+  static_assert(std::is_trivially_copyable<OpenPos>::value, "OpenPos PSRAM'e sifirlanarak konur");
+  openPosTab = (OpenPos*)memTab((sizeof(OpenPos) * (OPEN_POS_MAX)));
+  static_assert(std::is_trivially_copyable<OpenPosStored>::value, "OpenPosStored PSRAM'e sifirlanarak konur");
+  mt8_st = (OpenPosStored*)memTab((sizeof(OpenPosStored) * (OPEN_POS_MAX)));
+  static_assert(std::is_trivially_copyable<OpenPosStored>::value, "OpenPosStored PSRAM'e sifirlanarak konur");
+  mt9_st = (OpenPosStored*)memTab((sizeof(OpenPosStored) * (OPEN_POS_MAX)));
 }

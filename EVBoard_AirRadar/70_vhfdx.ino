@@ -54,7 +54,7 @@ static uint32_t   vhfRangUnix[VHF_BANDS] = {0, 0};
 static char       vhfGrids[9][5];
 static int        vhfGridN = 0;
 // MQTT paket okuyucu
-static uint8_t    vhfPkt[900];
+static uint8_t* vhfPkt = nullptr;   // 5.52: PSRAM (memInit)
 static uint32_t   vhfPktLen = 0, vhfPktGot = 0;
 static uint8_t    vhfPktType = 0, vhfHdrState = 0, vhfLenShift = 0;
 
@@ -249,8 +249,9 @@ static void vhfConnect() {
 }
 
 // Abonelik: iki bant x (gönderen karesi, alan karesi) x en çok 9 kare
+static uint8_t* mt10_pkt = nullptr;   // 5.52: aşağıdaki işlevin pkt[2048] tamponu, PSRAM'de
 static void vhfSubscribe() {
-  static uint8_t pkt[2048];
+  uint8_t* const pkt = mt10_pkt;   // 5.52: PSRAM (memInit)
   size_t n = 5;                                         // 1 tür + 2 uzunluk + 2 paket no (uzunluk sonra yazılır)
   char topic[64];
   for (int b = 0; b < VHF_BANDS; b++)
@@ -258,7 +259,7 @@ static void vhfSubscribe() {
       for (int dir = 0; dir < 2; dir++) {
         if (dir == 0) snprintf(topic, sizeof(topic), "pskr/filter/v2/%s/+/+/+/%s/#", VHF_BAND_TOPIC[b], vhfGrids[g]);
         else          snprintf(topic, sizeof(topic), "pskr/filter/v2/%s/+/+/+/+/%s/#", VHF_BAND_TOPIC[b], vhfGrids[g]);
-        if (n + strlen(topic) + 3 > sizeof(pkt)) break;
+        if (n + strlen(topic) + 3 > (sizeof(uint8_t) * (2048))) break;
         n += vhfPutStr(pkt + n, topic);
         pkt[n++] = 0;                                   // QoS 0
       }
@@ -283,7 +284,7 @@ static void vhfHandlePacket() {
     vhfDirty = true;
     Serial.printf("VHF DX: abone olundu (%d kare)\n", vhfGridN);
   } else if (type == 0x30) {                            // PUBLISH (QoS 0)
-    if (vhfPktGot < 2 || vhfPktLen > sizeof(vhfPkt)) return;           // (sığmayan paket atlanır)
+    if (vhfPktGot < 2 || vhfPktLen > (sizeof(uint8_t) * (900))) return;           // (sığmayan paket atlanır)
     const size_t tl = ((size_t)vhfPkt[0] << 8) | vhfPkt[1];
     size_t off = 2 + tl;
     if (vhfPktType & 0x06) off += 2;                    // QoS > 0 ise paket no
@@ -307,12 +308,13 @@ static bool vhfWanted() {                               // bağlantı gerekli mi
 static const int VHF_LEVELS[8] = {1000, 975, 950, 925, 900, 850, 800, 700};
 
 // Görevde: Open-Meteo'dan 72 saatlik basınç seviyesi tahmini
+static char* mt11_url = nullptr;   // 5.52: aşağıdaki işlevin url[900] tamponu, PSRAM'de
 static void vhfWxRun() {
   vhfWxPendHttp = 0;
   if (WiFi.status() != WL_CONNECTED || tileBuf == nullptr) { vhfWxPendHttp = -1; vhfWxReady = true; return; }
-  static char url[900];
-  size_t n = snprintf(url, sizeof(url), "https://api.open-meteo.com/v1/forecast?latitude=%.3f&longitude=%.3f&forecast_days=3&timeformat=unixtime&hourly=temperature_2m,relative_humidity_2m,surface_pressure", vhfWxLat, vhfWxLon);
-  for (int l = 0; l < 8; l++) n += snprintf(url + n, sizeof(url) - n, ",temperature_%dhPa,relative_humidity_%dhPa,geopotential_height_%dhPa", VHF_LEVELS[l], VHF_LEVELS[l], VHF_LEVELS[l]);
+  char* const url = mt11_url;   // 5.52: PSRAM (memInit)
+  size_t n = snprintf(url, (sizeof(char) * (900)), "https://api.open-meteo.com/v1/forecast?latitude=%.3f&longitude=%.3f&forecast_days=3&timeformat=unixtime&hourly=temperature_2m,relative_humidity_2m,surface_pressure", vhfWxLat, vhfWxLon);
+  for (int l = 0; l < 8; l++) n += snprintf(url + n, (sizeof(char) * (900)) - n, ",temperature_%dhPa,relative_humidity_%dhPa,geopotential_height_%dhPa", VHF_LEVELS[l], VHF_LEVELS[l], VHF_LEVELS[l]);
   size_t len = 0;
   const int code = satDownload(url, len);
   if (code != HTTP_CODE_OK) { vhfWxPendHttp = code != 0 ? code : -1; vhfWxReady = true; return; }
@@ -502,9 +504,9 @@ static void vhfService(uint32_t now) {
               if (!(c & 0x80)) { vhfPktGot = 0; if (vhfPktLen == 0) { vhfHandlePacket(); vhfHdrState = 0; } else vhfHdrState = 2; }
               else if (vhfLenShift > 21) { vhfClient.stop(); vhfState = VHF_FAILED; vhfRetryMs = now + vhfBackoffMs; break; }
             } else {
-              if (vhfPktGot < sizeof(vhfPkt)) vhfPkt[vhfPktGot] = (uint8_t)c;
+              if (vhfPktGot < (sizeof(uint8_t) * (900))) vhfPkt[vhfPktGot] = (uint8_t)c;
               vhfPktGot++;
-              if (vhfPktGot >= vhfPktLen) { if (vhfPktGot > sizeof(vhfPkt)) vhfPktGot = sizeof(vhfPkt); vhfHandlePacket(); vhfHdrState = 0; }
+              if (vhfPktGot >= vhfPktLen) { if (vhfPktGot > (sizeof(uint8_t) * (900))) vhfPktGot = (sizeof(uint8_t) * (900)); vhfHandlePacket(); vhfHdrState = 0; }
             }
           }
         }
@@ -664,4 +666,13 @@ static void vhfTap(int x, int y) {
     vhfSave();
     drawVhfDx();
   }
+}
+
+
+// ---- 5.52: bu dosyanın büyük tabloları PSRAM'de durur (iç RAM Wi-Fi ve TLS'e kalsın). setup()'ın başında çağrılır;
+// sizeof(tablo) işaretçi boyu verir: boy için sizeof(Tip) * ADET yazın.
+static void memInit_70_vhfdx() {
+  vhfPkt = (uint8_t*)memTab((sizeof(uint8_t) * (900)));
+  mt10_pkt = (uint8_t*)memTab((sizeof(uint8_t) * (2048)));
+  mt11_url = (char*)memTab((sizeof(char) * (900)));
 }

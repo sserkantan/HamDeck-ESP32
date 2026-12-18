@@ -80,7 +80,7 @@ static uint32_t   ognPackets = 0;
 static int        ognDdbHttp = 0;                       // son DDB sorgusunun sonucu (0: iyi)
 static char       ognDdbAsk[OGN_DDB_BATCH][7];          // sorulan kimlikler (indirme görevi okur)
 static int        ognDdbAskN = 0;
-static OgnDdbRec  ognDdbPend[OGN_DDB_BATCH];            // indirme görevinin yazdığı cevap
+static OgnDdbRec* ognDdbPend = nullptr;            // indirme görevinin yazdığı cevap
 static int        ognDdbPendN = 0, ognDdbPendHttp = 0;
 static volatile bool ognDdbBusy = false, ognDdbReady = false;
 
@@ -410,8 +410,9 @@ static bool ognLine(const char* line, uint32_t now) {
   return true;
 }
 
+static char* mt7_line = nullptr;   // 5.52: aşağıdaki işlevin line[320] tamponu, PSRAM'de
 static void ognService(uint32_t now) {
-  static char   line[320];
+  char* const line = mt7_line;   // 5.52: PSRAM (memInit)
   static size_t lineLen = 0;
   if (!ognWanted()) {
     if (ognState == OGN_ONLINE) {
@@ -449,7 +450,7 @@ static void ognService(uint32_t now) {
           line[lineLen] = 0;
           if (lineLen > 0) ognLine(line, now);
           lineLen = 0;
-        } else if (lineLen < sizeof(line) - 1) line[lineLen++] = (char)c;
+        } else if (lineLen < (sizeof(char) * (320)) - 1) line[lineLen++] = (char)c;
       }
       if (now - ognKeepMs >= OGN_KEEPALIVE_MS) {        // salt okunur istemci de arada bir satır yollar
         ognKeepMs = now;
@@ -718,7 +719,7 @@ static void xtDrawSymbol(int x, int y, int src, int col, bool tracked) {
 // hesaplanır. UPDATE listeyi SondeHub'dan yenileyince son 3 saatin APRS balonları geri eklenir (abAfterUpdate).
 const int   AB_MAX = 4;
 const float AB_MIN_AGL_M = 300.0f;
-static SondeRec abTab[AB_MAX];
+static SondeRec* abTab = nullptr;   // 5.52: PSRAM (memInit)
 static int      abN = 0;
 
 static int abFind(const char* serial) {
@@ -972,4 +973,15 @@ static void xtService(uint32_t now) {
   }
   stService(now);                                       // tek balonun canlı izlenmesi (67_balon_takip.ino)
   if (screen == SCR_AIR_XTRA && ((xtDirty && now - xtDrawMs >= 2000UL) || now - xtDrawMs >= 30000UL)) drawAirXtraBody();
+}
+
+
+// ---- 5.52: bu dosyanın büyük tabloları PSRAM'de durur (iç RAM Wi-Fi ve TLS'e kalsın). setup()'ın başında çağrılır;
+// sizeof(tablo) işaretçi boyu verir: boy için sizeof(Tip) * ADET yazın.
+static void memInit_66_planor_balon() {
+  static_assert(std::is_trivially_copyable<OgnDdbRec>::value, "OgnDdbRec PSRAM'e sifirlanarak konur");
+  ognDdbPend = (OgnDdbRec*)memTab((sizeof(OgnDdbRec) * (OGN_DDB_BATCH)));
+  static_assert(std::is_trivially_copyable<SondeRec>::value, "SondeRec PSRAM'e sifirlanarak konur");
+  abTab = (SondeRec*)memTab((sizeof(SondeRec) * (AB_MAX)));
+  mt7_line = (char*)memTab((sizeof(char) * (320)));
 }

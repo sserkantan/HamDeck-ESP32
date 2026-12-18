@@ -8,8 +8,8 @@
 // Hesap: defter değiştiğinde (imza) tablonun her satırı için "hangi bantlarda görüşüldü" bit maskesi bir kez kurulur;
 // satır çizerken yalnızca maskeye bakılır. Aynı ülke adını taşıyan satırlar (ör. TA-TC ve YM) tek ülke sayılır.
 
-static uint32_t dxnMask[PFX_COUNT];                     // bit 0..20: QSO_BANDS[] sırası; bit 31: herhangi bir bantta görüşüldü
-static int16_t  dxnCanon[PFX_COUNT];                    // aynı ülke adını taşıyan ilk satır
+static uint32_t* dxnMask = nullptr;                     // bit 0..20: QSO_BANDS[] sırası; bit 31: herhangi bir bantta görüşüldü
+static int16_t* dxnCanon = nullptr;                    // aynı ülke adını taşıyan ilk satır
 static bool     dxnCanonOk = false, dxnBuilt = false;
 static uint32_t dxnSig = 0;                             // maskenin kurulduğu defterin imzası
 static int      dxnCountries = 0;                       // defterde, tabloda bulunan ülke sayısı
@@ -40,7 +40,7 @@ static void dxnRefresh() {
     }
     dxnCanonOk = true;
   }
-  memset(dxnMask, 0, sizeof(dxnMask));
+  memset(dxnMask, 0, (sizeof(uint32_t) * (PFX_COUNT)));
   dxnCountries = 0;
   for (int i = 0; qsoLog != nullptr && i < qsoCount; i++) {
     const int r = pfxIndex(qsoLog[i].call);
@@ -96,4 +96,12 @@ static bool dxnSpotLine(int st, const char* call, uint64_t hz, char* out, size_t
   else if (band)               snprintf(out, n, "%.26s on %s is already in your LOGBOOK", cty ? cty : "it", band);
   else                         snprintf(out, n, "%.26s is already in your LOGBOOK", cty ? cty : "it");
   return true;
+}
+
+
+// ---- 5.52: bu dosyanın büyük tabloları PSRAM'de durur (iç RAM Wi-Fi ve TLS'e kalsın). setup()'ın başında çağrılır;
+// sizeof(tablo) işaretçi boyu verir: boy için sizeof(Tip) * ADET yazın.
+static void memInit_69_dx_yeni_ulke() {
+  dxnMask = (uint32_t*)memTab((sizeof(uint32_t) * (PFX_COUNT)));
+  dxnCanon = (int16_t*)memTab((sizeof(int16_t) * (PFX_COUNT)));
 }

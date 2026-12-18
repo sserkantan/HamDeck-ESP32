@@ -5,8 +5,8 @@
 // qrMake() matrisi kurar, qrDraw() ekrana beyaz zemin üzerine çizer (çevresinde 4 modül boşlukla).
 
 const int QR_SIZE = 29, QR_DATA_CW = 55, QR_EC_CW = 15, QR_MAX_TEXT = 53;
-static uint8_t qrMod[QR_SIZE][QR_SIZE];                 // 1: koyu
-static uint8_t qrFn[QR_SIZE][QR_SIZE];                  // 1: işlev modülü (veri yazılmaz, maskelenmez)
+static uint8_t (*qrMod)[QR_SIZE] = nullptr;                 // 1: koyu
+static uint8_t (*qrFn)[QR_SIZE] = nullptr;                  // 1: işlev modülü (veri yazılmaz, maskelenmez)
 
 static void qrSetFn(int x, int y, bool dark) {
   if (x < 0 || y < 0 || x >= QR_SIZE || y >= QR_SIZE) return;
@@ -66,8 +66,8 @@ static bool qrMake(const char* text) {
     ec[QR_EC_CW - 1] = 0;
     for (int j = 0; j < QR_EC_CW; j++) ec[j] ^= qrGfMul(gen[j], f);
   }
-  memset(qrMod, 0, sizeof(qrMod));
-  memset(qrFn, 0, sizeof(qrFn));
+  memset(qrMod, 0, (sizeof(uint8_t) * (QR_SIZE) * (QR_SIZE)));
+  memset(qrFn, 0, (sizeof(uint8_t) * (QR_SIZE) * (QR_SIZE)));
   for (int i = 0; i < QR_SIZE; i++) {                   // zamanlama çizgileri
     qrSetFn(6, i, i % 2 == 0);
     qrSetFn(i, 6, i % 2 == 0);
@@ -119,4 +119,12 @@ static void qrDraw(int x, int y, int scale) {
       if (qrMod[r][c]) lcd.fillRect(x + (c + 4) * scale, y + (r + 4) * scale, scale, scale, TFT_BLACK);
     }
   }
+}
+
+
+// ---- 5.52: bu dosyanın büyük tabloları PSRAM'de durur (iç RAM Wi-Fi ve TLS'e kalsın). setup()'ın başında çağrılır;
+// sizeof(tablo) işaretçi boyu verir: boy için sizeof(Tip) * ADET yazın.
+static void memInit_65_qr() {
+  qrMod = (uint8_t (*)[QR_SIZE])memTab((sizeof(uint8_t) * (QR_SIZE) * (QR_SIZE)));
+  qrFn = (uint8_t (*)[QR_SIZE])memTab((sizeof(uint8_t) * (QR_SIZE) * (QR_SIZE)));
 }

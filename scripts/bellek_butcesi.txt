@@ -1,0 +1,3 @@
+112000
+# "Global variables use" için üst sınır (bayt). 5.49.0'da 129840 idi; 5.52.0'da tablolar PSRAM'e taşındı.
+# İlk 5.52.0 derlemesindeki gerçek değer görülünce bu sayı o değerin 4 KB üstüne çekilecek.

@@ -202,13 +202,14 @@ static void drawAprsRfList();
 static void drawAprsRfStatus();
 
 // Ana döngüden: çözülen çerçeveleri alır
+static char* mt1_line = nullptr;   // 5.52: aşağıdaki işlevin line[420] tamponu, PSRAM'de
 static void aprsRfService(uint32_t now) {
   if (screen != SCR_APRS_RF) { if (afskOn) { afskOn = false; } return; }
   bool changed = false;
   while (afskQ != nullptr && afskQTail != afskQHead) {
-    static char line[420];
+    char* const line = mt1_line;   // 5.52: PSRAM (memInit)
     const AfskFrame& f = afskQ[afskQTail];
-    const bool ok = afskToTnc2(f.d, f.len, line, sizeof(line));
+    const bool ok = afskToTnc2(f.d, f.len, line, (sizeof(char) * (420)));
     afskQTail = (uint8_t)((afskQTail + 1) & 3);
     if (!ok) continue;
     Serial.printf("APRS RF: %s\n", line);
@@ -332,4 +333,11 @@ static void aprsRfTap(int x, int y) {
     prefs.end();
     drawAprsRf();
   }
+}
+
+
+// ---- 5.52: bu dosyanın büyük tabloları PSRAM'de durur (iç RAM Wi-Fi ve TLS'e kalsın). setup()'ın başında çağrılır;
+// sizeof(tablo) işaretçi boyu verir: boy için sizeof(Tip) * ADET yazın.
+static void memInit_57_aprs_rf() {
+  mt1_line = (char*)memTab((sizeof(char) * (420)));
 }

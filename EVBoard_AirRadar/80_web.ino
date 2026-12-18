@@ -459,10 +459,11 @@ static size_t webConfigJson(bool pretty) {
 
 // Gelen JSON'u (schema 1 veya 2) denetler ve uygular. Önce her alan geçici kopyalara doğrulanır; bir hata varsa
 // hiçbir şey değişmez. Verilmeyen bölümler olduğu gibi kalır. Hata metni err'e yazılır.
+static RptUser* mt12_nRpt = nullptr;   // 5.52: aşağıdaki işlevin nRpt[RPT_USER_MAX] tamponu, PSRAM'de
 static bool webApply(const char* body, size_t len, char* err, size_t en) {
   static QuickTo  nTo[QK_SLOTS];
   static char     nText[QK_SLOTS][44];
-  static RptUser  nRpt[RPT_USER_MAX];
+  RptUser* const nRpt = mt12_nRpt;   // 5.52: PSRAM (memInit)
   char   nName[17], nCall[12], nCmt[37], nStat[41], nHost[40], nUser[32], nRoot[24], nChan[14], nPsk[48], nTz[40], nAprsSrv[48], nDmrMaster[48], nAdsbUrl[96];
   SatCustomCfg nSatCust[SAT_CUSTOM_MAX];
   memcpy(nSatCust, satCustom, sizeof(nSatCust));
@@ -613,7 +614,7 @@ static bool webApply(const char* body, size_t len, char* err, size_t en) {
   }
   if (hRpt) {
     if ((int)doc["repeaters"].size() > RPT_USER_MAX) { snprintf(err, en, "at most %d own repeaters", RPT_USER_MAX); return false; }
-    memset(nRpt, 0, sizeof(nRpt));
+    memset(nRpt, 0, (sizeof(RptUser) * (RPT_USER_MAX)));
     for (int i = 0; i < (int)doc["repeaters"].size(); i++) {
       RptUser& u = nRpt[nRptCount];
       if (!webText(doc["repeaters"][i]["name"] | "", u.name, sizeof(u.name)) || !u.name[0]) { snprintf(err, en, "repeater %d: name 1-19 plain characters", i + 1); return false; }
@@ -783,7 +784,7 @@ static bool webApply(const char* body, size_t len, char* err, size_t en) {
   if (hTo || hText) quickSave();
   if (hFr) friendSetAll(nFr, FR_MAX, nFrAl);
   if (hRpt) {
-    memcpy(rptUser, nRpt, sizeof(rptUser));
+    memcpy(rptUser, nRpt, (sizeof(RptUser) * (RPT_USER_MAX)));
     rptUserCount = nRptCount;
     rptUserSave();
     if (rpts != nullptr && rptLoaded) {                 // açık liste: elle eklenenleri yeniden diz
@@ -1356,4 +1357,12 @@ static void webService() {
     }
   }
   if (webNoteDirty) { webNoteDirty = false; drawWebStatus(); }
+}
+
+
+// ---- 5.52: bu dosyanın büyük tabloları PSRAM'de durur (iç RAM Wi-Fi ve TLS'e kalsın). setup()'ın başında çağrılır;
+// sizeof(tablo) işaretçi boyu verir: boy için sizeof(Tip) * ADET yazın.
+static void memInit_80_web() {
+  static_assert(std::is_trivially_copyable<RptUser>::value, "RptUser PSRAM'e sifirlanarak konur");
+  mt12_nRpt = (RptUser*)memTab((sizeof(RptUser) * (RPT_USER_MAX)));
 }

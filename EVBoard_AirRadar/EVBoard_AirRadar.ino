@@ -78,6 +78,7 @@
 // ============================================================================
 
 #define LGFX_USE_V1
+#include <type_traits>     // 5.52: memInit_* içindeki static_assert için
 #include <LovyanGFX.hpp>
 #include <lgfx/v1/platforms/esp32s3/Panel_RGB.hpp>
 #include <lgfx/v1/platforms/esp32s3/Bus_RGB.hpp>
@@ -124,7 +125,7 @@
 #include "src/mesh_crypto.h"              // Meshtastic AES-128/256-CTR PSK crypto
 
 
-#define FW_VERSION "5.51.1"
+#define FW_VERSION "5.52.1"
 
 // ============================================================================
 // [1] KULLANICI AYARLARI
@@ -422,7 +423,7 @@ static const SstvMode SSTV_MODE[SSTV_MODES] = {
 };
 enum { SSTV_K_RX = 0, SSTV_K_USER };
 const int      SSTV_ITEMS = 24, SSTV_KEEP = 12, SSTV_TW = 80, SSTV_TH = 64;
-static SstvItem sstvItems[SSTV_ITEMS];
+static SstvItem* sstvItems = nullptr;   // 5.52: PSRAM (memInit)
 static int      sstvItemN = 0;
 static const uint8_t SSTV_TX_MODE[] = {5, 6, 0, 1, 2, 3, 4, 7, 8, 9};    // Robot 36/72, Martin M1/M2, Scottie S1/S2/DX, PD 90/120/180
 const int SSTV_TX_MODES = sizeof(SSTV_TX_MODE);
@@ -2793,7 +2794,7 @@ enum { APRS_OFF = 0, APRS_CONNECTING, APRS_ONLINE };
 static WiFiClient aprsClient;
 static volatile int  aprsState = APRS_OFF;
 static volatile bool aprsJob = false;
-static char aprsLogin[420] = "";                       // (v5.37: sonuna açılışlardaki istasyonlar için b/ süzgeci eklenebilir)
+static char* aprsLogin = nullptr;                       // (v5.37: sonuna açılışlardaki istasyonlar için b/ süzgeci eklenebilir)
 
 static void aprsConnect() {
   aprsClient.stop();
@@ -4039,12 +4040,13 @@ static bool openParsePath(const char* seg, char* from, char* to, uint16_t& kmOut
 }
 
 // Atom akışındaki kayıtları openPend[]'e birleştirir (aynı kimlik bir kez); doluysa en eskisini atar, en yeni başta kalır
+static char* mt13_sum = nullptr;   // 5.52: aşağıdaki işlevin sum[640] tamponu, PSRAM'de
 static void openParse(const char* buf, size_t len) {
   OpenEvt* out = openPend;
   int& count = openPendCount;
   const char* end = buf + len;
   const char* p = buf;
-  static char sum[640];                                 // (görev yığınını şişirmemek için)
+  char* const sum = mt13_sum;                                 // (görev yığınını şişirmemek için)
   while (p < end) {
     const char* b = nullptr;
     for (const char* s = p; (s = strstr(s, "<entry")) != nullptr && s < end; s += 6) {
@@ -4062,7 +4064,7 @@ static void openParse(const char* buf, size_t len) {
     if (openTag(b, e, "updated", tmp, sizeof(tmp))) ev.unix = (uint32_t)satParseEpoch(tmp);
     const char* q = strstr(b, "?q=");
     if (q != nullptr && q < e) { int k = 0; q += 3; while (k < 4 && isalnum((unsigned char)q[k])) { ev.sq[k] = (char)toupper((unsigned char)q[k]); k++; } ev.sq[k] = 0; }
-    if (ev.id == 0 || ev.unix == 0 || !openTag(b, e, "summary", sum, sizeof(sum))) continue;
+    if (ev.id == 0 || ev.unix == 0 || !openTag(b, e, "summary", sum, (sizeof(char) * (640)))) continue;
     char* ai = strstr(sum, "AI reading");
     if (ai != nullptr) {
       const char* lb = strchr(ai, '['), *rb = lb ? strchr(lb, ']') : nullptr;
@@ -4172,8 +4174,11 @@ static void openRun() {
 #define TAF_URL_FMT   "https://aviationweather.gov/api/data/taf?ids=%s&format=raw"
 const uint32_t METAR_REFRESH_S = 600UL, METAR_MANUAL_S = 60UL;
 static char     metarIcao[5] = "";                      // NVS "metar"
-static char     metarRaw[200] = "", tafRaw[700] = "";
-static char     metarPendRaw[200] = "", tafPendRaw[700] = "", metarPendIcao[5] = "";
+static char* metarRaw = nullptr;   // 5.52: PSRAM (memInit)
+static char* tafRaw = nullptr;   // 5.52: PSRAM (memInit)
+static char* metarPendRaw = nullptr;   // 5.52: PSRAM (memInit)
+static char* tafPendRaw = nullptr;   // 5.52: PSRAM (memInit)
+static char* metarPendIcao = nullptr;   // 5.52: PSRAM (memInit)
 static int      metarHttp = 0, metarPendHttp = 0;
 static uint32_t metarFetchedUnix = 0, metarTriedUnix = 0;
 static char     metarFetchedIcao[5] = "", metarTriedIcao[5] = "";
@@ -4207,13 +4212,13 @@ static void metarRun() {
   int code = satDownload(url, len);
   if (code == HTTP_CODE_OK) {
     if (len >= TILE_BUF_SIZE) len = TILE_BUF_SIZE - 1;
-    metarClean((const char*)tileBuf, len, metarPendRaw, sizeof(metarPendRaw), true);
+    metarClean((const char*)tileBuf, len, metarPendRaw, (sizeof(char) * (200)), true);
     if (!strncmp(metarPendRaw, "METAR ", 6) || !strncmp(metarPendRaw, "SPECI ", 6)) memmove(metarPendRaw, metarPendRaw + 6, strlen(metarPendRaw + 6) + 1);
     snprintf(url, sizeof(url), TAF_URL_FMT, metarPendIcao);
     len = 0;
     if (satDownload(url, len) == HTTP_CODE_OK) {
       if (len >= TILE_BUF_SIZE) len = TILE_BUF_SIZE - 1;
-      metarClean((const char*)tileBuf, len, tafPendRaw, sizeof(tafPendRaw), false);
+      metarClean((const char*)tileBuf, len, tafPendRaw, (sizeof(char) * (700)), false);
     }
   } else if (code == 204) {
     // (bilinmeyen ya da rapor vermeyen meydan: gerçek boş cevap; hata değil, "rapor yok")
@@ -6031,7 +6036,7 @@ struct WifiNet {
 };
 enum { WN_FIRST = 1, WN_METERED = 2, WN_LOC = 4, WN_HIDDEN = 8 };
 const int WIFI_NETS = 3;
-static WifiNet  wifiNets[WIFI_NETS];
+static WifiNet* wifiNets = nullptr;   // 5.52: PSRAM (memInit)
 static int      wifiNetCount = 0;
 static int      wifiCurNet = -1;          // bağlı olduğumuz kayıtlı ağ
 static int      wifiSelNet = 0;           // ayrıntı sayfasında açık olan
@@ -6058,7 +6063,7 @@ static void wifiNetsSave() {
   Preferences pf;
   pf.begin("airradar", false);
   pf.putUChar("wncnt", (uint8_t)wifiNetCount);
-  pf.putBytes("wnets", wifiNets, sizeof(wifiNets));
+  pf.putBytes("wnets", wifiNets, (sizeof(WifiNet) * (WIFI_NETS)));
   pf.putString("ssid", cfgSsid);          // eski sürümlerle uyum: son ağ ayrıca da durur
   pf.putString("pass", cfgPass);
   pf.end();
@@ -6067,17 +6072,17 @@ static void wifiNetsSave() {
 // loadSettings'ten sonra çağrılır. Kayıt yoksa (eski sürümden gelindiyse) tek ağ listeye alınır.
 static void wifiNetsLoad() {
   Preferences pf;
-  memset(wifiNets, 0, sizeof(wifiNets));
+  memset(wifiNets, 0, (sizeof(WifiNet) * (WIFI_NETS)));
   wifiNetCount = 0;
   pf.begin("airradar", true);
   const int n = pf.getUChar("wncnt", 0);
-  const bool ok = n > 0 && n <= WIFI_NETS && pf.getBytes("wnets", wifiNets, sizeof(wifiNets)) == sizeof(wifiNets);
+  const bool ok = n > 0 && n <= WIFI_NETS && pf.getBytes("wnets", wifiNets, (sizeof(WifiNet) * (WIFI_NETS))) == (sizeof(WifiNet) * (WIFI_NETS));
   pf.end();
   if (ok) {
     wifiNetCount = n;
     for (int i = 0; i < wifiNetCount; i++) { wifiNets[i].ssid[32] = 0; wifiNets[i].pass[64] = 0; wifiNets[i].locName[16] = 0; }
   } else {
-    memset(wifiNets, 0, sizeof(wifiNets));
+    memset(wifiNets, 0, (sizeof(WifiNet) * (WIFI_NETS)));
     if (cfgSsid[0]) {
       snprintf(wifiNets[0].ssid, sizeof(wifiNets[0].ssid), "%s", cfgSsid);
       snprintf(wifiNets[0].pass, sizeof(wifiNets[0].pass), "%s", cfgPass);
@@ -7102,7 +7107,7 @@ static void touchTestPoint(int x, int y) {
 // ---------- WiFi ağ listesi ----------
 const int WL_MAX = 24, WL_ROWS = 6, WL_ROW_Y0 = 54, WL_ROW_H = 56;
 const int WL_BTN_Y = 400, WL_BTN_H = 60;
-static char   scanSsid[WL_MAX][33];
+static char (*scanSsid)[33] = nullptr;   // 5.52: PSRAM (memInit)
 static int8_t scanRssi[WL_MAX];
 static bool   scanOpen[WL_MAX];
 static int    scanCount = 0, scanPage = 0;
@@ -7134,6 +7139,7 @@ static void memWatchService(uint32_t now) {
     told = true;
     Serial.printf("Bellek: ic bos %u, en buyuk blok %u, en dusuk %u, PSRAM bos %u\n", (unsigned)freeInt, (unsigned)block,
                   (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
+    memStackLine();                                     // 5.52: yığınları kırpmadan önce ölçmek için
   }
   const bool low = memLow ? (freeInt < MEM_LOW_FREE + MEM_LOW_CLEAR || block < MEM_LOW_BLOCK + MEM_LOW_CLEAR / 2)      // (histerezis)
                           : (freeInt < MEM_LOW_FREE || block < MEM_LOW_BLOCK);
@@ -8015,7 +8021,8 @@ static const char* aprsGlyphShort(int glyph) {
 
 const uint32_t APRS_OLD_MS = 30UL * 60UL * 1000UL;           // bundan eski istasyon soluk çizilir
 
-static int16_t staX[MAX_STATIONS], staY[MAX_STATIONS];       // ekrandaki yerleri (dokunma için)
+static int16_t* staX = nullptr;       // ekrandaki yerleri (dokunma için)
+static int16_t* staY = nullptr;   // 5.52: PSRAM (memInit)
 
 // Siyah bir daire üstüne türün işareti; hareketli olanlar gittikleri yöne bakar
 static void aprsDrawGlyph(int x, int y, int glyph, int course, bool old) {
@@ -8158,7 +8165,7 @@ struct AprsMessage {
 };
 enum { MSG_NEW = 0, MSG_READ, MSG_PENDING, MSG_DELIVERED, MSG_FAILED, MSG_REJECTED };
 const int MAX_MESSAGES = 35, MSG_MAX_TRIES = 4;
-static AprsMessage messages[MAX_MESSAGES];              // eskiden yeniye
+static AprsMessage* messages = nullptr;              // eskiden yeniye
 static int      messageCount = 0;
 static int      msgSel = -1;                            // mesaj sayfasında gösterilen kayıt
 static bool     msgDirty = false;                       // liste değişti, sayfa yenilensin
@@ -8541,8 +8548,9 @@ static void aprsSendBeacon(uint32_t now) {
   aprsDirty = true;
 }
 
+static char* mt14_line = nullptr;   // 5.52: aşağıdaki işlevin line[600] tamponu, PSRAM'de
 static void aprsService(uint32_t now) {
-  static char   line[600];
+  char* const line = mt14_line;   // 5.52: PSRAM (memInit)
   static size_t lineLen = 0;
   static int    lastState = APRS_OFF;
   static uint32_t lastExpireMs = 0;
@@ -8587,7 +8595,7 @@ static void aprsService(uint32_t now) {
           line[lineLen] = '\0';
           if (lineLen > 0) aprsHandleLine(line, now);
           lineLen = 0;
-        } else if (lineLen < sizeof(line) - 1) {
+        } else if (lineLen < (sizeof(char) * (600)) - 1) {
           line[lineLen++] = (char)c;
         }
       }
@@ -8614,7 +8622,7 @@ static void aprsService(uint32_t now) {
     // cihaz yalnızca yakındaki ya da kendi ülkemizdeki göndericilerinkini tutar (axBulletinWanted, 73_aprs_ag.ino).
     // b/: VHF / UHF OPENINGS'teki istasyonların kendi paketleri (yerlerini öğrenmek için; en çok 20 çağrı işareti, 68_acilimlar.ino)
     const char* bud = openBudApply(now);
-    snprintf(aprsLogin, sizeof(aprsLogin), "user %s pass %d vers HamDeckESP32 %s filter r/%.4f/%.4f/%d g/%s/BLN*%s%s\r\n",
+    snprintf(aprsLogin, (sizeof(char) * (420)), "user %s pass %d vers HamDeckESP32 %s filter r/%.4f/%.4f/%d g/%s/BLN*%s%s\r\n",
              cfgCall, aprsPasscode(cfgCall), FW_VERSION, homeLat, homeLon, aprsFilterKm, cfgCall, bud[0] ? " " : "", bud);
     lineLen = 0;
     aprsNextTryMs = now + 30000;                        // olmazsa 30 sn sonra yeniden
@@ -8869,7 +8877,7 @@ static void wxService(uint32_t now) {
 // SORT düğmesi sıralamayı "en yakın" ile "en son duyulan" arasında değiştirir.
 const int STN_SORT_X = 12, STN_SORT_Y = 404, STN_SORT_W = 250, STN_SORT_H = 60;
 static uint8_t  stnOrder[MAX_STATIONS];   // sıralı görünüm: stations[] içindeki yerler
-static float    stnDist[MAX_STATIONS];    // merkeze uzaklık (km), sıralama ve gösterim için
+static float* stnDist = nullptr;    // merkeze uzaklık (km), sıralama ve gösterim için
 static int      stnPage = 0;
 static bool     stnByAge = false;         // false: en yakın önce; true: en son duyulan önce
 static uint32_t stnShownSig = 0, stnDrawnMs = 0;
@@ -9087,7 +9095,7 @@ static void msgLoad() {
   Preferences prefs;
   prefs.begin("airradar", true);
   const size_t bytes = prefs.getBytesLength("msgs");
-  if (prefs.getUChar("msgv", 0) == MSG_STORE_VERSION && bytes > 0 && bytes <= sizeof(messages) && bytes % sizeof(AprsMessage) == 0) {
+  if (prefs.getUChar("msgv", 0) == MSG_STORE_VERSION && bytes > 0 && bytes <= (sizeof(AprsMessage) * (MAX_MESSAGES)) && bytes % sizeof(AprsMessage) == 0) {
     prefs.getBytes("msgs", messages, bytes);
     messageCount = (int)(bytes / sizeof(AprsMessage));
     for (int i = 0; i < messageCount; i++) {
@@ -10158,7 +10166,7 @@ struct DmrCall {
   bool     active;
 };
 const int MAX_DMR_CALLS = 35;                           // beş sayfa
-static DmrCall  dmrCalls[MAX_DMR_CALLS];                // yeniden eskiye
+static DmrCall* dmrCalls = nullptr;                // yeniden eskiye
 static int      dmrCallCount = 0;
 static int      dmrPage = 0;                            // listede gösterilen sayfa (0: en yeniler)
 static bool     dmrDirty = false;
@@ -10887,8 +10895,9 @@ static void otHandle(const uint8_t* p, int n, uint32_t now) {
   }
 }
 
+static uint8_t* mt15_pkt = nullptr;   // 5.52: aşağıdaki işlevin pkt[1200] tamponu, PSRAM'de
 static void otService(uint32_t now) {
-  static uint8_t pkt[1200];
+  uint8_t* const pkt = mt15_pkt;   // 5.52: PSRAM (memInit)
   if (!dmrListen || appMode != MODE_DMR || screen == SCR_SLEEP || wifiSetupActive || WiFi.status() != WL_CONNECTED) {
     if (otState != OT_OFF) otStop();
     return;
@@ -10951,7 +10960,7 @@ static void otService(uint32_t now) {
     if (otUdp.parsePacket() <= 0) break;
     const IPAddress remIp = otUdp.remoteIP();
     const uint16_t remPort = otUdp.remotePort();
-    const int n = otUdp.read(pkt, sizeof(pkt));
+    const int n = otUdp.read(pkt, (sizeof(uint8_t) * (1200)));
     if (remIp != otAddr || remPort != OT_PORT) continue;
     if (n > 0) otHandle(pkt, n, now);
   }
@@ -11014,8 +11023,9 @@ static void dmrReplayService() {
 }
 
 // Bağlantıyı yürütür: gelen baytları WebSocket çerçevelerine ayırır (ana döngüden çağrılır)
+static uint8_t* mt16_buf = nullptr;   // 5.52: aşağıdaki işlevin buf[3072] tamponu, PSRAM'de
 static void dmrService(uint32_t now) {
-  static uint8_t buf[3072];                             // en büyük kayıt 1 KB'ın altında
+  uint8_t* const buf = mt16_buf;                             // en büyük kayıt 1 KB'ın altında
   static uint8_t* fragBuf = nullptr;                    // parçalanmış WebSocket metin çerçeveleri için (yalnızca gerektiğinde PSRAM)
   static const size_t FRAG_BUF_SZ = 3072;
   static size_t  len = 0, skip = 0, fragLen = 0;
@@ -11062,7 +11072,7 @@ static void dmrService(uint32_t now) {
           budget -= n;
           continue;
         }
-        const size_t room = sizeof(buf) - 1 - len;
+        const size_t room = (sizeof(uint8_t) * (3072)) - 1 - len;
         const int n = dmrClient.read(buf + len, (size_t)avail < room ? (size_t)avail : room);
         if (n <= 0) break;
         len += (size_t)n;
@@ -11086,7 +11096,7 @@ static void dmrService(uint32_t now) {
             hdr = 10;
             if (masked) hdr += 4;
             // 64 bit üst 32 bit sıfır değilse veya tampon sınırını aşarsa taşmadan önce hemen reddet
-            if (hi != 0 || lo > (uint32_t)(sizeof(buf) - 1 - hdr)) {
+            if (hi != 0 || lo > (uint32_t)((sizeof(uint8_t) * (3072)) - 1 - hdr)) {
               dmrClient.stop();
               dmrState = DMR_OFF;
               dmrNextTryMs = now + 10000;
@@ -11097,7 +11107,7 @@ static void dmrService(uint32_t now) {
           }
           if (masked && hdr < 14 && (buf[1] & 0x7F) != 127) hdr += 4;
           // hdr + plen64 toplamında 32-bit taşmayı önle
-          if (plen64 > (uint64_t)(sizeof(buf) - 1 - hdr)) {
+          if (plen64 > (uint64_t)((sizeof(uint8_t) * (3072)) - 1 - hdr)) {
             if (plen64 > 65536ULL) {                    // aşırı büyük çerçeve: bağlantıyı kapat
               dmrClient.stop();
               dmrState = DMR_OFF;
@@ -12912,7 +12922,7 @@ static int      qsoCount = 0, qsoPage = 0, qsoSel = -1;
 static bool     qsoLoaded = false, qsoDirty = false, qsoSaveFailed = false, qsoLastDupe = false;
 static bool     qsoStatsMode = false;
 static char     qsoFind[12] = "";                       // çağrı işareti alt-dize süzgeci
-static uint16_t qsoFiltIdx[QSO_MAX];
+static uint16_t* qsoFiltIdx = nullptr;   // 5.52: PSRAM (memInit)
 static int      qsoFiltCount = 0;
 static uint32_t qsoDelMs = 0;                           // DELETE'e ilk dokunuşun anı (ikinci dokunuş onaylar)
 
@@ -13601,7 +13611,7 @@ static void logTap(int x, int y) {
 // ---------- Watchlist: DX Cluster & POTA/SOTA çağrı / önek uyarı listesi (NVS "watch") ----------
 static char hamWatch[96] = "";                          // virgülle ayrılmış önek/çağrı listesi, ör. "TA,3Y0,W1AW"
 struct WatchHit { char call[13]; uint32_t khz; uint32_t ms; };
-static WatchHit watchHits[16];
+static WatchHit* watchHits = nullptr;   // 5.52: PSRAM (memInit)
 static int      watchHitN = 0;
 
 static void hamWatchSave() {
@@ -14148,7 +14158,7 @@ static bool     dxcSetupSent = false, dxcDirty = false;
 static char     dxcLine[160];
 static int      dxcLineLen = 0;
 static uint8_t  dxcIacState = DXC_IAC_NONE;
-static int      dxcShown[DXC_MAX];                      // süzgeçten geçenlerin sırası
+static int* dxcShown = nullptr;                      // süzgeçten geçenlerin sırası
 static int      dxcShownN = 0;
 
 static void dxcHostPort(char* host, size_t hn, uint16_t& port) {
@@ -14798,7 +14808,7 @@ const int RL_MAP_X = 20, RL_MAP_W = 70, RL_BAND_X = 95, RL_BAND_W = 80, RL_MODE_
 const int RM_X = 20, RM_Y = 62;                         // haritanın sol üst köşesi
 // Elle eklenen röleler (RPT_USER_MAX yukarıda RPT_MAX yanında tanımlı)
 struct RptUser { char name[20]; uint32_t rxHz; uint16_t toneD; float lat, lon; };
-static RptUser rptUser[RPT_USER_MAX];
+static RptUser* rptUser = nullptr;   // 5.52: PSRAM (memInit)
 static int     rptUserCount = 0;
 static bool    rptUserLoaded = false;
 static char    rptNewName[20];
@@ -15184,7 +15194,7 @@ static void rptUserLoad() {
   Preferences prefs;
   prefs.begin("airradar", true);
   const size_t bytes = prefs.getBytesLength("rptu");
-  if (bytes > 0 && bytes <= sizeof(rptUser) && bytes % sizeof(RptUser) == 0) {
+  if (bytes > 0 && bytes <= (sizeof(RptUser) * (RPT_USER_MAX)) && bytes % sizeof(RptUser) == 0) {
     prefs.getBytes("rptu", rptUser, bytes);
     rptUserCount = (int)(bytes / sizeof(RptUser));
   }
@@ -15472,8 +15482,8 @@ const int LOS_MY_N = 5, LOS_RPT_N = 5;
 static const uint8_t LOS_MY_DM[LOS_MY_N]  = {15, 20, 50, 100, 200};     // dm
 static const uint8_t LOS_RPT_M[LOS_RPT_N] = {5, 10, 15, 30, 50};        // m
 static uint8_t  losMyIdx = 1, losRptIdx = 2;                           // NVS "losm", "losr"
-static float    losElev[LOS_N];
-static float    losPendElev[LOS_N];
+static float* losElev = nullptr;   // 5.52: PSRAM (memInit)
+static float* losPendElev = nullptr;   // 5.52: PSRAM (memInit)
 static double   losLat0 = 0, losLon0 = 0, losLat1 = 0, losLon1 = 0;    // istek: ev ve röle
 static double   losHaveLat0 = 999, losHaveLon0 = 0, losHaveLat1 = 999, losHaveLon1 = 0;
 static int      losHttp = 0, losPendHttp = 0;
@@ -15540,7 +15550,7 @@ static void losService() {
     losBusy = false;
     losHttp = losPendHttp;
     if (losPendHttp == 0) {
-      memcpy(losElev, losPendElev, sizeof(losElev));
+      memcpy(losElev, losPendElev, (sizeof(float) * (LOS_N)));
       losHave = true;
       losHaveLat0 = losLat0; losHaveLon0 = losLon0; losHaveLat1 = losLat1; losHaveLon1 = losLon1;
     }
@@ -16146,7 +16156,7 @@ static uint8_t  openAlert = 1;                          // NVS "opal": açılı�
 static uint32_t openBaseId = 0;                         // açılıştan sonraki ilk listede görülen en yeni olay (bunlar için ötülmez)
 static bool     openBaseSet = false;
 struct OpenSig { char from[10], to[10]; uint32_t unix; };
-static OpenSig  openSigs[16];                           // son uyarılan yollar (aynı yol 7 gün içinde tekrar ötmez)
+static OpenSig* openSigs = nullptr;                           // son uyarılan yollar (aynı yol 7 gün içinde tekrar ötmez)
 static int      openSigN = 0;
 
 static void openAge(uint32_t t, char* out, size_t cap) {
@@ -16600,7 +16610,7 @@ static void drawMetar() {
 
 static void metarRequest() {
   if (!metarIcao[0] || metarBusy || rptBusy || fetchTaskHandle == nullptr || WiFi.status() != WL_CONNECTED || wifiSetupActive) return;
-  snprintf(metarPendIcao, sizeof(metarPendIcao), "%s", metarIcao);
+  snprintf(metarPendIcao, (sizeof(char) * (5)), "%s", metarIcao);
   snprintf(metarTriedIcao, sizeof(metarTriedIcao), "%s", metarIcao);
   metarTriedUnix = (uint32_t)time(nullptr);
   metarBusy = true;
@@ -16617,8 +16627,8 @@ static void metarService() {
     snprintf(metarTriedIcao, sizeof(metarTriedIcao), "%s", metarPendIcao);
     metarTriedUnix = (uint32_t)time(nullptr);
     if (metarPendHttp == 0) {
-      snprintf(metarRaw, sizeof(metarRaw), "%s", metarPendRaw);
-      snprintf(tafRaw, sizeof(tafRaw), "%s", tafPendRaw);
+      snprintf(metarRaw, (sizeof(char) * (200)), "%s", metarPendRaw);
+      snprintf(tafRaw, (sizeof(char) * (700)), "%s", tafPendRaw);
       snprintf(metarFetchedIcao, sizeof(metarFetchedIcao), "%s", metarPendIcao);
       metarFetchedUnix = metarTriedUnix;
       metarDecode(metarRaw);
@@ -16864,7 +16874,8 @@ static int       meshNodeCount = 0, meshMsgCount = 0;
 static uint32_t  meshPackets = 0, meshEncrypted = 0, meshLastRxMs = 0, meshNextTryMs = 0, meshLastPingMs = 0;
 static int       meshRefused = 0;                       // sunucunun ret kodu (0: yok)
 static bool      meshDirty = false;
-static uint32_t  meshSeenFrom[MESH_SEEN_N], meshSeenId[MESH_SEEN_N];      // aynı paket birden çok geçitten gelir: tekrarlar ayıklanır
+static uint32_t* meshSeenFrom = nullptr;      // aynı paket birden çok geçitten gelir: tekrarlar ayıklanır
+static uint32_t* meshSeenId = nullptr;   // 5.52: PSRAM (memInit)
 static int       meshSeenPos = 0;
 static int       meshPage = 0, meshNodePage = 0, meshSelNode = 0, meshSelMsg = 0;
 static uint32_t  meshMyId = 0;                           // bu cihazın ağdaki düğüm numarası (başlangıçta türetilir)
@@ -17404,8 +17415,9 @@ static void meshRequestReconnect() {
 }
 
 // Ana döngüden: bağlantıyı kurar, gelen baytları paketlere ayırır
+static uint8_t* mt17_buf = nullptr;   // 5.52: aşağıdaki işlevin buf[1100] tamponu, PSRAM'de
 static void meshService(uint32_t now) {
-  static uint8_t buf[1100];
+  uint8_t* const buf = mt17_buf;   // 5.52: PSRAM (memInit)
   static size_t  len = 0, skip = 0;
   if (!meshActive()) {                                  // kapalı (mod dışı ve arka plan seçili değil): bağlantıyı bırak
     if (meshState != MESH_OFF) {
@@ -17464,7 +17476,7 @@ static void meshService(uint32_t now) {
     }
     if (!complete) { if (hdr > 4) { meshDrop(now, 15000); return; } continue; }
     const size_t total = hdr + rem;
-    if (total > sizeof(buf)) { skip = total - len; len = 0; continue; }
+    if (total > (sizeof(uint8_t) * (1100))) { skip = total - len; len = 0; continue; }
     if (len < total) continue;
     meshHandlePacket(buf, hdr, total);
     len = 0;
@@ -20047,6 +20059,58 @@ static void tlsService(uint32_t now) {
 }
 static __attribute__((unused)) void tlsFree(void* p) { heap_caps_free(p); }
 
+// ---- 5.52: büyük tabloların PSRAM'den ayrılması ----
+// İç RAM (yaklaşık 320 KB) Wi-Fi, TLS ve görev yığınlarıyla paylaşılır; sabit diziler orada kalırsa bağlantılara yer kalmaz
+// (5.44 - 5.48 hatası; 5.51.1'de boşta 16 KB, en düşük 4 KB ölçüldü). memInit_*() işlevleri setup()'ın başında tabloları
+// buradan ayırır. PSRAM'den ayrılamazsa iç bellekten dener; o da olmazsa açılış durur (tablolar olmadan çalışılamaz).
+static size_t memTabBytes = 0;
+static int    memTabCount = 0;
+
+static void* memTab(size_t n) {
+  void* p = ps_malloc(n);
+  if (p == nullptr) p = malloc(n);
+  if (p == nullptr) {
+    for (;;) {
+      Serial.printf("HATA: %u baytlik tablo ayrilamadi (PSRAM?)\n", (unsigned)n);
+      delay(2000);
+    }
+  }
+  memset(p, 0, n);
+  memTabBytes += n;
+  memTabCount++;
+  return p;
+}
+
+// Açılışın aşamalarında iç belleği seri porta yazar: neyin ne kadar yer tuttuğunu tahminle değil ölçümle görmek için
+static void memMark(const char* stage) {
+  Serial.printf("Bellek[%s]: ic bos %u, en buyuk blok %u, en dusuk %u\n", stage, (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+                (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL));
+}
+
+// Görev yığınlarında bugüne dek boş kalan en az pay (bayt): kırpmadan önce ölçüm
+static void memStackLine() {
+  Serial.printf("Bellek: yigin payi (bos kalan en az): indirme %u, ses %u\n",
+                fetchTaskHandle ? (unsigned)uxTaskGetStackHighWaterMark(fetchTaskHandle) : 0u, audioTaskHandle ? (unsigned)uxTaskGetStackHighWaterMark(audioTaskHandle) : 0u);
+}
+
+static void memInitAll() {
+  memInit_EVBoard_AirRadar();
+  memInit_57_aprs_rf();
+  memInit_60_sstv();
+  memInit_65_qr();
+  memInit_66_planor_balon();
+  memInit_67_balon_takip();
+  memInit_68_acilimlar();
+  memInit_69_dx_yeni_ulke();
+  memInit_70_vhfdx();
+  memInit_71_iyonosonda();
+  memInit_72_rf_baglanti();
+  memInit_74_arkadas();
+  memInit_77_yakinlik();
+  memInit_80_web();
+  Serial.printf("Bellek: %d tablo PSRAM'de, %u bayt\n", memTabCount, (unsigned)memTabBytes);
+}
+
 void setup() {
   Serial.begin(115200);
   delay(200);
@@ -20061,6 +20125,9 @@ void setup() {
       delay(2000);
     }
   }
+  memMark("acilis");
+  memInitAll();                                         // 5.52: tablolar (başka her şeyden önce)
+  memMark("tablolar");
 
   detectBoard();
   if (subBoard == 2) {
@@ -20121,6 +20188,7 @@ void setup() {
   wifiBootConnect();                      // kayıtlı ağlardan menzildekine bağlanır
 
   wifiOk = (WiFi.status() == WL_CONNECTED);
+  memMark(wifiOk ? "wifi bagli" : "wifi yok");
   if (wifiOk) {
     Serial.printf("WiFi baglandi: %s\n", WiFi.localIP().toString().c_str());
   } else {
@@ -20148,6 +20216,7 @@ void setup() {
   } else if (appMode != MODE_RADAR) {
     showScreen(homeScreen());
   }
+  memMark("setup bitti");
 }
 
 void loop() {
@@ -20307,4 +20376,45 @@ void loop() {
     lastFpsMs = now;
     frameCount = 0;
   }
+}
+
+
+// ---- 5.52: bu dosyanın büyük tabloları PSRAM'de durur (iç RAM Wi-Fi ve TLS'e kalsın). setup()'ın başında çağrılır;
+// sizeof(tablo) işaretçi boyu verir: boy için sizeof(Tip) * ADET yazın.
+static void memInit_EVBoard_AirRadar() {
+  static_assert(std::is_trivially_copyable<AprsMessage>::value, "AprsMessage PSRAM'e sifirlanarak konur");
+  messages = (AprsMessage*)memTab((sizeof(AprsMessage) * (MAX_MESSAGES)));
+  static_assert(std::is_trivially_copyable<DmrCall>::value, "DmrCall PSRAM'e sifirlanarak konur");
+  dmrCalls = (DmrCall*)memTab((sizeof(DmrCall) * (MAX_DMR_CALLS)));
+  qsoFiltIdx = (uint16_t*)memTab((sizeof(uint16_t) * (QSO_MAX)));
+  static_assert(std::is_trivially_copyable<SstvItem>::value, "SstvItem PSRAM'e sifirlanarak konur");
+  sstvItems = (SstvItem*)memTab((sizeof(SstvItem) * (SSTV_ITEMS)));
+  stnDist = (float*)memTab((sizeof(float) * (MAX_STATIONS)));
+  scanSsid = (char (*)[33])memTab((sizeof(char) * (WL_MAX) * (33)));
+  dxcShown = (int*)memTab((sizeof(int) * (DXC_MAX)));
+  static_assert(std::is_trivially_copyable<WifiNet>::value, "WifiNet PSRAM'e sifirlanarak konur");
+  wifiNets = (WifiNet*)memTab((sizeof(WifiNet) * (WIFI_NETS)));
+  static_assert(std::is_trivially_copyable<RptUser>::value, "RptUser PSRAM'e sifirlanarak konur");
+  rptUser = (RptUser*)memTab((sizeof(RptUser) * (RPT_USER_MAX)));
+  aprsLogin = (char*)memTab((sizeof(char) * (420)));
+  staX = (int16_t*)memTab((sizeof(int16_t) * (MAX_STATIONS)));
+  staY = (int16_t*)memTab((sizeof(int16_t) * (MAX_STATIONS)));
+  losElev = (float*)memTab((sizeof(float) * (LOS_N)));
+  losPendElev = (float*)memTab((sizeof(float) * (LOS_N)));
+  static_assert(std::is_trivially_copyable<WatchHit>::value, "WatchHit PSRAM'e sifirlanarak konur");
+  watchHits = (WatchHit*)memTab((sizeof(WatchHit) * (16)));
+  static_assert(std::is_trivially_copyable<OpenSig>::value, "OpenSig PSRAM'e sifirlanarak konur");
+  openSigs = (OpenSig*)memTab((sizeof(OpenSig) * (16)));
+  meshSeenFrom = (uint32_t*)memTab((sizeof(uint32_t) * (MESH_SEEN_N)));
+  meshSeenId = (uint32_t*)memTab((sizeof(uint32_t) * (MESH_SEEN_N)));
+  metarRaw = (char*)memTab((sizeof(char) * (200)));
+  tafRaw = (char*)memTab((sizeof(char) * (700)));
+  metarPendRaw = (char*)memTab((sizeof(char) * (200)));
+  tafPendRaw = (char*)memTab((sizeof(char) * (700)));
+  metarPendIcao = (char*)memTab((sizeof(char) * (5)));
+  mt13_sum = (char*)memTab((sizeof(char) * (640)));
+  mt14_line = (char*)memTab((sizeof(char) * (600)));
+  mt15_pkt = (uint8_t*)memTab((sizeof(uint8_t) * (1200)));
+  mt16_buf = (uint8_t*)memTab((sizeof(uint8_t) * (3072)));
+  mt17_buf = (uint8_t*)memTab((sizeof(uint8_t) * (1100)));
 }

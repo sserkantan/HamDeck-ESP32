@@ -2,6 +2,22 @@
 
 Yeni sürümler üstte. Sürüm numarası cihazda HOME ekranının altında (ve HOME > SETTINGS > SYS INFO sayfasında) yazar.
 
+## 5.52.1
+- **KEYER düzeltmesi (kartta görülen hata):** bir hafızaya dokununca gönderim hemen `STOPPED: TIME LIMIT` yazıp duruyordu, hiç ses çıkmıyordu. Süre hesabı, dokunmanın döngünün saatinden birkaç milisaniye sonra işlenmesini hesaba katmıyordu. Düzeltildi.
+- Aynı hata iki yerde daha vardı ve düzeltildi: ses kaydı silerken `SURE` sorusu kendiliğinden kapanabiliyordu; balon sayfasında SondeHub tahmin isteği, sorulduğu anda düşebiliyordu (5.42'den beri).
+- Bu hata simülatörde görünmüyordu (orada saat bir tur içinde ilerlemez); bu durumu taklit eden üç test eklendi.
+- Simülasyon: 1971 denetim geçti, iki koşu birebir aynı. **Kartta denendi (18.12.2026):** KEYER'de CW hafızası hoparlörden çalıyor. Ses kaydı yükleme ve SondeHub tahmini ayrıca denenmedi.
+
+## 5.52.0
+Bellek düzeni, birinci tur. Yeni özellik yok.
+- **Neden:** 5.51'in bellek uyarısı kartta yandı. Ölçüm: ana sayfada boşta iç bellek 16 KB boş, en düşük 4 KB, en büyük tek parça 8 KB. 5.48'de her şeyin koptuğu değer 3,4 KB'ydi; pay çok dardı.
+- **56 sabit tablo iç RAM'den PSRAM'e taşındı** (simülatör ölçüsüyle 42,7 KB): APRS mesajları, DMR çağrı tablosu, DX ülke tabloları, istasyon ve röle listeleri, QR matrisi, Wi-Fi listeleri, METAR / TAF metinleri ve işlevlerin içindeki satır / paket tamponları. Tablolar açılışta `memInit_*()` ile ayrılır.
+- **Dokunulmayanlar:** ses yolu ve kesmeyle ilgili tamponlar iç RAM'de kaldı. Ekran şerit tamponu (7,7 KB) ekranı yavaşlatabileceği için ikinci tura bırakıldı.
+- **Açılışta aşama aşama bellek satırları** seri porta yazılır (`Bellek[acilis]`, `[tablolar]`, `[wifi bagli]`, `[setup bitti]`) ve bir dakika sonra görev yığınlarının boş payı (`Bellek: yigin payi`). İkinci turda neyin kırpılacağına bu ölçümle karar verilecek.
+- **Derlemede iç RAM bütçesi:** GitHub'daki otomatik derleme artık sabit değişkenlerin toplamını bir sınırla karşılaştırır (`scripts/check_ram_budget.py`, `scripts/bellek_butcesi.txt`). 5.49.0'da 129840 bayttı. Bir tablo yanlışlıkla iç RAM'e eklenirse derleme kırmızıya döner; 5.44 - 5.48'deki hatayı simülatör yakalayamamıştı.
+- Simülasyon: 1967 denetim geçti (7'si yeni), iki koşu birebir aynı; davranış değişmedi.
+- **Kartta denendi (18.12.2026):** ana sayfada boşta iç bellek 16 KB'den 70 KB'ye, en düşük değer 4 KB'den 25 KB'ye, en büyük tek parça 8 KB'den 30 KB'ye çıktı; özellikler çalışıyor, `LOW MEMORY` uyarısı söndü.
+
 ## 5.51.1
 Günlük denetimlerin (Duet: kılavuz; ChatGPT: kod) bulguları; hepsi kodda doğrulandıktan sonra düzeltildi. Yeni özellik yok.
 - **Yıldırım uyarısı metni (güvenlik):** HOME ve STATION artık "disconnect antennas" demiyor. Fırtına başladıktan sonra anten ya da kablo sökmek tehlikelidir; yeni metin: `THUNDERSTORM FORECAST - do not touch the antenna or its cables`. Kılavuza "anteni fırtına gelmeden önce ayırın" eklendi.
