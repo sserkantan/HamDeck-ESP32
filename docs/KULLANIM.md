@@ -1,6 +1,6 @@
 # Kullanım kılavuzu
 
-HamDeck ESP32 (eski adı EVBoard AirRadar) v5.40.0 için. Cihazdaki yazılar İngilizcedir; bu kılavuzda düğme ve satır adları ekranda göründüğü gibi yazılmıştır.
+HamDeck ESP32 (eski adı EVBoard AirRadar) v5.51.1 için. Cihazdaki yazılar İngilizcedir; bu kılavuzda düğme ve satır adları ekranda göründüğü gibi yazılmıştır.
 
 [Ana sayfa](../README.md) · [English manual](MANUAL.md) · [Sürüm geçmişi](../CHANGELOG.md)
 
@@ -65,7 +65,7 @@ HOME
 │   │               VHF DX · AURORA · MOON / EME
 │   ├─ DX & LOG: DX CLUSTER · POTA · LOGBOOK · PREFIX
 │   ├─ ON AIR: [NETS | CONTESTS | SWL]
-│   ├─ TOOLS: GRID · ANTENNA/RF · REFERENCE · MORSE · DTMF · SSTV
+│   ├─ TOOLS: GRID · ANTENNA/RF · REFERENCE · MORSE · DTMF · SSTV · KEYER
 │   └─ EMERGENCY: [TR AFAD | IARU / INTL | QUAKES]
 ├─ STATION ....... saat; altta [WEATHER] ve [GPS]
 └─ SETTINGS: WIFI · LOCATION · CALLSIGN · UNITS · TIME ZONE · DISPLAY · SOUND
@@ -126,10 +126,10 @@ HOME > SETTINGS. Sayfa yedi kutudur (sürüm 5.49); her kutunun altında o ayar�
 | LOCATION | Konum adı, enlem, boylam, yükseklik |
 | CALLSIGN | Çağrı işareti (ör. TA1ABC ya da TA1ABC-7) |
 | UNITS | Uzaklık, irtifa ve hız birimleri |
-| TIMEZONE | Yerel saat dilimi ve yaz saati (DST) kuralı; hazır POSIX TZ seçenekleri (varsayılan `TRT-3`) ya da web panelinden özel TZ dizesi |
-| SCREEN & LED | Ekranın kendiliğinden kapanması, durum LED'i, ekran yönü, dokunmatik testi (aşağıda) |
+| TIME ZONE | Yerel saat dilimi ve yaz saati (DST) kuralı; hazır POSIX TZ seçenekleri (varsayılan `TRT-3`) ya da web panelinden özel TZ dizesi |
+| DISPLAY | (Sayfanın başlığı SCREEN & LED'dir.) Ekranın kendiliğinden kapanması, durum LED'i, ekran yönü, dokunmatik testi (aşağıda) |
 | SOUND | Ses düzeyi, mesaj sesleri, dokunma sesi, sessiz saatler (aşağıda) |
-| SYS INFO | Canlı sistem tanı sayfası: yazılım/donanım sürümü, çalışma süresi ve sıfırlama nedeni, WiFi/RSSI/kopma, iç bellek/DMA, PSRAM, görev yığın payı, FFat doluluğu, GPS/NMEA, zaman dilimi ve alt sistem durumu (web panelinde `/api/diag` olarak da sunulur) |
+| SYS INFO | (Sürüm 5.51: iç bellek azalırsa bu sayfadaki bellek satırı kırmızı olur ve `LOW` yazar; HOME'un alt satırında da kırmızı `LOW MEMORY` uyarısı çıkar, dokununca bu sayfa açılır. Görürseniz seri porttaki `Bellek:` satırlarını bildirin.) Canlı sistem tanı sayfası: yazılım/donanım sürümü, çalışma süresi ve sıfırlama nedeni, WiFi/RSSI/kopma, iç bellek/DMA, PSRAM, görev yığın payı, FFat doluluğu, GPS/NMEA, zaman dilimi ve alt sistem durumu (web panelinde `/api/diag` olarak da sunulur) |
 | FACTORY RESET | Bütün ayarları, WiFi bilgisini, NVS'teki APRS mesajları ile uydu uyarılarını ve FFat bölümündeki MESH mesaj/düğümlerini, görüşme defterini, hava geçmişini, 24 resimli SSTV galerisini ve harita belleğini siler; onay ister. Önce web panelinden defteri (DOWNLOAD ADIF), ayar yedeğini ve SSTV resimlerini yedekleyin |
 
 ### WIFI
@@ -181,7 +181,9 @@ Uzun metinleri ekran klavyesi yerine telefondan ya da bilgisayardan girmek, ayar
 - **Güvenlik:** panel yalnızca bu sayfa açıkken çalışır; sayfadan çıkınca kapanır. Her açılışta PIN değişir, beş yanlış denemede panel kilitlenir (sayfadan çıkıp yeniden girin) ve `Host`/`Origin` CSRF denetimi uygulanır. Bağlantı şifresiz HTTP'dir; yalnızca güvendiğiniz kendi ağınızda kullanın, ortak ağlarda açmayın.
 - Sayfa açıkken diğer modlar bekler ve ekran kendiliğinden kapanmaz.
 
-### SCREEN & LED
+### DISPLAY (SCREEN & LED)
+
+SETTINGS > **DISPLAY** kutusu bu sayfayı açar; sayfanın başlığı SCREEN & LED'dir.
 
 <table><tr>
 <td align="center"><img src="img/manual/screen-led.png" width="240" alt="Ekran ve LED ayarları"><br>SCREEN & LED</td>
@@ -204,7 +206,7 @@ Uzun metinleri ekran klavyesi yerine telefondan ya da bilgisayardan girmek, ayar
 
 #### THEME & CYCLE (sürüm 5.23)
 
-SETTINGS sayfasındaki **THEME/CYCLE** kutusu (SCREEN & LED sayfasının altındaki THEME & CYCLE düğmesi de aynı yere gider).
+SETTINGS > DISPLAY sayfasının altındaki **THEME & CYCLE** düğmesiyle açılır (sürüm 5.49'a kadar SETTINGS sayfasında ayrı bir kutuydu).
 
 - **COLOUR THEME:** GREEN (özgün), AMBER, RED (NIGHT) ya da AUTO NIGHT. RED karanlıkta göz kamaştırmayan kırmızı tonlardır: yazılar, radar ve APRS haritası dahil bütün arayüz kırmızıya döner; uyarı ve alarm renkleri daha açık tonlarla ayırt edilir. AUTO NIGHT, konumunuzda güneş batınca RED'e, doğunca GREEN'e kendiliğinden geçer (saat bilinmiyorsa GREEN kalır). SSTV resimleri kendi renklerinde kalır.
 - **AUTO CYCLE:** OFF / 15 / 30 / 60 saniye. Açıkken cihaz, altındaki düğmelerle seçtiğiniz sayfalar arasında kendiliğinden dolaşır: CLOCK, PROP, VHF DX, DXC, RADAR, APRS, SAT, MESH.
@@ -310,6 +312,7 @@ RADAR MENU > **GLIDERS**. Uçak radarına iki hedef türü daha ekler. İkisi de
   - Bu, balonun geçtiği yerdeki tek bir sondajdır. Alt katmanlar için balonu yere yakınken izliyor olmanız gerekir. Kanalın hangi bantları taşıyacağı hesaplanmaz.
 - **Durum satırı** (sürüm 5.43): izleme sürerken HOME ekranının altında ve radarın alt kenarında tek satır durur: `W4200001 DOWN 49298ft, lands 47km ENE 26min` gibi. Başka bir sayfadayken balona bakmak için.
 - **Sesli uyarı:** yükselirken izlenen balon patlayınca bir kez; tahmini iniş 100 km içindeyse bir kez; alçalırken sinyali iki dakika kesilince (yere inmiş sayılır) bir kez. Sinyal kesildikten sonra sayfa son duyulan yeri ve "muhtemelen indiği" noktayı gösterir.
+- **Sinyal kesilirse** (sürüm 5.51.1): alçalırken iki dakika konum gelmezse durum satırı `SIGNAL LOST at <yükseklik>` olur. `DOWN?` (yere inmiş sayılır, sesli uyarı) ancak akış bağlıyken ve son yükseklikten o hızla yere inecek kadar süre geçtikten sonra denir; bağlantı kopukluğu "indi" sayılmaz.
 - **Radarda iz** (sürüm 5.41): TRACK açıkken uçak radarında balonun izi çizilir: yükseliş mavi, alçalış sarı; patladığı yerde beyaz çarpı ve `BURST`; tahmini iniş yerinde sarı nişan ve `LANDING` (sinyal kesilince `DOWN?`), son yerden oraya kesik çizgi.
 - **GRAPH** (sürüm 5.41): yükseklik-zaman eğrisi (mavi yükseliş, sarı alçalış, kesik çizgi yere kadar tahmin, çarpı patlama). Altında en yüksek nokta ve saati, ortalama yükselme ve alçalma hızı, karşılaştığı en güçlü rüzgâr ve rüzgâr kaydının kapsadığı yükseklik aralığı yazar. Kayıt TRACK'i açtığınız andan başlar; TRACK kapatılınca grafikte kalır, yeni bir izleme başlayınca ya da cihaz kapanınca silinir.
 - **MAP QR:** son duyulan yerin QR kodu; telefonun kamerasıyla okutunca harita o noktada açılır. Koda dokununca cihazın iniş tahminine, sonra (alındıysa) SondeHub'ın tahminine, sonra yeniden son yere geçer.
@@ -628,6 +631,12 @@ UTC ve yerel saat, çağrı işareti, Maidenhead locator, gün doğumu ve batım
 
 Haritanın altındaki satırda hava durumu yazar (sürüm 5.32; WiFi gerekir); dokununca WEATHER sayfası açılır, BACK saate döner. Yıldırım tahmini varsa satır sarı olur.
 
+<table><tr>
+<td align="center"><img src="img/manual/ham-clock.png" width="240" alt="İstasyon saati"><br>STATION CLOCK</td>
+</tr></table>
+
+- **ISS ve günün bilgisi** (sürüm 5.46): haritada ISS'in yeri ve önündeki bir turluk yer izi görünür (uydu öğeleri SATELLITES sayfalarından geldiyse); ISS ufkunuzun üstündeyken simge sarıdır. Güneş satırının altındaki şerit saatte bir değişen kısa bir bilgi gösterir; tek sayılı dakikalarda, varsa, süren ya da yaklaşan çevrimi ve yarışmayı hatırlatır (CONTESTS sayfasında indirilmiş listelerden).
+
 ### BEACONS
 
 HAM RADIO > PROPAGATION > BEACONS (sürüm 5.49'dan beri).
@@ -635,11 +644,8 @@ HAM RADIO > PROPAGATION > BEACONS (sürüm 5.49'dan beri).
 18 NCDXF/IARU işaret istasyonu, her birinin size uzaklığı ve yönü. Her istasyon beş bantta (14.100, 18.110, 21.150, 24.930, 28.200 MHz) sırayla 10'ar saniye yayın yapar; o an yayında olanlar sarı satırda, bandıyla birlikte gösterilir. Çizelge UTC saatine bağlıdır; bir istasyonun gerçekten yayında olup olmadığını cihaz bilemez.
 
 <table><tr>
-<td align="center"><img src="img/manual/ham-clock.png" width="240" alt="İstasyon saati"><br>STATION CLOCK</td>
 <td align="center"><img src="img/manual/ham-beacons.png" width="240" alt="İşaret istasyonları"><br>BEACONS</td>
 </tr></table>
-
-- **ISS ve günün bilgisi** (sürüm 5.46): haritada ISS'in yeri ve önündeki bir turluk yer izi görünür (uydu öğeleri SATELLITES sayfalarından geldiyse); ISS ufkunuzun üstündeyken simge sarıdır. Güneş satırının altındaki şerit saatte bir değişen kısa bir bilgi gösterir; tek sayılı dakikalarda, varsa, süren ya da yaklaşan çevrimi ve yarışmayı hatırlatır (CONTESTS sayfasında indirilmiş listelerden).
 
 
 ### BAND PLAN
@@ -805,11 +811,11 @@ PROPAGATION kutusu önce kutulu bir seçim sayfası açar: **ALL VIEW** (hepsini
 - Rüzgâr SETTINGS > UNITS'teki hız birimiyle yazar (`km / m / km/h` takımında km/h, ötekilerde kt).
 - Tahmin bu sayfa, HOME ya da STATION CLOCK açıkken ya da yıldırım uyarısı açıkken 30 dakikada bir yenilenir (DATA SAVER işaretli ağda 90 dakikada bir); hata olursa 10 dakika sonra yeniden denenir ve son tahmin ekranda kalır. HOME ekranının alt satırında da kısa hava yazısı çıkar (ör. `12 C overcast`).
 
-**Yıldırım uyarısı:** tahminde şimdi ya da önümüzdeki bir saat içinde gök gürültülü fırtına varsa (hava kodu 95, dolu ile 96 / 99) sayfanın üstünde sarı şerit çıkar (`THUNDERSTORM IN ~36 MIN`, dolu varsa `STORM + HAIL`), WEATHER kutusu sarı olur, HOME'un en alt satırında ve STATION CLOCK'ta "disconnect antennas" yazar.
+**Yıldırım uyarısı:** tahminde şimdi ya da önümüzdeki bir saat içinde gök gürültülü fırtına varsa (hava kodu 95, dolu ile 96 / 99) sayfanın üstünde sarı şerit çıkar (`THUNDERSTORM IN ~36 MIN`, dolu varsa `STORM + HAIL`), WEATHER kutusu sarı olur, HOME'un en alt satırında ve STATION sayfasında `THUNDERSTORM FORECAST - do not touch the antenna or its cables` yazar. (Sürüm 5.51.1'e kadar "disconnect antennas" yazıyordu; fırtına başladıktan sonra anten ya da kablo sökmek tehlikelidir, yıldırım kablodan gelebilir.)
 
 - **STORM ALERT** düğmesi: **OFF** (varsayılan), **SOUND** (ses + ekranı uyandırır, başlıklı sayfaların köşesinde `STORM`), **SILENT** (ses yok, köşede `STORM`). Ses düzeyi ve sessiz saatler SETTINGS > SOUND'daki gibidir.
 - Uyarı açıkken tahmin, sayfa kapalıyken de 30 dakikada bir alınır. Bir fırtına için bir kez çalar; tahminde fırtına kalmayınca yeniden kurulur. Üç saatten eski tahmin uyarı vermez.
-- Bu bir **tahmindir**, yıldırım ölçümü değildir: hava modelinin saatlik verisine dayanır, yerel bir fırtınayı geç ya da hiç göstermeyebilir. Anteni ayırma kararını yalnızca buna bırakmayın.
+- Bu bir **tahmindir**, yıldırım ölçümü değildir: hava modelinin saatlik verisine dayanır, yerel bir fırtınayı geç ya da hiç göstermeyebilir. Anteni ayırma kararını yalnızca buna bırakmayın; anteni fırtına gelmeden önce ayırın, fırtına sırasında antene ve kablolarına dokunmayın.
 
 <table><tr>
 <td align="center"><img src="img/manual/weather.png" width="240" alt="Hava durumu"><br>WEATHER</td>
@@ -835,7 +841,7 @@ PROPAGATION kutusu önce kutulu bir seçim sayfası açar: **ALL VIEW** (hepsini
 
 ### TOOLS
 
-Çevrimdışı hesaplayıcılar ve başvuru kartları. Altı kutu (sürüm 5.49): GRID, ANTENNA/RF, REFERENCE (fonetik alfabe, Q kodları, RST: `<` ve `>` ile gezilir), MORSE, DTMF ve SSTV. PREFIX, HAM RADIO > DX & LOG altındadır.
+Çevrimdışı hesaplayıcılar ve başvuru kartları. Yedi kutu: GRID, ANTENNA/RF, REFERENCE (fonetik alfabe, Q kodları, RST: `<` ve `>` ile gezilir), MORSE, DTMF, SSTV ve KEYER (sürüm 5.50). PREFIX, HAM RADIO > DX & LOG altındadır.
 
 <table><tr>
 <td align="center"><img src="img/manual/ham-tools.png" width="240" alt="Araçlar"><br>TOOLS</td>
@@ -846,7 +852,6 @@ PROPAGATION kutusu önce kutulu bir seçim sayfası açar: **ALL VIEW** (hepsini
 - **GRID & BEARING:** kendi lokatorunuzu gösterir. TARGET LOCATOR satırına 4 ya da 6 karakterli bir lokator (ör. JO62, KM68ab) girince o karenin ortasına kısa yol ve uzun yol mesafesini ve yön açısını, ayrıca oradan size dönüş yönünü verir. Yönler gerçek kuzeye göredir.
 - **ANTENNA & RF CALCULATOR:** üç giriş vardır. FREQUENCY için dalga boyu, yarım dalga dipol, çeyrek dalga ve 5/8 dalga dikey anten boyları (uç etkisi için %5 kısaltılmış; uzun kesip SWR'a göre kısaltın). POWER için dBm ve dBW karşılığı. SWR için geri dönüş kaybı, yansıyan güç yüzdesi ve uyumsuzluk kaybı.
 - **PHONETIC ALPHABET, Q CODES, RST REPORT:** ITU/NATO heceleme alfabesi, sık kullanılan Q kodları ve RST tablosu. `<` ve `>` ile kartlar arasında geçilir.
-- **PREFIX LOOKUP:** bir çağrı işareti ya da yalnızca önek yazınca hangi ülkeye ait olduğunu ve önek bloğunu gösterir (ör. TA1ABC: Turkey, blok TA - TC). SSID ve /P, /MM, /LH, /POTA, /SOTA, /YL gibi ekler dikkate alınmaz; DL/TA1ABC, DL olarak okunur. Tablo ITU çağrı işareti dizilerinden ve amatörlerin ayrı saydığı bazı bölgelerden (İskoçya, Kanarya Adaları, Hawaii, Asya Rusyası ve benzerleri) oluşur. Bir kılavuzdur: özel etkinlik çağrı işaretlerini ve DXCC istisnalarını kapsamaz.
 - **MORSE:** çalıştırıcı, kodlayıcı ve çözücü tek sayfadadır; sesler için hoparlör gerekir. SPEED (10 - 25 WPM), **FARNSWORTH** (karakter içi hızı koruyup karakter/sözcük aralarını açan etkin hız ayarı) ve TONE (500 - 800 Hz) çalınan her şey için geçerlidir. Ses düzeyi HOME > SETTINGS > SOUND altındakidir; MUTED seçiliyse ses çıkmaz.
   - **Çalıştırıcı:** PRACTICE ile içerik seçilir (harfler, rakamlar, ikisi birlikte, çağrı işaretleri, kısaltmalar ve Q kodları, **KOCH METHOD**). KOCH METHOD seçiliyken **KOCH LEVEL (`L1..L40`)** alıştırmaya dahil edilecek karakter sayısını belirler. **NEW** yeni bir rastgele metin çalar ve soru işaretleri gösterir; duyduğunuzu yazın, sonra **SHOW** ile metni ve nokta-çizgi karşılığını görün. **REPEAT** aynı metni yeniden çalar.
   - **ENCODER: PLAY A TEXT (kodlayıcı):** en çok 60 karakter yazın (harf, rakam ve / ? . , =); metin Mors olarak çalınır ve nokta-çizgi karşılığıyla gösterilir. REPEAT yeniden çalar.
@@ -897,7 +902,6 @@ PROPAGATION kutusu önce kutulu bir seçim sayfası açar: **ALL VIEW** (hepsini
 </tr></table>
 
 <table><tr>
-<td align="center"><img src="img/manual/ham-prefix.png" width="240" alt="Önekten ülke"><br>PREFIX LOOKUP</td>
 <td align="center"><img src="img/manual/ham-morse.png" width="240" alt="Mors"><br>MORSE</td>
 <td align="center"><img src="img/manual/ham-cw-decoder.png" width="240" alt="Mors çözücü"><br>MORSE DECODER</td>
 </tr></table>
@@ -906,6 +910,25 @@ PROPAGATION kutusu önce kutulu bir seçim sayfası açar: **ALL VIEW** (hepsini
 <td align="center"><img src="img/manual/ham-phonetic.png" width="240" alt="Fonetik alfabe"><br>PHONETIC ALPHABET</td>
 <td align="center"><img src="img/manual/ham-qcodes.png" width="240" alt="Q kodları"><br>Q CODES</td>
 <td align="center"><img src="img/manual/ham-rst.png" width="240" alt="RST"><br>RST REPORT</td>
+</tr></table>
+
+#### KEYER (hafızalı keyer, sürüm 5.50)
+
+HAM RADIO > TOOLS > **KEYER**. Sık tekrarlanan çağrıları (POTA, yarışma, CQ) tek dokunuşla gönderir: beş **CW** metni ve beş **ses** kaydı. Fikir TA3OPS'un ESP32-S3 hafızalı keyer'inden alındı.
+
+> **Bu sürümde çıkış yalnızca hoparlör / ses çıkışıdır; telsiz VOX ile gönderir.** Cihaz telsizi anahtarlamaz ve PTT'ye basmaz: CW, telsizin CW moduna değil, ses tonu olarak gider (SSB ya da FM'de). Anahtar (KEY) ve PTT hattı ile maniple girişi yardımcı kartla (ESP32-C6) gelecek.
+
+- **CW sekmesi:** bir hafızaya (M1 - M5) dokununca metin Mors olarak çalınır. Gönderirken herhangi bir hafızaya dokunmak durdurur. **WPM -** / **WPM +** hızı 5 - 40 arasında değiştirir; ton MORSE sayfasındaki tondur.
+- **EDIT** metni klavyeyle değiştirir (en çok 60 karakter): harf, rakam, `/ ? . , =` ve köşeli parantezle prosign (`[AR]`, `[SK]`, `[KN]`, `[BK]`; harfler arasına boşluk konmadan gönderilir). Metni boş bırakırsanız hazır metin geri gelir.
+- Yazmadığınız hafızalar çağrı işaretinizle kurulan hazır metinlerdir (`CQ CQ CQ DE TA1ABC TA1ABC K` gibi); çağrı işaretinizi değiştirince kendiliğinden değişir.
+- **VOICE sekmesi:** bir kayda dokununca çalınır. Kayıtlar web panelinden yüklenir (aşağıda); **DEL** ikinci dokunuşla siler.
+- Tek gönderim CW'de en çok 2 dakika, seste en çok 30 saniye sürer. Sayfadan çıkınca gönderim durur. Ses kapalıysa (SETTINGS > SOUND) gönderilmez.
+- **Web paneli > KEYER MEMORIES:** CW metinleri ve hız oradan da yazılır. Ses için telefonunuzda kaydettiğiniz bir dosyayı seçin (tarayıcının çalabildiği her biçim); tarayıcı 16 kHz, tek kanal, 8 bit'e çevirir, en yüksek düzeye göre ayarlar ve 12 saniyede keser. Kayıtlar cihazın depolamasında durur; yedek dosyasına girmez.
+- Gönderme yetkisi ve frekans sizin sorumluluğunuzdadır; VOX açık bir telsiz cihazın her sesini yayınlar.
+
+<table><tr>
+<td align="center"><img src="img/manual/keyer-cw.png" width="240" alt="Keyer, CW hafızaları"><br>CW hafızaları</td>
+<td align="center"><img src="img/manual/keyer-voice.png" width="240" alt="Keyer, ses hafızaları"><br>Ses hafızaları</td>
 </tr></table>
 
 ### LOGBOOK
@@ -953,6 +976,7 @@ HOME > HAM RADIO > EMERGENCY. İki sekme halinde acil durum ve afet telsiz freka
 HAM RADIO > EMERGENCY sayfasındaki **QUAKES** sekmesi son depremleri açar (sürüm 5.47; 5.49'a kadar HAM RADIO menüsünde alt düğmeydi): son 24 saatin M3.0 ve üstü depremleri, en yenisi üstte.
 
 - Satırda büyüklük ve yer; altında saat (UTC), size uzaklık ve yön, derinlik. M4 ve üstü sarı, M5 ve üstü kırmızıdır.
+- **Liste güncel değilse** (sürüm 5.51.1): 30 dakikadan eski liste için alt satırda sarı `NOT CURRENT: last updated ... ago` yazar; boş ve eski bir liste "deprem yok" demez, `the list is out of date` der. UPDATE ile yenileyin.
 - **ALERT ON** (varsayılan): cihaz listeyi arka planda 5 dakikada bir yeniler. Son 30 dakikada M4.0 ve üstü bir deprem ya da size 100 km'den yakın M3.0 ve üstü bir deprem olursa ses çalar, ekran uyanır ve (HOME ya da saat ekranındaysanız) bu sayfa açılır. Bir saat boyunca HOME'un alt satırında yazar. **ALERT OFF** arka plandaki isteği de durdurur.
 - **EMERGENCY** tek dokunuşla [acil durum frekansları](#emergency) sayfasına geçer. **UPDATE** listeyi yeniler (dakikada en çok bir).
 - **Bu bir erken uyarı değildir:** veri depremden dakikalar sonra gelir. Kaynak: [AFAD](https://deprem.afad.gov.tr).
@@ -979,6 +1003,16 @@ HAM RADIO > **ON AIR** üç sekmeli tek sayfadır (sürüm 5.49): **NETS**, **CO
 <table><tr>
 <td align="center"><img src="img/manual/ham-contests.png" width="240" alt="Yarışma takvimi"><br>CONTESTS</td>
 <td align="center"><img src="img/manual/ham-nets.png" width="240" alt="Telsiz çevrimleri"><br>NETS</td>
+</tr></table>
+
+### PREFIX LOOKUP
+
+HAM RADIO > DX & LOG > **PREFIX** (sürüm 5.49'a kadar TOOLS menüsündeydi).
+
+- **PREFIX LOOKUP:** bir çağrı işareti ya da yalnızca önek yazınca hangi ülkeye ait olduğunu ve önek bloğunu gösterir (ör. TA1ABC: Turkey, blok TA - TC). SSID ve /P, /MM, /LH, /POTA, /SOTA, /YL gibi ekler dikkate alınmaz; DL/TA1ABC, DL olarak okunur. Tablo ITU çağrı işareti dizilerinden ve amatörlerin ayrı saydığı bazı bölgelerden (İskoçya, Kanarya Adaları, Hawaii, Asya Rusyası ve benzerleri) oluşur. Bir kılavuzdur: özel etkinlik çağrı işaretlerini ve DXCC istisnalarını kapsamaz.
+
+<table><tr>
+<td align="center"><img src="img/manual/ham-prefix.png" width="240" alt="Önekten ülke"><br>PREFIX LOOKUP</td>
 </tr></table>
 
 ### DX CLUSTER

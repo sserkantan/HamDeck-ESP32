@@ -165,6 +165,35 @@ yanıtı akış parçalarıyla SWR x1000 ve R, X dizileri.
     gecikmeleri yol gösterir: açılma 10 ms, kapanma 2 s. PTT basıldıktan sonra sese başlamadan ve sesten
     sonra PTT bırakılmadan önce bekleme ayarlanabilir olmalı (ESPRI: 500 ms / 500 ms; APRS'te TXDELAY).
 
+### 5.2 Hafızalı keyer (plan, 2026-12-17)
+
+S3 tarafı 5.50.0'da yazıldı (`56_keyer.ino`): beş CW metni, beş ses kaydı, çıkış şimdilik hoparlör. C6 gelince
+çıkış buraya döner. İki ayrı durum var:
+
+**a) C6'daki VHF / UHF modülle (FM).** Yeni mesaj gerekmez. Ses hafızası ve ton olarak CW (MCW), bölüm 5.1'deki
+giden ses akışıyla (0x31) gider; her parçadaki PTT bayrağı vericiyi açar, akış bitince kapanır. S3'teki
+`kyService` örnekleri hoparlör halkası yerine bu akışa yazar. Bölüm 6'daki kurallar (500 ms kesinti, 120 s
+üst sınır, tek kaynak) aynen geçerlidir; S3 ayrıca kendi sınırlarını uygular (CW 120 s, ses 30 s).
+PTT'den sonra sese başlamadan önceki bekleme 5.1'deki ayarlanabilir değerdir (TA3OPS'un keyer'inde 120 ms).
+
+**b) Harici HF telsiz (gerçek CW anahtarlama).** C6'da modülün PTT'sinden ayrı uçlar ister: KEY çıkışı
+(optokuplör), harici PTT çıkışı, maniple için iki giriş (nokta, çizgi). **Zamanlama C6'da üretilir:** S3 her
+öğeyi hattan yollarsa gecikme oynaklığı Mors'u bozar; maniple de aynı nedenle C6'da okunur. Taslak mesajlar
+(MODÜL 1; numaralar kesin değil):
+
+| MESAJ | Ad | Yön | İçerik |
+|---|---|---|---|
+| 0x14 | KEYER GÖNDER | S3 → C6 | Hız (WPM), metin (en çok 60 karakter; `[AR]` biçiminde prosign) |
+| 0x15 | KEYER DURDUR | S3 → C6 | Anahtarı ve PTT'yi hemen bırak |
+| 0x16 | KEYER AYAR | S3 → C6 | Hız, maniple modu (straight / iambic) |
+| 0x21 | KEYER DURUM (olay) | C6 → S3 | Gönderiyor / bitti / manipleyle kesildi / süre doldu |
+
+Kurallar: manipleye dokunmak hafıza gönderimini keser; hat koparsa ya da S3 nabzı kesilirse C6 anahtarı ve
+PTT'yi bırakır; tek gönderim için üst süre C6'da da uygulanır.
+
+**Açık:** C6'da bu dört uç için yer var mı (modül listesi kesinleşince sayılacak; sığmazsa önce maniple girişi
+bırakılır). Kullanıcının elinde şu an HF telsiz yok; önce (a) yapılacak.
+
 ## 6. Güvenlik kuralları
 
 Bunlar projenin değişmez kurallarının C6 tarafındaki karşılığıdır; **C6 kendisi uygular**, S3'e güvenmez.

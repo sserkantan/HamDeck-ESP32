@@ -65,9 +65,10 @@ static const char WEB_PAGE[] PROGMEM =
   "h+=\"<button onclick='addq()'>ADD CONTACT</button><button onclick='adif()'>DOWNLOAD ADIF</button><button onclick='sstv()'>LAST SSTV PICTURE</button><button onclick='clr()'>CLEAR LOGBOOK</button>\";\n"
   "if(G.recent.length){h+='<table>';for(i=0;i<G.recent.length;i++){var q=G.recent[i];h+='<tr><td>'+esc(q.time)+'<td>'+esc(q.call)+'<td>'+esc(q.freq)+'<td>'+esc(q.mode)+'<td>'+esc(q.sent)+' / '+esc(q.rcvd)+'<td>'+esc(q.note)}h+='</table><small>The newest '+G.recent.length+'. The ADIF file has them all. Edit or delete a contact on the device.</small>'}\n"
   "h+='<h2>SSTV PICTURES</h2><div id=sstvgal>loading...</div>';\n"
+  "h+='<h2>KEYER MEMORIES</h2><div id=kyd>loading...</div>';\n"
   "h+='<h2>FIRMWARE UPDATE (OTA)</h2><small>Tap ARM OTA on the device screen first (armed for 120 s), then choose the compiled .bin file and upload.</small><input type=file id=otaf accept=\".bin\"><button onclick=otaUp()>UPLOAD FIRMWARE</button><div id=otap></div>';\n"
   "h+='<h2>SYSTEM DIAGNOSTICS</h2><button onclick=diagLoad()>REFRESH</button><pre id=diag>loading...</pre>';\n"
-  "$('A').innerHTML=h;$('A').style.display='';$('L').style.display='none';ssLoad();diagLoad()}\n"
+  "$('A').innerHTML=h;$('A').style.display='';$('L').style.display='none';ssLoad();kyLoad();diagLoad()}\n"
   "function v(i){return $(i).value.trim()}\n"
   "function num(i){var s=v(i).replace(',','.');return s===''?null:parseFloat(s)}\n"
   "function collect(){var i,o={schema:2,location:{name:v('ln'),lat:num('la'),lon:num('lo')},timezone:v('tz'),callsign:v('cs'),radar:{localUrl:v('alu')},sat:{dopStepIdx:+$('sdop').value,custom:[]},aprs:{server:v('asrv'),port:parseInt(v('aprt'))||14580},beacon:{comment:v('bc'),status:v('bs')},quickTo:[],quickText:[],dmr:{turkey:$('dt').checked,groups:[]},repeaters:[],mesh:{host:v('mh'),port:parseInt(v('mport'))||1883,tls:$('mtls').checked,user:v('mu'),root:v('mr'),channel:v('mc')},sound:{volume:+$('sv').value,aprs:+$('sa').value,mesh:+$('sm').value,satellite:$('satalm').value=='1',emergency:+$('se').value,click:$('sk').value=='1',quiet:+$('sq').value}};\n"
@@ -103,6 +104,18 @@ static const char WEB_PAGE[] PROGMEM =
   "function ssSend(id){ssAct('/api/sstv/send?id='+id+'&mode='+$('ssm').value,'','Request sent. On the device open HAM TOOLS > SSTV > SEND and tap START.')}\n"
   "function ssDel(id){if(confirm('Delete this picture on the device?'))ssAct('/api/sstv/del?id='+id,'','Picture deleted.')}\n"
   "function ssUp(){var f=$('ssf').files[0];if(!f){msg('Choose a picture first.');return}var im=new Image();im.onload=function(){var c=$('ssc'),x=c.getContext('2d'),k=Math.max(320/im.width,256/im.height),w=im.width*k,hh=im.height*k,i;x.fillStyle='#000';x.fillRect(0,0,320,256);x.drawImage(im,(320-w)/2,(256-hh)/2,w,hh);var d=x.getImageData(0,0,320,256).data,b=new Uint8Array(163840);for(i=0;i<81920;i++){var q=((d[4*i]&248)<<8)|((d[4*i+1]&252)<<3)|(d[4*i+2]>>3);b[2*i]=q&255;b[2*i+1]=q>>8}ssPart(b,0)};im.onerror=function(){msg('This picture cannot be read by the browser.')};im.src=URL.createObjectURL(f)}\n"
+  "var KY=null;\n"
+  "function kyLoad(){api('/api/keyer').then(function(j){if(j.ok===false){$('kyd').textContent=j.error;return}KY=j;kyDraw()}).catch(gone)}\n"
+  "function kyDraw(){var j=KY,i,h='<small>HAM RADIO &gt; TOOLS &gt; KEYER on the device sends a memory through the speaker output (the radio sends on VOX). CW: A-Z 0-9 / ? . , = and prosigns in brackets, e.g. [AR]; an empty text restores the default built from your call sign. These buttons act at once, without SAVE.</small>'+inp('kyw','CW speed, WPM (5-40)',j.wpm,2);\n"
+  "for(i=0;i<5;i++)h+=inp('kyt'+i,'CW memory '+(i+1)+(j.cw[i].custom?'':' (default)'),j.cw[i].text,60);\n"
+  "h+='<button onclick=kySave()>SAVE CW MEMORIES</button><br><small>Voice: any audio file your browser can play; it is converted here to 16 kHz mono 8 bit and cut at '+Math.round(j.max/j.rate)+' s.</small>';\n"
+  "for(i=0;i<5;i++)h+='<div class=r><div><label>voice memory '+(i+1)+': '+(j.voice[i]?(j.voice[i]/j.rate).toFixed(1)+' s on the device':'empty')+\"</label><input type=file id=kyf\"+i+\" accept='audio/*'></div><div><button onclick='kyUp(\"+i+\")'>UPLOAD</button>\"+(j.voice[i]?\"<button onclick='kyDel(\"+i+\")'>DELETE</button>\":'')+'</div></div>';\n"
+  "$('kyd').innerHTML=h}\n"
+  "function kyPost(p,b){return api(p,{method:'POST',body:b})}\n"
+  "function kySave(){msg('working...');var c=kyPost('/api/keyer/wpm?v='+encodeURIComponent(v('kyw')),''),bad='';function nx(i){if(i>=5){msg(bad?'NOT saved: '+bad:'CW memories saved.');kyLoad();return}kyPost('/api/keyer/cw?m='+i,v('kyt'+i)).then(function(j){if(!j.ok)bad='memory '+(i+1)+': '+j.error;nx(i+1)}).catch(gone)}c.then(function(j){if(!j.ok)bad=j.error;nx(0)}).catch(gone)}\n"
+  "function kyDel(i){if(confirm('Delete voice memory '+(i+1)+' on the device?'))kyPost('/api/keyer/del?m='+i,'').then(function(j){msg(j.ok?'Voice memory deleted.':'NOT deleted: '+j.error);kyLoad()}).catch(gone)}\n"
+  "function kyUp(i){var f=$('kyf'+i).files[0];if(!f){msg('Choose an audio file first.');return}var AC=window.AudioContext||window.webkitAudioContext,OC=window.OfflineAudioContext||window.webkitOfflineAudioContext;if(!AC||!OC){msg('This browser cannot convert audio.');return}msg('converting...');var r=new FileReader();r.onload=function(){var ac=new AC();ac.decodeAudioData(r.result,function(buf){var n=Math.min(Math.ceil(buf.duration*KY.rate),KY.max),oc=new OC(1,n,KY.rate),s=oc.createBufferSource();s.buffer=buf;s.connect(oc.destination);s.start(0);oc.oncomplete=function(e){var d=e.renderedBuffer.getChannelData(0),b=new Uint8Array(n),k,pk=0;for(k=0;k<n;k++)if(Math.abs(d[k])>pk)pk=Math.abs(d[k]);var g=pk>0.01?0.95/pk:1;for(k=0;k<n;k++){var q=Math.round(d[k]*g*127)+128;b[k]=q<0?0:q>255?255:q}if(ac.close)ac.close();kyPart(i,b,0)};oc.startRendering()},function(){msg('NOT uploaded: the browser could not read this audio file.')})};r.readAsArrayBuffer(f)}\n"
+  "function kyPart(i,b,o){if(o>=b.length){kyPost('/api/keyer/up?m='+i+'&done=1&len='+b.length,'').then(function(j){if(j.ok){msg('Voice memory '+(i+1)+' uploaded ('+(b.length/KY.rate).toFixed(1)+' s).');kyLoad()}else msg('NOT uploaded: '+j.error)}).catch(gone);return}msg('uploading '+Math.round(o*100/b.length)+'%');kyPost('/api/keyer/up?m='+i+'&off='+o,b.slice(o,o+8192)).then(function(j){if(j.ok)kyPart(i,b,o+8192);else msg('NOT uploaded: '+j.error)}).catch(gone)}\n"
   "function ssPart(b,o){if(o>=b.length){api('/api/sstv/up?done=1',{method:'POST',body:v('ssn')||'upload'}).then(function(j){if(j.ok){msg('Picture uploaded.');ssLoad()}else msg('NOT uploaded: '+j.error)}).catch(gone);return}msg('uploading '+Math.round(o*100/b.length)+'%');api('/api/sstv/up?off='+o,{method:'POST',body:b.slice(o,o+8192)}).then(function(j){if(j.ok)ssPart(b,o+8192);else msg('NOT uploaded: '+j.error)}).catch(gone)}\n"
   "</script></body></html>\n";
 
@@ -291,6 +304,8 @@ static size_t webDiagJson() {
   doc["wifi"]["drops"] = wifiDrops;
   doc["heap"]["internalFree"] = (uint32_t)heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
   doc["heap"]["internalMin"] = (uint32_t)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL);
+  doc["heap"]["low"] = memLow;                          // 5.51: iç bellek uyarısı
+  doc["heap"]["lowCount"] = memLowCount;
   doc["heap"]["dmaLargest"] = (uint32_t)heap_caps_get_largest_free_block(MALLOC_CAP_DMA);
   doc["psram"]["free"] = (uint32_t)heap_caps_get_free_size(MALLOC_CAP_SPIRAM);
   doc["psram"]["total"] = (uint32_t)ESP.getPsramSize();
@@ -1213,6 +1228,46 @@ static void webHandle(WiFiClient& c) {
         webSend(c, 200, "application/json", "{\"ok\":true}", 11, nullptr);
       }
     }
+  } else if (!isPost && strcmp(path, "/api/keyer") == 0) {             // hafızalı keyer (56_keyer.ino)
+    const size_t n2 = kyWebJson(webBuf, WEB_BUF);
+    webSend(c, 200, "application/json", webBuf, n2, nullptr);
+  } else if (isPost && strcmp(path, "/api/keyer/cw") == 0) {
+    const char* ms = webQ(qs, "m");
+    const int mi = (ms[0] >= '0' && ms[0] <= '4' && ms[1] == 0) ? ms[0] - '0' : -1;
+    if (mi < 0) webError(c, 400, "bad memory number");
+    else if (!kyWebSetText(mi, webBuf, blen)) webError(c, 400, "only A-Z 0-9 / ? . , = and prosigns like [AR], 60 characters at most");
+    else { webSend(c, 200, "application/json", "{\"ok\":true}", 11, nullptr); webSetNote("keyer CW memory saved"); }
+  } else if (isPost && strcmp(path, "/api/keyer/wpm") == 0) {
+    const char* vs = webQ(qs, "v");
+    char* endp = nullptr;
+    const long wv = strtol(vs, &endp, 10);
+    if (!vs[0] || endp == vs || *endp != '\0' || !kyWebSetWpm((int)wv)) webError(c, 400, "speed must be 5 to 40 WPM");
+    else webSend(c, 200, "application/json", "{\"ok\":true}", 11, nullptr);
+  } else if (isPost && strcmp(path, "/api/keyer/up") == 0) {           // ses: 16 kHz mono 8 bit parçalar, sonra done=1&len=toplam
+    const char* ms = webQ(qs, "m");
+    const int mi = (ms[0] >= '0' && ms[0] <= '4' && ms[1] == 0) ? ms[0] - '0' : -1;
+    if (mi < 0) webError(c, 400, "bad memory number");
+    else if (webQ(qs, "done")[0] == '1') {
+      const long total = atol(webQ(qs, "len"));
+      lcd.fillScreen(TFT_BLACK);                            // büyük FFat yazımında RGB LCD kaymasını önle
+      const int r = total > 0 ? kyWebDone(mi, (size_t)total) : 1;
+      if (r == 0) { webSend(c, 200, "application/json", "{\"ok\":true}", 11, nullptr); snprintf(webNote, sizeof(webNote), "keyer voice memory %d uploaded", mi + 1); webNoteDirty = true; }
+      else webError(c, r == 1 ? 400 : 507, r == 1 ? "recording incomplete" : "could not store the recording (storage full?)");
+      c.stop();
+      showScreen(screen);
+      return;
+    } else {
+      const char* offStr = webQ(qs, "off");
+      char* endp = nullptr;
+      const long offSigned = strtol(offStr, &endp, 10);
+      if (!offStr[0] || endp == offStr || *endp != '\0' || offSigned < 0 || blen == 0 || !kyWebPart(mi, (size_t)offSigned, (const uint8_t*)webBuf, blen)) webError(c, 400, "bad part (too long, or the device is sending)");
+      else webSend(c, 200, "application/json", "{\"ok\":true}", 11, nullptr);
+    }
+  } else if (isPost && strcmp(path, "/api/keyer/del") == 0) {
+    const char* ms = webQ(qs, "m");
+    const int mi = (ms[0] >= '0' && ms[0] <= '4' && ms[1] == 0) ? ms[0] - '0' : -1;
+    if (mi < 0 || !kyWebDelete(mi)) webError(c, 400, "bad memory number, or the device is sending");
+    else { webSend(c, 200, "application/json", "{\"ok\":true}", 11, nullptr); webSetNote("keyer voice memory deleted"); }
   } else if (isPost && strcmp(path, "/api/sstv/del") == 0) {
     sstvGalLoad();
     const uint32_t id = (uint32_t)atol(webQ(qs, "id"));

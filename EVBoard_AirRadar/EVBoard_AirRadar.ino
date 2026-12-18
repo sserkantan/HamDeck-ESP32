@@ -124,7 +124,7 @@
 #include "src/mesh_crypto.h"              // Meshtastic AES-128/256-CTR PSK crypto
 
 
-#define FW_VERSION "5.49.0"
+#define FW_VERSION "5.51.1"
 
 // ============================================================================
 // [1] KULLANICI AYARLARI
@@ -4979,7 +4979,7 @@ bool splitScreen = false;             // true: radar + liste aynı anda (800x480
 // 480x480'de o an gösterilen ekran
 enum { SCR_RADAR = 0, SCR_LIST, SCR_MENU, SCR_WIFI_LIST, SCR_KEYBOARD, SCR_WIFI_RESULT, SCR_TOUCH_TEST,
        SCR_SETTINGS, SCR_LOCATION, SCR_DETAIL, SCR_APRS, SCR_STATION, SCR_BEACON, SCR_MESSAGES, SCR_STATIONS, SCR_DMR, SCR_DMR_ACCOUNT, SCR_SAT,
-       SCR_HOME, SCR_COMMON, SCR_RESET, SCR_SYSINFO, SCR_SAT_INFO, SCR_SAT_PASS, SCR_SAT_PICK, SCR_HAM, SCR_HAM_CLOCK, SCR_HAM_BEACONS, SCR_HAM_BAND, SCR_HAM_SEG, SCR_HAM_RPT, SCR_HAM_RPTMAP, SCR_HAM_RPTINFO, SCR_HAM_PROP, SCR_MSG_VIEW, SCR_MSG_QUICK, SCR_MESH, SCR_MESH_MSG, SCR_MESH_NODES, SCR_MESH_NODE, SCR_MESH_MAP, SCR_MESH_FEED, SCR_SLEEP, SCR_SCREEN_LED, SCR_WIFI, SCR_WIFI_NET, SCR_HAM_TOOLS, SCR_HAM_GRID, SCR_HAM_CALC, SCR_HAM_REF, SCR_SAT_DOPPLER, SCR_WEB, SCR_SOUND, SCR_LOG, SCR_LOG_QSO, SCR_HAM_PREFIX, SCR_HAM_MORSE, SCR_HAM_CWRX, SCR_APRS_WX, SCR_SPOTS, SCR_SPOT, SCR_GPS, SCR_HAM_EMG, SCR_HAM_OPEN, SCR_HAM_DTMF, SCR_METAR, SCR_METAR_LIST, SCR_HAM_LOS, SCR_DXC, SCR_DXC_SPOT, SCR_GPS_SKY, SCR_HAM_AURORA, SCR_HAM_SSTV, SCR_SSTV_GAL, SCR_SSTV_VIEW, SCR_SSTV_SEND, SCR_HAM_VHFDX, SCR_APRS_RF, SCR_THEME, SCR_PROP_MENU, SCR_PROP_ALL, SCR_MOON, SCR_PROP_INFO, SCR_SAT_MAP, SCR_RF_LINKS, SCR_APRS_NET, SCR_APRS_FRIENDS, SCR_FORECAST, SCR_APRS_PROX, SCR_IONO, SCR_HAM_OPEN_DET, SCR_AIR_XTRA, SCR_SONDE_TRACK, SCR_HAM_CONTEST, SCR_QUAKE, SCR_DX_MENU };
+       SCR_HOME, SCR_COMMON, SCR_RESET, SCR_SYSINFO, SCR_SAT_INFO, SCR_SAT_PASS, SCR_SAT_PICK, SCR_HAM, SCR_HAM_CLOCK, SCR_HAM_BEACONS, SCR_HAM_BAND, SCR_HAM_SEG, SCR_HAM_RPT, SCR_HAM_RPTMAP, SCR_HAM_RPTINFO, SCR_HAM_PROP, SCR_MSG_VIEW, SCR_MSG_QUICK, SCR_MESH, SCR_MESH_MSG, SCR_MESH_NODES, SCR_MESH_NODE, SCR_MESH_MAP, SCR_MESH_FEED, SCR_SLEEP, SCR_SCREEN_LED, SCR_WIFI, SCR_WIFI_NET, SCR_HAM_TOOLS, SCR_HAM_GRID, SCR_HAM_CALC, SCR_HAM_REF, SCR_SAT_DOPPLER, SCR_WEB, SCR_SOUND, SCR_LOG, SCR_LOG_QSO, SCR_HAM_PREFIX, SCR_HAM_MORSE, SCR_HAM_CWRX, SCR_APRS_WX, SCR_SPOTS, SCR_SPOT, SCR_GPS, SCR_HAM_EMG, SCR_HAM_OPEN, SCR_HAM_DTMF, SCR_METAR, SCR_METAR_LIST, SCR_HAM_LOS, SCR_DXC, SCR_DXC_SPOT, SCR_GPS_SKY, SCR_HAM_AURORA, SCR_HAM_SSTV, SCR_SSTV_GAL, SCR_SSTV_VIEW, SCR_SSTV_SEND, SCR_HAM_VHFDX, SCR_APRS_RF, SCR_THEME, SCR_PROP_MENU, SCR_PROP_ALL, SCR_MOON, SCR_PROP_INFO, SCR_SAT_MAP, SCR_RF_LINKS, SCR_APRS_NET, SCR_APRS_FRIENDS, SCR_FORECAST, SCR_APRS_PROX, SCR_IONO, SCR_HAM_OPEN_DET, SCR_AIR_XTRA, SCR_SONDE_TRACK, SCR_HAM_CONTEST, SCR_QUAKE, SCR_DX_MENU, SCR_KEYER };
 int screen = SCR_RADAR;
 static int      msgUnread();                              // okunmamış APRS mesajı (aşağıda tanımlı)
 static uint16_t meshUnread = 0;                           // MESH ekranı kapalıyken gelen mesajlar
@@ -7115,6 +7115,37 @@ static bool bgLowMem = false;
 static bool aprsActive() { return !wifiSetupActive && (appMode == MODE_APRS || screen == SCR_RF_LINKS || screen == SCR_APRS_NET || screen == SCR_APRS_FRIENDS || screen == SCR_APRS_PROX || screen == SCR_HAM_OPEN || screen == SCR_HAM_OPEN_DET || (bgAprs && !(appMode == MODE_DMR && bgLowMem))); }
 static bool meshActive() { return !wifiSetupActive && (appMode == MODE_MESH || (bgMesh && !(appMode == MODE_DMR && bgLowMem))); }
 
+// ---------- iç bellek uyarısı (sürüm 5.51) ----------
+// 5.44 - 5.48'de iç RAM tükendi (boş 3,4 KB): hiçbir yere bağlanılamadı, Wi-Fi açılışta çöktü; simülatör ve CI bunu
+// göremez. Bu bekçi boş iç belleği 5 saniyede bir ölçer; MEM_LOW_FREE'nin ya da en büyük blok MEM_LOW_BLOCK'un altına
+// inince HOME'un alt satırında ve SYS INFO'da uyarır, seri porta yazar. Eşikler ölçüme değil tahmine dayanır
+// (DMR modundaki bekçi 28000 / 16000 kullanıyor); kartta görülen değerlere göre ayarlanabilir.
+const size_t   MEM_LOW_FREE = 16000, MEM_LOW_BLOCK = 8000, MEM_LOW_CLEAR = 4000;
+static bool     memLow = false;
+static uint32_t memLowLogMs = 0, memLowCount = 0;
+
+static void memWatchService(uint32_t now) {
+  static uint32_t lastMs = 0;
+  static bool told = false;
+  if (now - lastMs < 5000) return;
+  lastMs = now;
+  const size_t freeInt = heap_caps_get_free_size(MALLOC_CAP_INTERNAL), block = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL);
+  if (!told && now > 60000) {                           // açılıştan bir dakika sonra tek satır: sürümler arasında karşılaştırmak için
+    told = true;
+    Serial.printf("Bellek: ic bos %u, en buyuk blok %u, en dusuk %u, PSRAM bos %u\n", (unsigned)freeInt, (unsigned)block,
+                  (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
+  }
+  const bool low = memLow ? (freeInt < MEM_LOW_FREE + MEM_LOW_CLEAR || block < MEM_LOW_BLOCK + MEM_LOW_CLEAR / 2)      // (histerezis)
+                          : (freeInt < MEM_LOW_FREE || block < MEM_LOW_BLOCK);
+  if (low && (!memLow || now - memLowLogMs > 600000UL)) {
+    memLowLogMs = now;
+    if (!memLow) memLowCount++;
+    Serial.printf("Bellek: IC BELLEK AZ (bos %u, en buyuk blok %u): baglantilar kurulamayabilir\n", (unsigned)freeInt, (unsigned)block);
+  }
+  if (!low && memLow) Serial.printf("Bellek: ic bellek yeniden yeterli (bos %u)\n", (unsigned)freeInt);
+  memLow = low;
+}
+
 // Ana döngüden: DMR modunda iç belleği izler; azalırsa arka plan bağlantılarını DMR modu boyunca bekletir
 static void bgMemService(uint32_t now) {
   static uint32_t lastMs = 0;
@@ -7210,7 +7241,7 @@ static void screenWake() {
 
 static void sleepService(uint32_t now) {
   if (SLEEP_MIN[sleepIdx] == 0 || screen == SCR_SLEEP || splitScreen || wifiSetupActive) return;
-  if (screen == SCR_KEYBOARD || screen == SCR_TOUCH_TEST || screen == SCR_WEB || screen == SCR_HAM_CWRX || screen == SCR_HAM_DTMF || screen == SCR_HAM_SSTV || screen == SCR_APRS_RF || sstvTxOn || sstvTxCountMs) { lastActivityMs = now; return; }      // yazarken / test ederken kapanmaz
+  if (screen == SCR_KEYBOARD || screen == SCR_TOUCH_TEST || screen == SCR_WEB || screen == SCR_HAM_CWRX || screen == SCR_HAM_DTMF || screen == SCR_HAM_SSTV || screen == SCR_APRS_RF || screen == SCR_KEYER || sstvTxOn || sstvTxCountMs) { lastActivityMs = now; return; }      // yazarken / test ederken kapanmaz
   // (lastActivityMs, döngünün başında alınan "now"dan sonra yazılmış olabilir: dokunuşla uyanırken screenWake millis()'i yazar.
   //  İşaretsiz çıkarma o zaman taşar ve ekran uyanır uyanmaz yeniden kapanıyordu.)
   if ((int32_t)(now - lastActivityMs) < 0) return;
@@ -7344,7 +7375,7 @@ static void drawWifiList() {
 // 27 DEL, 28 harf/rakam geçişi, 29 boşluk, 30 CANCEL, 31 OK
 const int KB_KEYS = 32;
 enum { KEY_NONE = 0, KEY_SHIFT = -1, KEY_DEL = -2, KEY_MODE = -3, KEY_CANCEL = -4, KEY_OK = -5 };
-enum { KB_WIFI_PASS = 1, KB_LOC_NAME, KB_LOC_LAT, KB_LOC_LON, KB_CALLSIGN, KB_BCN_COMMENT, KB_BCN_STATUS, KB_MSG_TO, KB_MSG_TEXT, KB_DMR_TG, KB_DMR_ID, KB_DMR_PASS, KB_DMR_MASTER, KB_RPT_NAME, KB_RPT_FREQ, KB_RPT_TONE, KB_QUICK_CALL, KB_QUICK_PREFIX, KB_QUICK_TEXT, KB_MESH_HOST, KB_MESH_USER, KB_MESH_PASS, KB_MESH_ROOT, KB_MESH_CHAN, KB_MESH_TEXT, KB_WIFI_SSID, KB_GRID, KB_CALC_FREQ, KB_CALC_PWR, KB_CALC_SWR, KB_LOG_CALL, KB_LOG_FREQ, KB_LOG_RSTS, KB_LOG_RSTR, KB_LOG_NOTE, KB_LOG_TIME, KB_LOG_FIND, KB_PREFIX, KB_MORSE_TEXT, KB_METAR, KB_DXC_HOST, KB_DXC_WATCH, KB_ADSB_URL, KB_SAT_CATNR, KB_MESH_PORT, KB_MESH_PSK, KB_APRS_SERVER, KB_APRS_PORT, KB_LOC_ALT, KB_SAT_DX, KB_FRIEND };   // klavyenin ne için açıldığı
+enum { KB_WIFI_PASS = 1, KB_LOC_NAME, KB_LOC_LAT, KB_LOC_LON, KB_CALLSIGN, KB_BCN_COMMENT, KB_BCN_STATUS, KB_MSG_TO, KB_MSG_TEXT, KB_DMR_TG, KB_DMR_ID, KB_DMR_PASS, KB_DMR_MASTER, KB_RPT_NAME, KB_RPT_FREQ, KB_RPT_TONE, KB_QUICK_CALL, KB_QUICK_PREFIX, KB_QUICK_TEXT, KB_MESH_HOST, KB_MESH_USER, KB_MESH_PASS, KB_MESH_ROOT, KB_MESH_CHAN, KB_MESH_TEXT, KB_WIFI_SSID, KB_GRID, KB_CALC_FREQ, KB_CALC_PWR, KB_CALC_SWR, KB_LOG_CALL, KB_LOG_FREQ, KB_LOG_RSTS, KB_LOG_RSTR, KB_LOG_NOTE, KB_LOG_TIME, KB_LOG_FIND, KB_PREFIX, KB_MORSE_TEXT, KB_METAR, KB_DXC_HOST, KB_DXC_WATCH, KB_ADSB_URL, KB_SAT_CATNR, KB_MESH_PORT, KB_MESH_PSK, KB_APRS_SERVER, KB_APRS_PORT, KB_LOC_ALT, KB_SAT_DX, KB_FRIEND, KB_KEYER };   // klavyenin ne için açıldığı
 
 // ---------- WIFI sayfası: kayıtlı ağlar ----------
 const int WN_ROW_Y0 = 128, WN_ROW_H = 64;
@@ -11635,8 +11666,8 @@ const int HAM_CT_X = 340, HAM_CT_W = 124;   // HAM RADIO menüsünde HOME'un sa�
 const int HAM_ITEMS = 7, HAM_TILES = 9;   // 5.49: yedi kutu (Miller: bir menüde en çok yedi seçenek); son iki kutu boş
 enum { HM_BAND = 0, HM_RPT, HM_PROP, HM_DX, HM_ONAIR, HM_TOOLS, HM_EMG };   // HAM RADIO kutularının sırası
 const int HAM_COLS = 3, HAM_X0 = 13, HAM_W = 146, HAM_DX = 154, HAM_Y0 = 50, HAM_H = 108, HAM_DY = 114;
-const int TOOL_ITEMS = 6;                 // 5.49: GRID, ANTENNA/RF, REFERENCE, MORSE, DTMF, SSTV (PREFIX: DX & LOG menüsünde)
-enum { TL_GRID = 0, TL_CALC, TL_REF, TL_MORSE, TL_DTMF, TL_SSTV };
+const int TOOL_ITEMS = 7;                 // 5.49: GRID, ANTENNA/RF, REFERENCE, MORSE, DTMF, SSTV (PREFIX: DX & LOG menüsünde); 5.50: KEYER
+enum { TL_GRID = 0, TL_CALC, TL_REF, TL_MORSE, TL_DTMF, TL_SSTV, TL_KEYER };
 static int hamTileX(int i) { return HAM_X0 + (i % HAM_COLS) * HAM_DX; }
 static int hamTileY(int i) { return HAM_Y0 + (i / HAM_COLS) * HAM_DY; }
 
@@ -11798,15 +11829,16 @@ static void drawToolIcon(int item, int cx, int cy, uint16_t c) {
 }
 
 static void drawHamTools() {
-  static const char* const NAMES[TOOL_ITEMS] = {"GRID", "ANTENNA/RF", "REFERENCE", "MORSE", "DTMF", "SSTV"};
-  static const char* const HINT[TOOL_ITEMS] = {"distance and bearing", "lengths, dBm, SWR", "phonetic, Q codes, RST", "trainer and decoder", "keypad and decoder", "RX / gallery / TX"};
-  static const int8_t ICON[TOOL_ITEMS] = {0, 1, 2, 6, 7, 8};           // drawToolIcon numaraları (eski dokuz kutunun simgeleri)
+  static const char* const NAMES[TOOL_ITEMS] = {"GRID", "ANTENNA/RF", "REFERENCE", "MORSE", "DTMF", "SSTV", "KEYER"};
+  static const char* const HINT[TOOL_ITEMS] = {"distance and bearing", "lengths, dBm, SWR", "phonetic, Q codes, RST", "trainer and decoder", "keypad and decoder", "RX / gallery / TX", "CW and voice memories"};
+  static const int8_t ICON[TOOL_ITEMS] = {0, 1, 2, 6, 7, 8, -1};       // drawToolIcon numaraları (eski dokuz kutunun simgeleri); -1: KEYER (hoparlör simgesi)
   uiTitle("HAM TOOLS");
   for (int i = 0; i < HAM_TILES; i++) {
     const int x = hamTileX(i), y = hamTileY(i);
     if (i >= TOOL_ITEMS) { lcd.drawRoundRect(x, y, HAM_W, HAM_H, 8, greenDim); continue; }     // boş kutu
     lcd.drawRoundRect(x, y, HAM_W, HAM_H, 8, greenBright);
-    drawToolIcon(ICON[i], x + HAM_W / 2, y + 34, greenBright);
+    if (ICON[i] < 0) tileIcon(TI_SOUND, x + HAM_W / 2, y + 34, greenBright);
+    else             drawToolIcon(ICON[i], x + HAM_W / 2, y + 34, greenBright);
     lcd.setTextDatum(middle_center);
     lcd.setTextSize(2);
     lcd.setTextColor(greenBright, TFT_BLACK);
@@ -12922,9 +12954,16 @@ static void qsoLoad() {
   }
   if ((st == FS_READ_CORRUPT || st == FS_READ_TOO_LARGE) && qsoCount == 0 && FFat.exists("/qso.dat")) {
     // Okunamayan defter yeni kayıtla ezilmesin: kenara al (bilgisayarda kurtarılabilir)
-    FFat.remove("/qso.bad");
-    const bool moved = FFat.rename("/qso.dat", "/qso.bad");
-    Serial.printf("UYARI: /qso.dat okunamadi (%d), %s\n", (int)st, moved ? "/qso.bad olarak saklandi" : "kenara alinamadi");
+    // 5.51.1: önceki kurtarma kopyası silinmez; boş bir ad bulunur (/qso.bad, /qso.bad1 .. /qso.bad9). Hepsi doluysa
+    // defter yüklenmemiş sayılır: ne eski kopyalar ne okunamayan dosya ezilir.
+    char bad[16] = "";
+    for (int k = 0; k < 10 && !bad[0]; k++) {
+      char cand[16];
+      if (k == 0) snprintf(cand, sizeof(cand), "/qso.bad"); else snprintf(cand, sizeof(cand), "/qso.bad%d", k);
+      if (!FFat.exists(cand)) snprintf(bad, sizeof(bad), "%s", cand);
+    }
+    const bool moved = bad[0] && FFat.rename("/qso.dat", bad);
+    Serial.printf("UYARI: /qso.dat okunamadi (%d), %s%s\n", (int)st, moved ? "saklandi: " : "kenara alinamadi", moved ? bad : (bad[0] ? "" : " (on kurtarma kopyasi da dolu)"));
     if (!moved) { qsoLoaded = false; qsoCount = 0; return; }   // ezmek yerine yüklenmemiş say
   }
   for (int i = 0; i < qsoCount; i++) {
@@ -14024,7 +14063,8 @@ static void hamTap(int x, int y) {
         else if (i == TL_REF)   { refPage = 0; showScreen(SCR_HAM_REF); }     // PHONETIC; < ve > ile Q CODES ve RST
         else if (i == TL_MORSE) showScreen(SCR_HAM_MORSE);
         else if (i == TL_DTMF)  showScreen(SCR_HAM_DTMF);
-        else                    showScreen(SCR_HAM_SSTV);
+        else if (i == TL_SSTV)  showScreen(SCR_HAM_SSTV);
+        else                    showScreen(SCR_KEYER);            // hafızalı keyer (56_keyer.ino)
         break;
       }
       break;
@@ -18501,8 +18541,11 @@ static void drawHomeStatus() {
   }
   char bl[64];
   if (fcStormNow(nullptr)) {                            // yıldırım: sürüm yazısının yerine
-    lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
-    lcd.drawString("THUNDERSTORM NEAR - disconnect antennas (tap here for the forecast)", 240, 452);
+    lcd.setTextColor(TFT_YELLOW, TFT_BLACK);            // 5.51.1: fırtına sırasında anten sökmek önerilmez (kabloya dokunmak tehlikelidir)
+    lcd.drawString("THUNDERSTORM FORECAST - do not touch the antenna or its cables in a storm", 240, 452);
+  } else if (memLow) {                                  // 5.51: iç bellek az
+    lcd.setTextColor(uiRgb(255, 80, 80), TFT_BLACK);
+    lcd.drawString("LOW MEMORY - connections may fail (tap here for SYS INFO)", 240, 452);
   } else if (qkHomeLine(buf, sizeof(buf))) {            // son bir saatte uyarılan deprem (61_deprem.ino)
     lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
     lcd.drawString(buf, 240, 452);
@@ -18629,8 +18672,8 @@ static void drawSysInfoBody() {
     row(2, "WIFI", buf, uiRgb(255, 80, 80));
   }
 
-  snprintf(buf, sizeof(buf), "free %uK  min %uK  DMA blk %uK", (unsigned)(intFree / 1024), (unsigned)(intMin / 1024), (unsigned)(dmaBlk / 1024));
-  row(3, "INT HEAP / DMA", buf, dmaBlk < 24576 ? (uint16_t)TFT_YELLOW : (uint16_t)TFT_WHITE);
+  snprintf(buf, sizeof(buf), "%sfree %uK  min %uK  DMA blk %uK", memLow ? "LOW  " : "", (unsigned)(intFree / 1024), (unsigned)(intMin / 1024), (unsigned)(dmaBlk / 1024));
+  row(3, "INT HEAP / DMA", buf, memLow ? uiRgb(255, 80, 80) : (dmaBlk < 24576 || intMin < MEM_LOW_FREE) ? (uint16_t)TFT_YELLOW : (uint16_t)TFT_WHITE);      // sarı: bu açılışta bir ara azalmış
 
   snprintf(buf, sizeof(buf), "free %uK / %uK  blk %uK", (unsigned)(psFree / 1024), (unsigned)(psTot / 1024), (unsigned)(psBlk / 1024));
   row(4, "PSRAM", buf, TFT_WHITE);
@@ -18764,6 +18807,7 @@ static void showScreen(int id) {
   else if (id == SCR_HAM_CONTEST) drawContests();
   else if (id == SCR_QUAKE)      drawQuakes();
   else if (id == SCR_DX_MENU)    drawDxMenu();
+  else if (id == SCR_KEYER)      drawKeyer();
   else if (id == SCR_HAM_OPEN_DET) drawOpenDetail();
   else if (id == SCR_AIR_XTRA)   drawAirXtra();
   else if (id == SCR_SONDE_TRACK) drawSondeTrack();
@@ -18950,6 +18994,7 @@ static void kbPress(int k) {
     }
     if (kbPurpose == KB_QUICK_CALL || kbPurpose == KB_QUICK_PREFIX || kbPurpose == KB_QUICK_TEXT) { quickKeyboardDone(ok); return; }
     if (kbPurpose == KB_FRIEND) { friendKeyboardDone(ok); return; }                       // 74_arkadas.ino
+    if (kbPurpose == KB_KEYER) { keyerKeyboardDone(ok); return; }                         // 56_keyer.ino
     if ((kbPurpose >= KB_MESH_HOST && kbPurpose <= KB_MESH_CHAN) || kbPurpose == KB_MESH_PORT || kbPurpose == KB_MESH_PSK) { meshKeyboardDone(ok); return; }
     if (kbPurpose == KB_APRS_SERVER || kbPurpose == KB_APRS_PORT) {
       if (ok) {
@@ -19308,6 +19353,7 @@ static void handleTap(int x, int y) {
       if (y >= 444 && y < 466) {                        // 5.49: alt satırdaki uyarıya dokununca ilgili sayfa açılır
         char hl[96];
         if (fcStormNow(nullptr))               stationWeather(SCR_HOME);      // yıldırım: hava sayfası (76_hava.ino)
+        else if (memLow)                       showScreen(SCR_SYSINFO);       // iç bellek az
         else if (qkHomeLine(hl, sizeof(hl)))   showScreen(SCR_QUAKE);         // deprem (61_deprem.ino)
         else if (stTrackedIndex() >= 0)        { setMode(MODE_RADAR); stOpenTracked(); }   // izlenen balon: TRACK sayfası (67_balon_takip.ino)
       }
@@ -19626,6 +19672,10 @@ static void handleTap(int x, int y) {
       break;
     case SCR_DX_MENU:
       dxMenuTap(x, y);
+      break;
+
+    case SCR_KEYER:
+      keyerTap(x, y);
       break;
 
     case SCR_QUAKE:
@@ -20119,6 +20169,7 @@ void loop() {
   acEmgService(now);
   webService();
   morseService();
+  kyService(now);                                       // hafızalı keyer (56_keyer.ino)
   cwService(now);
   wxService(now);
   potaService(now);
@@ -20137,6 +20188,7 @@ void loop() {
   sstvService(now);
   sstvTxService(now);
   bgMemService(now);
+  memWatchService(now);
   tlsService(now);
   gpsService(now);
   wifiRoamService(now);

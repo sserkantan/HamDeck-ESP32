@@ -100,8 +100,8 @@ static int qkParse(const char* text, size_t n) {
     e.lon = qkNum(o["longitude"]);
     e.depth = qkNum(o["depth"]);
     e.unix = qkIso(o["date"] | "");
-    const float idf = qkNum(o["eventID"]);
-    e.id = isnan(idf) ? 0 : (uint32_t)idf;
+    e.id = (uint32_t)strtoul(o["eventID"] | "0", nullptr, 10);          // 5.51.1: tamsayı olarak (float 16 milyondan sonra yuvarlar)
+    if (e.id == 0) { const float idf = qkNum(o["eventID"]); e.id = isnan(idf) ? 0 : (uint32_t)idf; }      // (sayı olarak gelirse)
     if (isnan(e.mag) || isnan(e.lat) || isnan(e.lon) || e.unix == 0 || e.mag < 0.0f || e.mag > 10.0f || fabsf(e.lat) > 90.0f || fabsf(e.lon) > 180.0f) continue;
     rptFold(e.place, sizeof(e.place), o["location"] | "");
     snprintf(e.type, sizeof(e.type), "%.3s", o["type"] | "");
@@ -161,6 +161,13 @@ static void qkRequest() {
   xTaskNotifyGive(fetchTaskHandle);
 }
 
+// 5.51.1: liste 30 dakikadan eskiyse güncel sayılmaz (arka planda 5 - 15 dakikada bir yenilenir)
+const uint32_t QK_STALE_S = 1800;
+static bool qkStale() {
+  const uint32_t unix = (uint32_t)time(nullptr);
+  return qkFetchedUnix == 0 || unix < qkFetchedUnix || unix - qkFetchedUnix > QK_STALE_S;
+}
+
 // Uyarı ölçütü
 static bool qkWorthy(int i) {
   return qkEvt[i].mag >= QK_ALERT_MAG || (qkEvt[i].mag >= QK_MIN_MAG && qkEvt[i].km <= QK_NEAR_KM);
@@ -185,19 +192,44 @@ static bool qkAlertActive() {
   return qkHomeLine(b, sizeof(b));
 }
 
+// 5.51.1: bildirilen depremler olay saatine göre değil AFAD olay kimliğine göre ayrılır. Saat eşiği, listeye geç giren
+// (daha yeni bir deprem bildirildikten sonra yayımlanan) ya da aynı saniyeye düşen ikinci depremi atlıyordu.
+const int QK_SEEN = 24;
+static uint32_t qkSeen[QK_SEEN];                         // bildirilmiş (ya da bildirilenle aynı listede görülmüş) olay kimlikleri
+static int      qkSeenN = 0, qkSeenAt = 0;
+
+static bool qkSeenHas(uint32_t id) {
+  for (int i = 0; i < qkSeenN; i++) if (qkSeen[i] == id) return true;
+  return false;
+}
+
+static void qkSeenAdd(uint32_t id) {
+  if (qkSeenHas(id)) return;
+  qkSeen[qkSeenAt] = id;
+  qkSeenAt = (qkSeenAt + 1) % QK_SEEN;
+  if (qkSeenN < QK_SEEN) qkSeenN++;
+}
+
+// Olayın ayırt edici kimliği: AFAD kimliği; yoksa saat ve büyüklükten türetilir
+static uint32_t qkKey(int i) {
+  return qkEvt[i].id ? qkEvt[i].id : (qkEvt[i].unix ^ ((uint32_t)lroundf(qkEvt[i].mag * 10.0f) << 24) ^ 0x80000000UL);
+}
+
 // Yeni listeyi uyarı ölçütüne göre tarar
 static void qkCheckAlerts() {
   const uint32_t unix = (uint32_t)time(nullptr);
   int best = -1;
-  uint32_t newest = qkAlertedUnix;
   for (int i = 0; i < qkN; i++) {
     const QkEvt& e = qkEvt[i];
-    if (e.unix <= qkAlertedUnix || e.unix > unix + 600 || unix - (e.unix > unix ? unix : e.unix) > QK_NEW_S || !qkWorthy(i)) continue;
-    if (e.unix > newest) newest = e.unix;
+    if (e.unix > unix + 600 || unix - (e.unix > unix ? unix : e.unix) > QK_NEW_S || !qkWorthy(i) || qkSeenHas(qkKey(i))) continue;
     if (best < 0 || e.mag > qkEvt[best].mag) best = i;  // aynı listede birden çoksa en büyüğü bildirilir
   }
   if (best < 0) return;
-  qkAlertedUnix = newest;
+  for (int i = 0; i < qkN; i++) {                        // bu listede ölçütü tutanların hepsi görülmüş sayılır (tek uyarı)
+    const QkEvt& e = qkEvt[i];
+    if (e.unix <= unix + 600 && unix - (e.unix > unix ? unix : e.unix) <= QK_NEW_S && qkWorthy(i)) qkSeenAdd(qkKey(i));
+  }
+  if (qkEvt[best].unix > qkAlertedUnix) qkAlertedUnix = qkEvt[best].unix;
   qkLast = qkEvt[best];
   qkLastAlertUnix = unix;
   qkAlerts++;
@@ -245,6 +277,7 @@ static void drawQuakeBody() {
   }
   if (qkN == 0) {
     if (qkBusy)                uiCenterText("downloading...", 190, green);
+    else if (qkFetchedUnix && qkStale())  uiCenterText("the list is out of date", 190, TFT_YELLOW);     // 5.51.1: eski boş liste "deprem yok" demez
     else if (qkFetchedUnix)    uiCenterText("no M3+ earthquake in the last 24 h", 190, green);
     else if (qkHttp != 0)      uiCenterText("could not be downloaded", 190, green);
     else                       uiCenterText("no list yet", 190, green);
@@ -255,6 +288,11 @@ static void drawQuakeBody() {
   if (qkBusy) snprintf(buf, sizeof(buf), "downloading...");
   else if (qkHttp != 0 && qkTriedUnix != 0) {
     snprintf(buf, sizeof(buf), "download failed (%d)%s", qkHttp, qkFetchedUnix ? "; showing the last list" : "");
+    color = TFT_YELLOW;
+  } else if (qkFetchedUnix != 0 && qkStale()) {         // 5.51.1: liste eski (çevrimdışı, DMR modu ya da uyarı kapalı)
+    const uint32_t ageMin = (unix > qkFetchedUnix ? unix - qkFetchedUnix : 0) / 60;
+    if (ageMin >= 120) snprintf(buf, sizeof(buf), "NOT CURRENT: last updated %lu h ago - press UPDATE", (unsigned long)(ageMin / 60));
+    else               snprintf(buf, sizeof(buf), "NOT CURRENT: last updated %lu min ago - press UPDATE", (unsigned long)ageMin);
     color = TFT_YELLOW;
   } else if (qkFetchedUnix != 0) {
     snprintf(buf, sizeof(buf), "%d in 24 h (M3+), updated %lu min ago; not an early warning", qkN, (unsigned long)((unix > qkFetchedUnix ? unix - qkFetchedUnix : 0) / 60));

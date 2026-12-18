@@ -1,6 +1,6 @@
 # User manual
 
-For HamDeck ESP32 (formerly EVBoard AirRadar) v5.40.0. Button and row names are written as they appear on the screen.
+For HamDeck ESP32 (formerly EVBoard AirRadar) v5.51.1. Button and row names are written as they appear on the screen.
 
 [Home](../README.en.md) · [Türkçe kılavuz](KULLANIM.md) · [Changelog](../CHANGELOG.md)
 
@@ -65,7 +65,7 @@ HOME
 │   │               VHF DX · AURORA · MOON / EME
 │   ├─ DX & LOG: DX CLUSTER · POTA · LOGBOOK · PREFIX
 │   ├─ ON AIR: [NETS | CONTESTS | SWL]
-│   ├─ TOOLS: GRID · ANTENNA/RF · REFERENCE · MORSE · DTMF · SSTV
+│   ├─ TOOLS: GRID · ANTENNA/RF · REFERENCE · MORSE · DTMF · SSTV · KEYER
 │   └─ EMERGENCY: [TR AFAD | IARU / INTL | QUAKES]
 ├─ STATION ....... the clock; [WEATHER] and [GPS] at the bottom
 └─ SETTINGS: WIFI · LOCATION · CALLSIGN · UNITS · TIME ZONE · DISPLAY · SOUND
@@ -126,10 +126,10 @@ HOME > SETTINGS. The page is seven tiles (version 5.49); under each tile is the 
 | LOCATION | Location name, latitude, longitude, altitude |
 | CALLSIGN | Callsign (e.g. TA1ABC or TA1ABC-7) |
 | UNITS | Distance, altitude and speed units |
-| TIMEZONE | Local timezone and DST rule; built-in POSIX TZ presets (default `TRT-3`) or a custom TZ string from the web panel |
-| SCREEN & LED | Automatic screen-off, status LED, screen rotation, touch test (below) |
+| TIME ZONE | Local timezone and DST rule; built-in POSIX TZ presets (default `TRT-3`) or a custom TZ string from the web panel |
+| DISPLAY | (The page title is SCREEN & LED.) Automatic screen-off, status LED, screen rotation, touch test (below) |
 | SOUND | Volume, message tones, key click, quiet hours (below) |
-| SYS INFO | Live system diagnostics page: firmware/hardware revision, uptime and reset reason, WiFi/RSSI/drops, internal heap/DMA, PSRAM, task stack headroom, FFat usage, GPS/NMEA, timezone and subsystem status (also available at `/api/diag` in the web panel) |
+| SYS INFO | (Version 5.51: when internal memory runs low the memory row of this page turns red and says `LOW`; the bottom line of HOME shows a red `LOW MEMORY` warning, and a tap on it opens this page. If you see it, report the `Bellek:` lines of the serial port.) Live system diagnostics page: firmware/hardware revision, uptime and reset reason, WiFi/RSSI/drops, internal heap/DMA, PSRAM, task stack headroom, FFat usage, GPS/NMEA, timezone and subsystem status (also available at `/api/diag` in the web panel) |
 | FACTORY RESET | Erases all settings, WiFi details, APRS messages and satellite alarms stored in NVS, plus MESH messages/nodes, the logbook, weather history, the 24-picture SSTV gallery and map storage in FFat; asks for confirmation. Back up the logbook (DOWNLOAD ADIF), settings backup and SSTV pictures from the web panel first |
 
 ### WIFI
@@ -181,7 +181,9 @@ For typing long texts from a phone or computer instead of the on-screen keyboard
 - **Security:** the panel runs only while this page is open and stops when you leave it. The PIN changes every time, five wrong attempts lock the panel (leave the page and open it again), and `Host`/`Origin` CSRF checks are enforced. The connection is plain HTTP; use it only on your own trusted network, not on shared ones.
 - While the page is open the other modes are paused and the screen does not turn off.
 
-### SCREEN & LED
+### DISPLAY (SCREEN & LED)
+
+The SETTINGS > **DISPLAY** tile opens this page; its title is SCREEN & LED.
 
 <table><tr>
 <td align="center"><img src="img/manual/screen-led.png" width="240" alt="Screen and LED settings"><br>SCREEN & LED</td>
@@ -204,7 +206,7 @@ For typing long texts from a phone or computer instead of the on-screen keyboard
 
 #### THEME & CYCLE (version 5.23)
 
-The **THEME/CYCLE** tile on the SETTINGS page (the THEME & CYCLE button at the bottom of SCREEN & LED leads to the same place).
+Opened with the **THEME & CYCLE** button at the bottom of the SETTINGS > DISPLAY page (a tile of its own on the SETTINGS page until version 5.49).
 
 - **COLOUR THEME:** GREEN (the original), AMBER, RED (NIGHT) or AUTO NIGHT. RED uses red tones that do not dazzle in the dark: text, the radar and the APRS map all turn red; warning and alarm colours are told apart by lighter tones. AUTO NIGHT switches to RED at sunset and back to GREEN at sunrise at your location (it stays GREEN while the clock is unknown). SSTV pictures keep their own colours.
 - **AUTO CYCLE:** OFF / 15 / 30 / 60 seconds. When on, the device walks by itself through the pages you pick with the buttons below: CLOCK, PROP, VHF DX, DXC, RADAR, APRS, SAT, MESH.
@@ -311,6 +313,7 @@ RADAR MENU > **GLIDERS**. Adds two more kinds of targets to the aircraft radar. 
   - It is a single sounding at the place the balloon flew through. For the low layers you must be following the balloon while it is near the ground. Which bands a duct would carry is not worked out.
 - **Status line** (version 5.43): while a balloon is followed, one line stays at the bottom of the HOME screen and along the lower edge of the radar, such as `W4200001 DOWN 49298ft, lands 47km ENE 26min`, so you can keep an eye on it from another page.
 - **Sound:** once when a balloon followed on its way up bursts; once when the estimated landing is within 100 km; once when its signal stops for two minutes on the way down (taken as landed). After that the page shows the last heard position and where it probably came down.
+- **When the signal stops** (version 5.51.1): after two minutes without a position on the way down the status line says `SIGNAL LOST at <height>`. `DOWN?` (taken as landed, with a sound) comes only while the stream is connected and once enough time has passed to reach the ground from the last height at that speed; a lost connection does not count as a landing.
 - **Track on the radar** (version 5.41): while TRACK is on, the aircraft radar draws the balloon's track: blue on the way up, yellow on the way down; a white cross and `BURST` where it burst; a yellow sight and `LANDING` at the estimated landing place (`DOWN?` once the signal has stopped), with a dashed line from the last position.
 - **GRAPH** (version 5.41): height against time (blue up, yellow down, dashed the estimate to the ground, a cross at the burst). Below it: the highest point and its time, the average climb and sink rates, the strongest wind it met and the range of heights the wind record covers. The record starts when you switch TRACK on; it stays in the graph after TRACK is switched off and is cleared when another balloon is followed or the device restarts.
 - **MAP QR:** a QR code of the last heard position; scanned with a phone camera it opens the map at that point. Tapping the code switches to the device's landing estimate, then (if fetched) to SondeHub's prediction, then back to the last position.
@@ -629,6 +632,12 @@ UTC and local time, callsign, Maidenhead locator, sunrise and sunset, and a worl
 
 The line under the map shows the weather (version 5.32; needs WiFi); tap it for the WEATHER page, BACK returns to the clock. The line turns yellow when a thunderstorm is forecast.
 
+<table><tr>
+<td align="center"><img src="img/manual/ham-clock.png" width="240" alt="Station clock"><br>STATION CLOCK</td>
+</tr></table>
+
+- **ISS and the tip of the hour** (version 5.46): the map shows where the ISS is and the ground track of its next orbit (if orbit data came from the SATELLITES pages); the symbol is yellow while the ISS is above your horizon. The strip below the sun line shows a short tip that changes every hour; in odd minutes it reminds you of a running or coming net or contest, if there is one (from the lists downloaded on the CONTESTS page).
+
 ### BEACONS
 
 HAM RADIO > PROPAGATION > BEACONS (since version 5.49).
@@ -636,11 +645,8 @@ HAM RADIO > PROPAGATION > BEACONS (since version 5.49).
 The 18 NCDXF/IARU beacons, each with its distance and bearing from you. Every beacon transmits for 10 seconds in turn on five bands (14.100, 18.110, 21.150, 24.930, 28.200 MHz); those on the air right now are shown on yellow rows with their band. The schedule follows UTC; the device cannot know whether a beacon is actually transmitting.
 
 <table><tr>
-<td align="center"><img src="img/manual/ham-clock.png" width="240" alt="Station clock"><br>STATION CLOCK</td>
 <td align="center"><img src="img/manual/ham-beacons.png" width="240" alt="Beacons"><br>BEACONS</td>
 </tr></table>
-
-- **ISS and the tip of the hour** (version 5.46): the map shows where the ISS is and the ground track of its next orbit (if orbit data came from the SATELLITES pages); the symbol is yellow while the ISS is above your horizon. The strip below the sun line shows a short tip that changes every hour; in odd minutes it reminds you of a running or coming net or contest, if there is one (from the lists downloaded on the CONTESTS page).
 
 
 ### BAND PLAN
@@ -806,11 +812,11 @@ The **VHF DX** tile (version 5.21) watches for unusual propagation on 6 m and 2 
 - Wind uses the speed unit in SETTINGS > UNITS (km/h with `km / m / km/h`, knots with the others).
 - The forecast is refreshed every 30 minutes while this page, HOME or STATION CLOCK is open, or while the storm alert is on (every 90 minutes on a DATA SAVER network); after an error it tries again 10 minutes later and the last forecast stays on screen. The HOME screen's bottom line shows a short weather note too (e.g. `12 C overcast`).
 
-**Storm alert:** when the forecast has a thunderstorm now or within the next hour (weather code 95, with hail 96 / 99) a yellow strip appears at the top of the page (`THUNDERSTORM IN ~36 MIN`, `STORM + HAIL` with hail), the WEATHER tile turns yellow, and HOME's bottom line and STATION CLOCK say "disconnect antennas".
+**Storm alert:** when the forecast has a thunderstorm now or within the next hour (weather code 95, with hail 96 / 99) a yellow strip appears at the top of the page (`THUNDERSTORM IN ~36 MIN`, `STORM + HAIL` with hail), the WEATHER tile turns yellow, and HOME's bottom line and the STATION page say `THUNDERSTORM FORECAST - do not touch the antenna or its cables`. (Until version 5.51.1 they said "disconnect antennas"; once a storm has started, unplugging an antenna or its cable is dangerous, because lightning can come in along the cable.)
 
 - **STORM ALERT** button: **OFF** (default), **SOUND** (sound + wakes the screen, `STORM` in the corner of titled pages), **SILENT** (no sound, `STORM` in the corner). Volume and quiet hours follow SETTINGS > SOUND.
 - While the alert is on, the forecast is fetched every 30 minutes even with the page closed. It sounds once per storm and is set again once the forecast no longer shows one. A forecast older than three hours gives no warning.
-- This is a **forecast**, not a lightning measurement: it is based on the weather model's hourly data and may show a local storm late or not at all. Do not leave the decision to disconnect your antenna to it alone.
+- This is a **forecast**, not a lightning measurement: it is based on the weather model's hourly data and may show a local storm late or not at all. Do not leave the decision to disconnect your antenna to it alone; disconnect before a storm arrives, and do not touch the antenna or its cables during one.
 
 <table><tr>
 <td align="center"><img src="img/manual/weather.png" width="240" alt="Weather"><br>WEATHER</td>
@@ -836,7 +842,7 @@ The **VHF DX** tile (version 5.21) watches for unusual propagation on 6 m and 2 
 
 ### TOOLS
 
-Offline calculators and reference cards. Six tiles (version 5.49): GRID, ANTENNA/RF, REFERENCE (phonetic alphabet, Q codes, RST: turn pages with `<` and `>`), MORSE, DTMF and SSTV. PREFIX is under HAM RADIO > DX & LOG.
+Offline calculators and reference cards. Seven tiles: GRID, ANTENNA/RF, REFERENCE (phonetic alphabet, Q codes, RST: turn pages with `<` and `>`), MORSE, DTMF, SSTV and KEYER (version 5.50). PREFIX is under HAM RADIO > DX & LOG.
 
 <table><tr>
 <td align="center"><img src="img/manual/ham-tools.png" width="240" alt="Tools"><br>TOOLS</td>
@@ -847,7 +853,6 @@ Offline calculators and reference cards. Six tiles (version 5.49): GRID, ANTENNA
 - **GRID & BEARING:** shows your own locator. Enter a 4 or 6 character locator (e.g. JO62, KM68ab) in the TARGET LOCATOR row to get the short-path and long-path distance and bearing to the centre of that square, and the bearing from there back to you. Bearings are true, not magnetic.
 - **ANTENNA & RF CALCULATOR:** three inputs. FREQUENCY gives the wavelength and the lengths of a half-wave dipole, quarter-wave and 5/8-wave verticals (shortened by 5 % for end effect; cut long and trim for best SWR). POWER gives dBm and dBW. SWR gives return loss, the percentage of power reflected and the mismatch loss.
 - **PHONETIC ALPHABET, Q CODES, RST REPORT:** the ITU/NATO spelling alphabet, the common Q codes and the RST table. `<` and `>` move between the cards.
-- **PREFIX LOOKUP:** type a callsign or just a prefix to see which country it belongs to and the prefix block (e.g. TA1ABC: Turkey, block TA - TC). An SSID and endings such as /P, /MM, /LH, /POTA, /SOTA or /YL are ignored; DL/TA1ABC is read as DL. The table is built from the ITU call sign series plus some regions amateurs count separately (Scotland, Canary Islands, Hawaii, Asiatic Russia and others). It is a guide: special event calls and DXCC exceptions are not covered.
 - **MORSE:** trainer, encoder and decoder on one page; the sounds need a speaker. SPEED (10 - 25 WPM), **FARNSWORTH** (effective speed that widens character/word gaps while keeping crisp character speed) and TONE (500 - 800 Hz) apply to everything that is played. The volume is the one under HOME > SETTINGS > SOUND; with MUTED nothing plays.
   - **Trainer:** choose PRACTICE (letters, digits, both, callsigns, words and Q codes, or **KOCH METHOD**). In KOCH METHOD, **KOCH LEVEL (`L1..L40`)** sets how many Koch characters are included. **NEW** plays a new random text and shows question marks; write down what you hear, then tap **SHOW** to see the text with its dots and dashes. **REPEAT** plays the same text again.
   - **ENCODER: PLAY A TEXT:** type up to 60 characters (letters, digits and / ? . , =); the text is played as Morse code and shown with its dots and dashes. REPEAT plays it again.
@@ -898,7 +903,6 @@ Offline calculators and reference cards. Six tiles (version 5.49): GRID, ANTENNA
 </tr></table>
 
 <table><tr>
-<td align="center"><img src="img/manual/ham-prefix.png" width="240" alt="Prefix lookup"><br>PREFIX LOOKUP</td>
 <td align="center"><img src="img/manual/ham-morse.png" width="240" alt="Morse"><br>MORSE</td>
 <td align="center"><img src="img/manual/ham-cw-decoder.png" width="240" alt="Morse decoder"><br>MORSE DECODER</td>
 </tr></table>
@@ -907,6 +911,25 @@ Offline calculators and reference cards. Six tiles (version 5.49): GRID, ANTENNA
 <td align="center"><img src="img/manual/ham-phonetic.png" width="240" alt="Phonetic alphabet"><br>PHONETIC ALPHABET</td>
 <td align="center"><img src="img/manual/ham-qcodes.png" width="240" alt="Q codes"><br>Q CODES</td>
 <td align="center"><img src="img/manual/ham-rst.png" width="240" alt="RST"><br>RST REPORT</td>
+</tr></table>
+
+#### KEYER (memory keyer, version 5.50)
+
+HAM RADIO > TOOLS > **KEYER**. Sends the calls you repeat (POTA, contests, CQ) with one tap: five **CW** texts and five **voice** recordings. The idea comes from TA3OPS's ESP32-S3 memory keyer.
+
+> **In this version the only output is the speaker / audio output; the radio sends on VOX.** The device does not key the radio and does not press PTT: CW goes out as an audio tone (in SSB or FM), not through the radio's CW mode. The KEY and PTT lines and the paddle input will come with the helper board (ESP32-C6).
+
+- **CW tab:** a tap on a memory (M1 - M5) plays its text as Morse. While sending, a tap on any memory stops it. **WPM -** / **WPM +** set the speed from 5 to 40; the tone is the one of the MORSE page.
+- **EDIT** changes the text on the keyboard (60 characters at most): letters, digits, `/ ? . , =` and prosigns in square brackets (`[AR]`, `[SK]`, `[KN]`, `[BK]`; sent without a gap between the letters). An empty text brings the default back.
+- Memories you have not written are defaults built from your call sign (such as `CQ CQ CQ DE TA1ABC TA1ABC K`); they follow a changed call sign.
+- **VOICE tab:** a tap on a recording plays it. Recordings are uploaded from the web panel (below); **DEL** deletes on the second tap.
+- One sending lasts at most 2 minutes in CW and 30 seconds in voice. Leaving the page stops it. Nothing is sent while the sound is off (SETTINGS > SOUND).
+- **Web panel > KEYER MEMORIES:** the CW texts and the speed can be written there too. For voice choose a file recorded on your phone (any format the browser can play); the browser converts it to 16 kHz, mono, 8 bit, sets the level by its peak and cuts it at 12 seconds. Recordings stay in the device's storage; they are not part of the backup file.
+- The right to transmit and the frequency are your responsibility; a radio with VOX on sends every sound of the device.
+
+<table><tr>
+<td align="center"><img src="img/manual/keyer-cw.png" width="240" alt="Keyer, CW memories"><br>CW memories</td>
+<td align="center"><img src="img/manual/keyer-voice.png" width="240" alt="Keyer, voice memories"><br>Voice memories</td>
 </tr></table>
 
 ### LOGBOOK
@@ -954,6 +977,7 @@ HOME > HAM RADIO > EMERGENCY. Emergency and disaster radio frequency reference i
 The **QUAKES** tab on the HAM RADIO > EMERGENCY page opens the recent earthquakes (version 5.47; a button in the HAM RADIO menu until 5.49): M3.0 and above of the last 24 hours, newest on top.
 
 - A row gives the magnitude and the place; below it the time (UTC), distance and direction from you, and the depth. M4 and above are yellow, M5 and above red.
+- **When the list is not current** (version 5.51.1): for a list older than 30 minutes the bottom line says `NOT CURRENT: last updated ... ago` in yellow; an empty old list says `the list is out of date`, not "no earthquake". Press UPDATE.
 - **ALERT ON** (default): the device refreshes the list in the background every 5 minutes. For an earthquake of the last 30 minutes that is M4.0 or above, or M3.0 or above and within 100 km of you, it sounds, wakes the screen and (from HOME or the clock) opens this page. For an hour the bottom line of HOME says so. **ALERT OFF** also stops the background requests.
 - **EMERGENCY** goes to the [emergency frequencies](#emergency) page with one tap. **UPDATE** refreshes the list (at most once a minute).
 - **This is not an early warning:** the data arrives minutes after the earthquake. Source: [AFAD](https://deprem.afad.gov.tr).
@@ -980,6 +1004,16 @@ HAM RADIO > **ON AIR** is one page with three tabs (version 5.49): **NETS**, **C
 <table><tr>
 <td align="center"><img src="img/manual/ham-contests.png" width="240" alt="Contest calendar"><br>CONTESTS</td>
 <td align="center"><img src="img/manual/ham-nets.png" width="240" alt="Nets in Turkey"><br>NETS</td>
+</tr></table>
+
+### PREFIX LOOKUP
+
+HAM RADIO > DX & LOG > **PREFIX** (in the TOOLS menu until version 5.49).
+
+- **PREFIX LOOKUP:** type a callsign or just a prefix to see which country it belongs to and the prefix block (e.g. TA1ABC: Turkey, block TA - TC). An SSID and endings such as /P, /MM, /LH, /POTA, /SOTA or /YL are ignored; DL/TA1ABC is read as DL. The table is built from the ITU call sign series plus some regions amateurs count separately (Scotland, Canary Islands, Hawaii, Asiatic Russia and others). It is a guide: special event calls and DXCC exceptions are not covered.
+
+<table><tr>
+<td align="center"><img src="img/manual/ham-prefix.png" width="240" alt="Prefix lookup"><br>PREFIX LOOKUP</td>
 </tr></table>
 
 ### DX CLUSTER

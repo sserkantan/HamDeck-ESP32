@@ -653,10 +653,22 @@ static uint32_t sstvGalAdd(uint8_t kind, int8_t mode, int rows, const char* note
     Serial.println("SSTV: kucuk resim yazilamadi (yer yok?)");
     return 0;
   }
+  // 5.51.1: eski resmin dosyaları, yeni dizin başarıyla yazılmadan silinmez. Önce dizinin yeni hali bellekte kurulur ve
+  // saklanır; saklanamazsa bellek eski haline döner, yeni dosyalar silinir, eski resim yerinde kalır.
+  SstvItem* keep = (SstvItem*)ps_malloc(sizeof(SstvItem) * SSTV_ITEMS);
+  if (!keep) {
+    FFat.remove(p565); FFat.remove(pth);
+    Serial.println("SSTV: dizin bellegi yok");
+    return 0;
+  }
+  const int keepN = sstvItemN;
+  const uint32_t keepNext = sstvNextId;
+  memcpy(keep, sstvItems, sizeof(SstvItem) * (size_t)keepN);
+  uint32_t drop[2] = {0, 0};                             // dizinden çıkan (dosyaları sonra silinecek) kimlikler
   int same = 0, oldest = -1;
   for (int i = 0; i < sstvItemN; i++) if (sstvItems[i].kind == kind) { same++; if (oldest < 0) oldest = i; }
-  if (same >= SSTV_KEEP && oldest >= 0) sstvGalRemoveAt(oldest);
-  if (sstvItemN >= SSTV_ITEMS) sstvGalRemoveAt(0);
+  if (same >= SSTV_KEEP && oldest >= 0) { drop[0] = sstvItems[oldest].id; memmove(&sstvItems[oldest], &sstvItems[oldest + 1], sizeof(SstvItem) * (size_t)(sstvItemN - oldest - 1)); sstvItemN--; }
+  if (sstvItemN >= SSTV_ITEMS) { drop[1] = sstvItems[0].id; memmove(&sstvItems[0], &sstvItems[1], sizeof(SstvItem) * (size_t)(sstvItemN - 1)); sstvItemN--; }
   sstvNextId = id + 1;
   SstvItem& it = sstvItems[sstvItemN++];
   memset(&it, 0, sizeof(it));
@@ -666,7 +678,22 @@ static uint32_t sstvGalAdd(uint8_t kind, int8_t mode, int rows, const char* note
   it.mode = mode;
   it.rows = (uint16_t)rows;
   snprintf(it.note, sizeof(it.note), "%s", note ? note : "");
-  sstvGalSave();
+  if (!sstvGalSave()) {                                  // dizin yazılamadı: hiçbir eski resim silinmedi
+    memcpy(sstvItems, keep, sizeof(SstvItem) * (size_t)keepN);
+    sstvItemN = keepN;
+    sstvNextId = keepNext;
+    free(keep);
+    FFat.remove(p565); FFat.remove(pth);
+    Serial.println("SSTV: galeri dizini yazilamadi, yeni resim saklanmadi (eski resimler yerinde)");
+    return 0;
+  }
+  free(keep);
+  for (int d = 0; d < 2; d++) {
+    if (drop[d] == 0) continue;
+    char p[32];
+    sstvPath(p, sizeof(p), drop[d], "565"); FFat.remove(p);
+    sstvPath(p, sizeof(p), drop[d], "th");  FFat.remove(p);
+  }
   Serial.printf("SSTV galeri: %s #%lu (%d satir, %d resim)\n", kind == SSTV_K_RX ? "alinan" : "gonderilecek", (unsigned long)id, rows, sstvItemN);
   return id;
 }
@@ -1388,6 +1415,11 @@ static bool sstvWebBmp(WiFiClient& c, uint32_t id, bool thumb, bool headOnly) {
   File f = FFat.open(p, "r");
   if (!f) return false;
   const int w = thumb ? SSTV_TW : SSTV_W, h = thumb ? SSTV_TH : rawH, rowBytes = w * 3;
+  if ((size_t)f.size() < (size_t)w * (size_t)h * 2u) {  // 5.51.1: eksik dosya tam boyutlu resim gibi gönderilmez
+    Serial.printf("SSTV: #%lu dosyasi eksik (%u bayt), gonderilmedi\n", (unsigned long)id, (unsigned)f.size());
+    f.close();
+    return false;
+  }
   const uint32_t size = 54 + (uint32_t)rowBytes * (uint32_t)h;
   uint8_t hd[54] = {'B', 'M'};
   auto put32 = [&](int o, uint32_t v) { hd[o] = v; hd[o + 1] = v >> 8; hd[o + 2] = v >> 16; hd[o + 3] = v >> 24; };
@@ -1404,7 +1436,12 @@ static bool sstvWebBmp(WiFiClient& c, uint32_t id, bool thumb, bool headOnly) {
     static uint8_t row[SSTV_W * 3];
     for (int r = h - 1; r >= 0 && ok; r--) {
       f.seek((uint32_t)r * (uint32_t)w * 2u);
-      if (f.read((uint8_t*)src, (size_t)w * 2) != (size_t)w * 2) memset(src, 0, sizeof(src));
+      if (f.read((uint8_t*)src, (size_t)w * 2) != (size_t)w * 2) {             // 5.51.1: okunamayan satır siyaha boyanmaz;
+        Serial.printf("SSTV: #%lu satir %d okunamadi, aktarim kesildi\n", (unsigned long)id, r);     // bağlantı kesilir, indirme yarım kalır
+        ok = false;
+        c.stop();
+        break;
+      }
       for (int x = 0; x < w; x++) {
         uint8_t rr, gg, bb;
         rgb565ToRgb888(src[x], rr, gg, bb);

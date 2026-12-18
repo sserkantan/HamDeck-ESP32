@@ -9,7 +9,7 @@ A multi-mode ham radio and aviation display for the [ESP32-S3-LCD-EV-Board](http
   <sub><a href="https://www.e-komponent.com/esp32-s3-lcd-ev-board">Available in Turkey: e-komponent</a></sub>
 </p>
 
-**v5.49.0** · [Türkçe](README.md) · [User manual](docs/MANUAL.md) · [Changelog](CHANGELOG.md)
+**v5.51.1** · [Türkçe](README.md) · [User manual](docs/MANUAL.md) · [Changelog](CHANGELOG.md)
 
 ## Try it in your browser
 
@@ -144,6 +144,7 @@ Apart from the APRS map, these images come from the host simulation: the same dr
 - APRS RF decoder (5.22): decodes 1200 baud AFSK sound from the radio's speaker through the microphone; lists APRS packets and adds them to the map without the internet. Receive only.
 - VHF DX (5.21): sporadic E / tropo watch on 6 m and 2 m. Live reports for your area from PSK Reporter (QUIET / ACTIVE / OPEN), a tropo index and 72-hour chart from the Open-Meteo forecast, APRS packets heard far away without a digipeater; sound alert when a band opens.
 - Tools: distance and bearing to a locator, antenna and RF calculator, phonetic alphabet, Q codes, RST, prefix-to-country lookup; Morse trainer with **Farnsworth** spacing and **Koch method (`L1..L40`)**, encoder (speaker) and 450–1650 Hz decoder with live pitch/SNR tuning bar (microphone); DTMF keypad and decoder; **10-mode SSTV** receiver and transmitter (Martin M1/M2, Scottie S1/S2/DX, Robot 36/72, PD 90/120/180; manual RX mode/`FORCE START`/slant trim, optional `CW ID` tail, 24-picture gallery, picture upload and send requests from the web panel).
+- **Memory keyer** (TOOLS > KEYER): five CW texts and five voice recordings at one tap; the output is the speaker and the radio sends on VOX (KEY and PTT lines will come with the helper board). Texts and audio files are loaded from the web panel.
 - DX CLUSTER: live spots from a telnet DX cluster (up to 10.5 GHz), optional RBN skimmer spots; band and mode filters, **WATCH** alert list (callsign, prefix and a word in the spot comment such as `?IOTA`), **new country / new band** marks from the device's own logbook with a **NEW** filter (no account, nothing asked over the internet), country, band plan segment, one tap to log the contact.
 - POTA spots: operators on the air from parks; filter, distance, `WATCH` highlight, and one tap to log the contact. The SOTA tab is ready but stays off until SOTA gives permission to use its data (`SOTA (OFF)`, no connection to sota.org.uk).
 - Logbook: up to 500 contacts (QSOs); immediate atomic saves, UTC date/time edit, `FIND` search, `DUPE` warning, `STATS` summary, and ADIF 3.1.4 export (`D-STAR`, `2190m`/`630m`, POTA/SOTA `SIG`/`SIG_INFO`) from the web panel.
@@ -193,6 +194,7 @@ EVBoard_AirRadar/
 ├── 48_konum.ino          (LOCATION page and station altitude: GPS / terrain model / manual)
 ├── 50_gps.ino            (GPS page, sky map, NMEA reader)
 ├── 55_mors_dtmf.ino      (Morse trainer and decoder, DTMF keypad and decoder)
+├── 56_keyer.ino          (memory keyer: five CW texts and five voice recordings through the speaker output; HAM RADIO > TOOLS > KEYER)
 ├── 57_aprs_rf.ino        (APRS RF decoder: 1200 baud AFSK / AX.25 from the microphone)
 ├── 60_sstv.ino           (SSTV module: receiver, gallery, transmit, screens)
 ├── 61_deprem.ino         (recent earthquakes from AFAD and the earthquake alert, HAM RADIO > EMERGENCY > QUAKES)
@@ -338,7 +340,7 @@ This project uses data from the services below. Each has its own terms; followin
 
 ## How it was tested
 
-The code runs in a PC simulation that stands in for the hardware and the network services: in 5.49.0 all 1866 checks pass (touch flows, storage files and recovery after a power cut, the CW / DTMF / SSTV decoders, the AMBE+2 decoder against a reference decode made on the PC, the web panel). Up to 5.30.0 it was also compiled locally without errors with the ESP32-S3 toolchain (board package 4.0.0, with the Arduino IDE's automatic prototype rule); since 5.31.0 the code is compiled only by GitHub Actions. The 5.31 friend alert, the 5.32 weather page, the 5.33 proximity alert, the 5.34 X-ray / ionosonde pages and the 5.35 DX CLUSTER additions (new-country marks, comment words) were tried on the board on 2026-12-14 and worked. **The 5.35.1 ALL VIEW fix, the 5.36 openings list / details page, the 5.37–5.38 station places in openings (APRS-IS filter) and the 5.39–5.40 gliders / balloons / balloon following (OGN, SondeHub; not tried against the real servers) were tested only in simulation; the APRS RF decoder has not yet been tried with audio from a real radio.** The APRS packet parser was compared with `aprslib`, satellite orbits with `sgp4` and `skyfield`; the repeater list is checked with `scripts/validate_repeaters.py`. Features up to 5.19.1 were confirmed on an ESP32-S3 EV Board v1.5. Version 5.22.0 was tried on the SUB2 (480×480) board (2026-12-09): opening of older stored files, the split modules, VHF DX, the APRS RF decoder and the 5.20.1 fixes. **The 5.23 themes and page cycle the 5.24 tile menus and the 5.25 propagation overview / Moon page were tested only in simulation. SUB3 (800×480) touch support has only been compiled; it has not been tried on any board.** GitHub Actions compiles the code with `arduino-cli` for SUB2 and SUB3 on every push.
+The code runs in a PC simulation that stands in for the hardware and the network services: in 5.51.1 all 1960 checks pass (touch flows, storage files and recovery after a power cut, the CW / DTMF / SSTV decoders, the AMBE+2 decoder against a reference decode made on the PC, the web panel). Up to 5.30.0 it was also compiled locally without errors with the ESP32-S3 toolchain (board package 4.0.0, with the Arduino IDE's automatic prototype rule); since 5.31.0 the code is compiled only by GitHub Actions. The 5.31 friend alert, the 5.32 weather page, the 5.33 proximity alert, the 5.34 X-ray / ionosonde pages and the 5.35 DX CLUSTER additions (new-country marks, comment words) were tried on the board on 2026-12-14 and worked. **The 5.35.1 ALL VIEW fix, the 5.36 openings list / details page, the 5.37–5.38 station places in openings (APRS-IS filter) and the 5.39–5.40 gliders / balloons / balloon following (OGN, SondeHub; not tried against the real servers) were tested only in simulation; the APRS RF decoder has not yet been tried with audio from a real radio.** The APRS packet parser was compared with `aprslib`, satellite orbits with `sgp4` and `skyfield`; the repeater list is checked with `scripts/validate_repeaters.py`. Features up to 5.19.1 were confirmed on an ESP32-S3 EV Board v1.5. Version 5.22.0 was tried on the SUB2 (480×480) board (2026-12-09): opening of older stored files, the split modules, VHF DX, the APRS RF decoder and the 5.20.1 fixes. **The 5.23 themes and page cycle the 5.24 tile menus and the 5.25 propagation overview / Moon page were tested only in simulation. SUB3 (800×480) touch support has only been compiled; it has not been tried on any board.** GitHub Actions compiles the code with `arduino-cli` for SUB2 and SUB3 on every push.
 
 ## Planned
 
@@ -384,6 +386,11 @@ Software comes first; extra hardware is left for last. The order may change; thi
   - Open questions: the NanoVNA model (H / H4 use text commands, V2 / LiteVNA a binary protocol); the USB lines (GPIO19/20) share a pin with the GPS, so the two cannot run at the same time: either they take turns or the GPS moves to another pin; whether the board can supply 5 V to the NanoVNA.
   - The USB side cannot be tested in the simulator; it will be done step by step at the board with the device in hand.
 - **GPS for a fixed station:** fixing the home position by averaging (altitude was done in 5.26).
+- **What is left of the memory keyer:** CW texts and speed in the backup file; the real output once the helper board is there (voice memories and tone CW in FM through the VHF / UHF module; KEY, PTT and paddle lines for an external HF radio). Design: [docs/BAGLANTI_PROTOKOLU.md](docs/BAGLANTI_PROTOKOLU.md) section 5.2.
+- **Balloon logbook:** a kept list of the tracked balloons (serial, date, burst altitude, estimated and real landing place).
+- **Kandilli earthquakes:** a second source beside AFAD, once the terms of the page can be read.
+- **Turkish shortwave broadcasts of other stations:** the SWL list is TRT only for now; when a reliable schedule source that may be used is found.
+- **What is left of the menu work:** HOME and SETTINGS of the mode menus as bottom buttons; GLIDERS split into gliders and balloons.
 - **Project web site:** introduction, manual and install page; then tools that run in the browser and need no service permission (repeater list and map, band plan, calculators, Moon / EME, logbook). Live-data pages only after each data service's terms for use on a public site are clear. A copy of the firmware running unchanged in the browser will be tried as well.
 
 **Extra hardware**
@@ -404,6 +411,7 @@ Software comes first; extra hardware is left for last. The order may change; thi
   - Radio functions: channel scan, memories, frequency + shift + CTCSS from the repeater list with one tap, a position beacon after each transmission, an SWR meter (with a bridge); sending SSTV pictures by radio (PD120 and similar). Ideas from PA2RDK ESP32 144 MHz APRS Transceiver (MIT, DRA818) and SSTV-and-Beyond (Tysonpower, ESP32-CAM + SA818). SSTV needs no DAC: DDS with a sine table on a PWM output is enough (Portable ESP32-S3 SSTV generator, ZS6EG); shielded audio and PTT cables and ferrites keep the radio's RF out of the board.
   - Parrot (simplex) repeater and audio check: when the squelch opens (COS line, not VOX), record the incoming audio and play it back with PTT; call sign in Morse, recording and transmit time limited, audio handled on the EV-Board as in the link protocol. Whether unattended operation needs a licence will be checked. Idea from esprepeater (phmougin).
   - Transmit safety: push-to-talk is released when the link drops, when no audio arrives, and after 120 seconds at most; only one source may transmit at a time. The module's power select pin (H/L) is only driven open drain, never pulled to 3.3 V. Receive audio goes to the ADC through a coupling capacitor and a 1.65 V bias, transmit audio through an attenuator of about 1/100. Example: rdio (loopmasta; SA818S / DRA818 carrier board and 7th-order Chebyshev low-pass filters for 2 m / 70 cm, KiCad, generated by scripts; the filters are not yet built or measured; its software is unpublished, ideas only).
+- **RTL-SDR receiver (USB):** a trial of reading samples from an RTL2832U receiver on the board's USB port (a separate test sketch exists; it waits for a powered OTG Y cable because the port supplies no 5 V).
 - First step: finding free pins from the board schematic; an I/O expander or a companion ESP32 if pins run short.
 
 ## Acknowledgements
@@ -417,6 +425,7 @@ Software comes first; extra hardware is left for last. The order may change; thi
 - [OpenDMR](https://github.com/MW0MWZ/OpenDMR) (MW0MWZ) and the `mbelib-neo` / `mbelib` and PFFFT developers: the DMR voice decoder (uses `mbelib-neo`'s built-in `ecc.c` Golay C0+C1; duplicate G4KLX `cgolay24128` tables removed)
 - [APRS-Agent](https://aprsagent.com) (TA3HX): VHF/UHF propagation opening data and permission to use it
 - POTA, NOAA SWPC and NOAA Aviation Weather Center: open data services
+- TA3OPS: the idea of the memory keyer (from the manual of his ESP32-S3 memory keyer; no code was taken)
 
 ## License
 

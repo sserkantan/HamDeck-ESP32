@@ -9,7 +9,7 @@
   <sub><a href="https://www.e-komponent.com/esp32-s3-lcd-ev-board">Türkiye'de satış: e-komponent</a></sub>
 </p>
 
-**v5.49.0** · [English](README.en.md) · [Kullanım kılavuzu](docs/KULLANIM.md) · [Sürüm geçmişi](CHANGELOG.md)
+**v5.51.1** · [English](README.en.md) · [Kullanım kılavuzu](docs/KULLANIM.md) · [Sürüm geçmişi](CHANGELOG.md)
 
 ## Tarayıcıda deneyin
 
@@ -144,6 +144,7 @@ APRS haritası dışındaki görüntüler bilgisayardaki simülasyondan alındı
 - APRS RF çözücü (5.22): telsizin hoparlöründen gelen 1200 baud AFSK sesini mikrofondan çözer; internet olmadan APRS paketlerini listeler ve haritaya ekler. Yalnızca dinler.
 - VHF DX (5.21): 6 m ve 2 m'de Sporadik-E / tropo takibi. PSK Reporter'dan bölgenize ait canlı duyumlar (QUIET / ACTIVE / OPEN), Open-Meteo tahmininden tropo göstergesi ve 72 saatlik grafik, APRS'te aktarıcısız uzak duyumlar; bant açılınca sesli uyarı.
 - Araçlar: lokatora mesafe ve yön, anten ve RF hesaplayıcı, fonetik alfabe, Q kodları, RST, önekten ülke bulma; **Farnsworth** aralıklı ve **Koch (`L1..L40`)** yöntemli Mors çalıştırıcı, kodlayıcı (hoparlör) ve 450–1650 Hz canlı ton/SNR çubuklu çözücü (mikrofon); DTMF tuş takımı ve çözücü; **10 modlu SSTV** alıcı ve verici (Martin M1/M2, Scottie S1/S2/DX, Robot 36/72, PD 90/120/180; elle RX mod/`FORCE START`/eğiklik ayarı, isteğe bağlı `CW ID` kuyruğu, 24 resimli galeri, web panelinden resim yükleme ve gönderim isteği).
+- **Hafızalı keyer** (TOOLS > KEYER): beş CW metni ve beş ses kaydı tek dokunuşla; çıkış hoparlörden, telsiz VOX ile gönderir (anahtar ve PTT hattı yardımcı kartla gelecek). Metinler ve ses dosyaları web panelinden yüklenir.
 - DX CLUSTER: telnet DX kümesinden canlı spotlar (10,5 GHz'e kadar), isteğe bağlı RBN skimmer spotları; bant ve mod süzgeci, **WATCH** uyarı listesi (çağrı işareti, önek ve `?IOTA` gibi spot yorumunda geçen sözcük), cihazın kendi defterine göre **yeni ülke / yeni bant** işareti ve **NEW** süzgeci (hesap ve internet sorgusu yok), ülke, bant planı bölümü, tek dokunuşla deftere yazma.
 - POTA spotları: parklardan yayında olanlar; süzgeç, uzaklık, `WATCH` vurgusu ve tek dokunuşla deftere yazma. SOTA sekmesi hazır ama SOTA yönetiminden veri izni gelene kadar kapalıdır (`SOTA (OFF)`, sota.org.uk'a bağlanılmaz).
 - Görüşme defteri (LOGBOOK): en çok 500 QSO; anlık atomik kayıt, UTC tarih/saat düzenleme, `FIND` arama, `DUPE` uyarısı, `STATS` istatistikleri ve web panelinden ADIF 3.1.4 dışa aktarım (`D-STAR`, `2190m`/`630m`, POTA/SOTA `SIG`/`SIG_INFO`).
@@ -193,6 +194,7 @@ EVBoard_AirRadar/
 ├── 48_konum.ino          (LOCATION page and station altitude: GPS / terrain model / manual)
 ├── 50_gps.ino            (GPS page, sky map, NMEA reader)
 ├── 55_mors_dtmf.ino      (Morse trainer and decoder, DTMF keypad and decoder)
+├── 56_keyer.ino          (memory keyer: five CW texts and five voice recordings through the speaker output; HAM RADIO > TOOLS > KEYER)
 ├── 57_aprs_rf.ino        (APRS RF decoder: 1200 baud AFSK / AX.25 from the microphone)
 ├── 60_sstv.ino           (SSTV module: receiver, gallery, transmit, screens)
 ├── 61_deprem.ino         (recent earthquakes from AFAD and the earthquake alert, HAM RADIO > EMERGENCY > QUAKES)
@@ -338,7 +340,7 @@ Bu proje aşağıdaki servislerin verisini kullanır. Her birinin kendi kullanı
 
 ## Nasıl sınandı
 
-Kod, donanımı ve ağ servislerini taklit eden bir bilgisayar simülasyonunda çalıştırıldı: 5.49.0'da 1866 denetimin tamamı geçti (dokunmatik akışlar, kayıt dosyaları ve elektrik kesintisinden kurtarma, CW / DTMF / SSTV çözücüleri, AMBE+2 çözücünün bilgisayardaki referans çözümle karşılaştırılması, web paneli). 5.30.0'a kadar ESP32-S3 araç zinciriyle (kart paketi 4.0.0, Arduino IDE'nin otomatik prototip kuralıyla) yerelde de hatasız derlendi; 5.31.0'dan bu yana derlemeyi yalnızca GitHub Actions yapar. 5.31 arkadaş uyarısı, 5.32 hava durumu, 5.33 yaklaşma alarmı, 5.34 X-ışını / iyonosonda ve 5.35 DX CLUSTER ekleri (yeni ülke işareti, yorum sözcüğü) 2026-12-14'te kartta denendi ve çalıştığı görüldü. **5.35.1 ALL VIEW düzeltmesi, 5.36 açılış listesi / ayrıntı sayfası, 5.37–5.38 açılışlardaki istasyon yerleri (APRS-IS süzgeci) ve 5.39–5.40 planörler / balonlar / balon izleme (OGN, SondeHub; gerçek sunucularla denenmedi) yalnızca simülasyonda sınandı; APRS RF çözücü gerçek telsiz sesiyle henüz denenemedi.** APRS paket çözücü `aprslib`, uydu yörünge hesabı `sgp4` ve `skyfield` ile karşılaştırıldı; röle listesi `scripts/validate_repeaters.py` ile denetlendi. 5.19.1'e kadarki özellikler ESP32-S3 EV Board v1.5 kartta doğrulandı. 5.22.0 sürümü SUB2 (480×480) kartta denendi (2026-12-09): eski kayıtların açılması, bölünen modüller, VHF DX, APRS RF çözücü ve 5.20.1 düzeltmeleri. **5.23 tema ve sayfa döngüsü ile 5.24 kutulu menüler ve 5.25 yayılım özeti / Ay sayfası yalnızca simülasyonda sınandı. SUB3 (800×480) dokunmatik desteği yalnızca derlendi; hiçbir kartta denenmedi.** GitHub Actions her gönderimde kodu `arduino-cli` ile SUB2 ve SUB3 için derler.
+Kod, donanımı ve ağ servislerini taklit eden bir bilgisayar simülasyonunda çalıştırıldı: 5.51.1'de 1960 denetimin tamamı geçti (dokunmatik akışlar, kayıt dosyaları ve elektrik kesintisinden kurtarma, CW / DTMF / SSTV çözücüleri, AMBE+2 çözücünün bilgisayardaki referans çözümle karşılaştırılması, web paneli). 5.30.0'a kadar ESP32-S3 araç zinciriyle (kart paketi 4.0.0, Arduino IDE'nin otomatik prototip kuralıyla) yerelde de hatasız derlendi; 5.31.0'dan bu yana derlemeyi yalnızca GitHub Actions yapar. 5.31 arkadaş uyarısı, 5.32 hava durumu, 5.33 yaklaşma alarmı, 5.34 X-ışını / iyonosonda ve 5.35 DX CLUSTER ekleri (yeni ülke işareti, yorum sözcüğü) 2026-12-14'te kartta denendi ve çalıştığı görüldü. **5.35.1 ALL VIEW düzeltmesi, 5.36 açılış listesi / ayrıntı sayfası, 5.37–5.38 açılışlardaki istasyon yerleri (APRS-IS süzgeci) ve 5.39–5.40 planörler / balonlar / balon izleme (OGN, SondeHub; gerçek sunucularla denenmedi) yalnızca simülasyonda sınandı; APRS RF çözücü gerçek telsiz sesiyle henüz denenemedi.** APRS paket çözücü `aprslib`, uydu yörünge hesabı `sgp4` ve `skyfield` ile karşılaştırıldı; röle listesi `scripts/validate_repeaters.py` ile denetlendi. 5.19.1'e kadarki özellikler ESP32-S3 EV Board v1.5 kartta doğrulandı. 5.22.0 sürümü SUB2 (480×480) kartta denendi (2026-12-09): eski kayıtların açılması, bölünen modüller, VHF DX, APRS RF çözücü ve 5.20.1 düzeltmeleri. **5.23 tema ve sayfa döngüsü ile 5.24 kutulu menüler ve 5.25 yayılım özeti / Ay sayfası yalnızca simülasyonda sınandı. SUB3 (800×480) dokunmatik desteği yalnızca derlendi; hiçbir kartta denenmedi.** GitHub Actions her gönderimde kodu `arduino-cli` ile SUB2 ve SUB3 için derler.
 
 ## Yapılması planlananlar
 
@@ -384,6 +386,11 @@ Yazılım tarafı önce bitirilecek, ek donanım en sona bırakıldı. Sıra de�
   - Açık sorular: NanoVNA modeli (H / H4 metin komutlu, V2 / LiteVNA ikili protokol); USB hatları (GPIO19/20) GPS ile aynı pini kullandığı için ikisi aynı anda çalışamaz, ya paylaşılacak ya GPS başka pine taşınacak; kartın NanoVNA'ya 5 V verip veremeyeceği.
   - USB tarafı simülatörde sınanamaz; cihaz elde iken kart başında adım adım yapılacak.
 - **Sabit istasyon için GPS:** konum ortalamasıyla ev konumunu kesinleştirme (yükseklik 5.26 ile yapıldı).
+- **Hafızalı keyer'in kalanları:** CW metinleri ve hızın yedek dosyasına girmesi; yardımcı kart gelince gerçek çıkış (VHF / UHF modülle FM'de ses hafızası ve ton olarak CW; harici HF telsiz için KEY, PTT ve maniple uçları). Tasarım: [docs/BAGLANTI_PROTOKOLU.md](docs/BAGLANTI_PROTOKOLU.md) bölüm 5.2.
+- **Balon kayıt defteri:** izlenen balonların kalıcı listesi (seri no, tarih, patlama yüksekliği, tahmini ve gerçek iniş yeri).
+- **Kandilli depremleri:** AFAD'ın yanında ikinci kaynak; sayfanın kullanım koşulları okunabildiğinde.
+- **Başka yayıncıların Türkçe kısa dalga yayınları:** SWL listesi şimdilik yalnızca TRT; güvenilir ve kullanılabilir bir çizelge kaynağı bulununca.
+- **Menü düzeninden kalanlar:** mod menülerindeki HOME ve SETTINGS kutularının alt düğmeye alınması; GLIDERS sayfasının planör ve balon olarak ayrılması.
 - **Proje web sitesi:** tanıtım, kılavuz ve kurulum sayfası; ardından tarayıcıda çalışan, servis izni gerektirmeyen araçlar (röle listesi ve haritası, bant planı, hesaplayıcılar, Ay / EME, defter). Canlı veri sayfaları, her veri servisinin "herkese açık sitede kullanım" koşulu netleştikten sonra. Yazılımın tarayıcıda birebir çalışan bir kopyası da denenecek.
 
 **Ek donanım**
@@ -404,6 +411,7 @@ Yazılım tarafı önce bitirilecek, ek donanım en sona bırakıldı. Sıra de�
   - Telsiz işlevleri: kanal tarama, bellekler, röle listesinden tek dokunuşla frekans + kayma + CTCSS, gönderimden sonra konum beacon'ı, SWR göstergesi (köprüyle); SSTV resmini telsizden gönderme (PD120 gibi). Fikir: PA2RDK ESP32 144 MHz APRS Transceiver (MIT, DRA818), SSTV-and-Beyond (Tysonpower, ESP32-CAM + SA818). SSTV için DAC gerekmez: sinüs tablosuyla DDS ve PWM çıkışı yeter (Portable ESP32-S3 SSTV generator, ZS6EG); telsizin yaydığı RF karta karışmasın diye ses ve PTT kablolarında blendajlı kablo ve ferrit.
   - Papağan (simplex) aktarıcı ve ses denetimi: susturucu açılınca (COS ucu, VOX değil) gelen sesi kaydedip PTT ile geri çalma; çağrı işareti Mors ile, kayıt süresi ve gönderme süresi sınırlı, ses yolu bölüm 5.1'deki gibi EV-Board'da. Gözetimsiz çalıştırma için izin gerekip gerekmediğine bakılacak. Fikir: esprepeater (phmougin).
   - Gönderme güvenliği: bağlantı koparsa, ses gelmezse ve en geç 120 saniyede PTT bırakılır; aynı anda yalnızca bir kaynak gönderebilir. Modülün güç seçme ucu (H/L) yalnızca açık kollektörlü (open drain) sürülür, hiçbir zaman 3,3 V'a çekilmez. Alınan ses ADC'ye kuplaj kondansatörü ve 1,65 V ön gerilimle, giden ses yaklaşık 1/100 zayıflatıcıyla gider. Örnek: rdio (loopmasta; SA818S / DRA818 taşıyıcı kartı ve 2 m / 70 cm için 7. dereceden Chebyshev alçak geçiren süzgeçler, KiCad, betikle üretilmiş; süzgeçler henüz yapılıp ölçülmemiş; yazılımı yayımlanmamış, yalnızca fikir).
+- **RTL-SDR alıcı (USB):** kartın USB ucundan RTL2832U alıcıdan örnek okuma denemesi (ayrı deneme yazılımı yazıldı; kartın USB ucu 5 V vermediği için güç girişli OTG Y kablosu bekliyor).
 - İlk adım: kartın şemasından boşta kalan pinlerin çıkarılması; pin yetmezse G/Ç genişletici ya da yardımcı bir ESP32.
 
 ## Teşekkür
@@ -417,6 +425,7 @@ Yazılım tarafı önce bitirilecek, ek donanım en sona bırakıldı. Sıra de�
 - [OpenDMR](https://github.com/MW0MWZ/OpenDMR) (MW0MWZ), `mbelib-neo` / `mbelib` ve PFFFT geliştiricileri: DMR ses çözücüsü (`mbelib-neo`'nun yerleşik `ecc.c` Golay C0+C1 çözücüsü kullanılır; mükerrer G4KLX `cgolay24128` tabloları kaldırıldı)
 - [APRS-Agent](https://aprsagent.com) (TA3HX): VHF/UHF yayılım açılışı verisi ve kullanım izni
 - POTA, NOAA SWPC ve NOAA Aviation Weather Center: açık veri servisleri
+- TA3OPS: hafızalı keyer fikri (ESP32-S3 Hafızalı Keyer kullanım kılavuzundan; kod alınmadı)
 
 ## Lisans
 

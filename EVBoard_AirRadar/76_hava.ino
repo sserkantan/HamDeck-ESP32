@@ -282,8 +282,9 @@ static void fcClockLine() {
   int mins = 0;
   const uint32_t unix = (uint32_t)time(nullptr);
   if (fcStormNow(&mins)) {
-    if (mins <= 0) snprintf(buf, sizeof(buf), "THUNDERSTORM NOW - disconnect antennas (tap for weather)");
-    else snprintf(buf, sizeof(buf), "THUNDERSTORM IN ABOUT %d MIN - disconnect antennas (tap for weather)", mins);
+    // 5.51.1: fırtına başladıktan sonra anten ya da kablo sökmek önerilmez (yıldırım kablodan gelebilir); önceden uyarı ayrı
+    if (mins <= 0) snprintf(buf, sizeof(buf), "THUNDERSTORM FORECAST NOW - do not touch the antenna or its cables");
+    else snprintf(buf, sizeof(buf), "THUNDERSTORM FORECAST IN ABOUT %d MIN - do not touch antenna cables in a storm", mins);
     lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
   } else if (fcFetchedUnix != 0 && unix - fcFetchedUnix <= FC_STALE_S) {
     fcTempStr(fcCur[0], t, sizeof(t));

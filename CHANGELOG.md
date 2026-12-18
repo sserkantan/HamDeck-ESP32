@@ -2,6 +2,41 @@
 
 Yeni sürümler üstte. Sürüm numarası cihazda HOME ekranının altında (ve HOME > SETTINGS > SYS INFO sayfasında) yazar.
 
+## 5.51.1
+Günlük denetimlerin (Duet: kılavuz; ChatGPT: kod) bulguları; hepsi kodda doğrulandıktan sonra düzeltildi. Yeni özellik yok.
+- **Yıldırım uyarısı metni (güvenlik):** HOME ve STATION artık "disconnect antennas" demiyor. Fırtına başladıktan sonra anten ya da kablo sökmek tehlikelidir; yeni metin: `THUNDERSTORM FORECAST - do not touch the antenna or its cables`. Kılavuza "anteni fırtına gelmeden önce ayırın" eklendi.
+- **LOGBOOK:** okunamayan defter kenara alınırken önceki kurtarma kopyası (`/qso.bad`) artık silinmiyor; boş bir ad kullanılıyor (`/qso.bad1` .. `/qso.bad9`). On ad da doluysa hiçbir şey silinmez, defter yüklenmemiş sayılır ve üstüne yazılmaz.
+- **SSTV galerisi:** galeri doluyken eski resim, yeni dizin başarıyla yazılmadan silinmiyor. Dizin yazılamazsa yeni resim saklanmaz, eskiler yerinde kalır.
+- **SSTV BMP indirme:** eksik ya da okunamayan dosya artık siyah satırlarla tamamlanıp tam boyutlu resim gibi gönderilmiyor; kısa dosya reddedilir, okuma hatasında indirme kesilir.
+- **QUAKES:** 30 dakikadan eski liste sarı `NOT CURRENT: last updated ... ago` ile gösterilir; boş ve eski bir liste artık "son 24 saatte deprem yok" demez.
+- **Deprem uyarıları AFAD olay kimliğine göre ayrılır.** Önceden olay saatine bakılıyordu: listeye geç giren (daha yeni bir deprem bildirildikten sonra yayımlanan) ya da aynı saniyeye düşen ikinci deprem atlanabiliyordu.
+- **Balon takibi:** alçalırken iki dakika sinyal gelmeyince hemen `DOWN?` denmiyor. Önce `SIGNAL LOST at <yükseklik>`; `DOWN?` ve sesli uyarı ancak akış bağlıyken ve son yükseklikten yere inecek kadar süre geçince. Bağlantı kopukluğu "indi" sayılmaz.
+- **AIR PROFILE:** birbirine yakın (150 m içinde) katman çifti 6'dan azsa "NO DUCT" denmez, "veri yetersiz" kalır.
+- **Kılavuz (TR / EN):** sürüm satırı güncellendi; SCREEN & LED / TIMEZONE yerine DISPLAY / TIME ZONE; THEME & CYCLE'ın DISPLAY sayfasındaki düğme olduğu yazıldı; STATION CLOCK resmi ve "ISS ve günün bilgisi" BEACONS'tan CLOCK bölümüne taşındı; PREFIX LOOKUP, TOOLS'tan çıkarılıp DX & LOG altında kendi başlığına alındı.
+- Simülasyon: 1960 denetim geçti (21'i yeni), iki koşu birebir aynı. **Kartta denenmedi.** Simülatörde sınanamayanlar: SSTV dizininin yazılamadığı durum (depolama hatası taklidi yok) ve balonda akışın koptuğu durum.
+
+## 5.51.0
+- **İç bellek uyarısı.** 5.44 - 5.48'de iç RAM tükendiğinde bunu gösteren bir şey yoktu; cihaz yalnızca "bağlanamadı" diyordu. Artık boş iç bellek 5 saniyede bir ölçülür; 16 KB'nin (ya da en büyük boş blok 8 KB'nin) altına inerse:
+  - HOME'un alt satırında kırmızı `LOW MEMORY - connections may fail` yazar; dokununca SYS INFO açılır.
+  - SYS INFO'da bellek satırı kırmızı olur ve `LOW` yazar; bu açılışta bir ara azaldıysa sarı kalır.
+  - Seri porta `Bellek: IC BELLEK AZ (bos ..., en buyuk blok ...)` yazılır (10 dakikada bir); web panelinin durum verisine `heap.low` eklendi.
+- Açılıştan bir dakika sonra seri porta tek satır bellek özeti yazılır (`Bellek: ic bos ..., en buyuk blok ..., en dusuk ..., PSRAM bos ...`): bir sürümden ötekine karşılaştırmak için.
+- SYS INFO'daki bellek satırı ve web panelindeki değerler zaten vardı; yeni olan uyarıdır. **Eşikler tahmindir** (ölçülmüş bir sınıra dayanmıyor); karttan gelen değerlere göre ayarlanacak.
+- README'deki "Yapılması planlananlar" listesi tamamlandı: keyer'in kalanları, balon kayıt defteri, Kandilli, başka yayıncıların Türkçe yayınları, menü düzeninden kalanlar, RTL-SDR denemesi eklendi.
+- Simülasyon: 1939 denetim geçti (12'si yeni), iki koşu birebir aynı. **Kartta denenmedi.**
+
+## 5.50.0
+- **Hafızalı keyer (HAM RADIO > TOOLS > KEYER).** Beş CW metni ve beş ses kaydı tek dokunuşla gönderilir. Fikir TA3OPS'un ESP32-S3 hafızalı keyer'inden (kullanım kılavuzundan) alındı; kod alınmadı.
+- **Çıkış yalnızca hoparlör / ses çıkışıdır; telsiz VOX ile gönderir.** Cihaz telsizi anahtarlamaz ve PTT'ye basmaz (kartta boş çıkış ucu yok). CW ses tonu olarak gider. Anahtar ve PTT hattı, maniple girişi yardımcı kartla (ESP32-C6) gelecek; tasarımı `docs/BAGLANTI_PROTOKOLU.md` bölüm 5.2'ye yazıldı.
+- **CW:** hız 5 - 40 WPM (WPM - / WPM +), ton MORSE sayfasının tonu. Harf, rakam, `/ ? . , =` ve köşeli parantezle prosign (`[AR]`, `[SK]`). Gönderirken bir hafızaya dokunmak durdurur. EDIT metni klavyeyle değiştirir (60 karakter).
+- Yazılmamış hafızalar çağrı işaretinden kurulan hazır metinlerdir ve çağrı işareti değişince kendiliğinden değişir.
+- **Ses:** kayıtlar web panelinden yüklenir (KEYER MEMORIES). Tarayıcı dosyayı 16 kHz, tek kanal, 8 bit'e çevirir, 12 saniyede keser. DEL ikinci dokunuşla siler.
+- Güvenlik: tek gönderim CW'de en çok 2 dakika, seste en çok 30 saniye; sayfadan çıkınca durur; ses kapalıyken gönderilmez; gönderirken web'den yükleme ve silme reddedilir. Web panelinden gönderme başlatılamaz.
+- Bellek: metinler ve ses tamponu PSRAM'de, kayıtlar depolamada (en çok 960 KB); iç RAM'e tablo eklenmedi.
+- TOOLS menüsü yedi kutu oldu.
+- Kayıtlar ve CW metinleri yedek dosyasına girmez.
+- Simülasyon: 1927 denetim geçti (61'i yeni), iki koşu birebir aynı. **Kartta denenmedi:** hoparlörden çıkan sesin düzeyi, telsizin VOX'unu açıp açmadığı ve tarayıcıdaki ses dönüşümü (simülatörde tarayıcı yok) yalnızca kartta görülebilir.
+
 ## 5.49.0
 - **Menü ağacı yeniden düzenlendi (Miller yasası: bir menüde en çok yedi seçenek).** Hiçbir sayfa silinmedi, yalnızca yerleri değişti; ilgili sayfalar aynı kutuda toplandı. Önce: HOME 9, HAM RADIO 9 kutu + 2 düğme, PROPAGATION 9, TOOLS 9, SETTINGS 9, APRS NETWORK 8. Şimdi hepsi 7 ya da daha az; her menüde yeni sayfalar için boş kutu var.
 - **HOME:** yedi kutu ve sönük SETTINGS. CLOCK kutusunun adı **STATION** oldu: saat doğrudan açılır, altta **WEATHER** ve **GPS** düğmeleri vardır (GPS kutusu kalktı; GPS'ten BACK saate döner).

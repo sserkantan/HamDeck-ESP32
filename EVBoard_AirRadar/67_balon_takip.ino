@@ -66,6 +66,7 @@ static uint32_t stFrames = 0;
 static float    stMaxAltM = NAN;
 static int      stPhase = STP_UNKNOWN;
 static bool     stAlertedDesc = false, stAlertedLost = false;
+static bool     stSigLost = false;                       // 5.51.1: alçalırken sinyal kesildi ama yere inmiş sayılmak için erken (ya da akış kopuk)
 static uint32_t stLastFrameMs = 0;                      // son ölçümün geldiği an (millis)
 // WebSocket çerçeve çözücü ve MQTT paket çözücü durumu
 static uint8_t  stWsStage = 0, stWsOp = 0, stWsLenBytes = 0, stWsMaskLeft = 0;
@@ -403,6 +404,7 @@ static void stApply(int k, uint32_t now) {
   stLive = s;
   stHaveLive = true;
   stLastFrameMs = now ? now : 1;
+  stSigLost = false;                                     // (yeni konum geldi)
   if (s.altM != NO_VALUE && (isnan(stMaxAltM) || s.altM > stMaxAltM)) {         // en yüksek nokta (patlama yeri adayı)
     stMaxAltM = (float)s.altM;
     stTopLat = s.lat;
@@ -721,6 +723,7 @@ static void saAnalyse() {
   sdHiM = (float)(hi + 1) * SA_BIN_M;
   float bestDM = 0, bestBase = 0, bestTop = 0, runTopM = 0, runBaseH = 0, prevM = 0, prevN = 0, prevH = 0, steep = 0, steepH = 0;
   bool have = false, inRun = false;
+  int pairs = 0;                                         // 5.51.1: karşılaştırılan komşu katman çifti sayısı
   for (int k = lo; k <= hi; k++) {
     float m, n;
     bool est;
@@ -728,6 +731,7 @@ static void saAnalyse() {
     if (est) sdPresEst = true;
     const float h = ((float)k + 0.5f) * SA_BIN_M;
     if (have && h - prevH <= 150.0f) {                  // (150 m'den büyük boşluğun iki yanı karşılaştırılmaz)
+      pairs++;
       const float grad = (n - prevN) / ((h - prevH) * 0.001f);                  // N/km
       if (grad < steep) { steep = grad; steepH = (h + prevH) * 0.5f; }
       if (m < prevM) {                                  // M azalıyor: kanal katmanının içi
@@ -742,6 +746,7 @@ static void saAnalyse() {
   }
   sdGrad = steep;
   sdGradM = steepH;
+  if (pairs < 6) return;                                 // 5.51.1: karşılaştırılabilir katman yok ya da çok az: "kanal yok" denmez, veri yetersiz
   if (bestDM >= 2.0f) {                                 // 2 M biriminden zayıfı ölçüm gürültüsü sayılır
     sdState = SD_DUCT;
     sdBaseM = bestBase;
@@ -795,6 +800,8 @@ static bool stStatusText(char* out, size_t n) {
     const float la = stEstOk ? stEstLat : s.lat, lo = stEstOk ? stEstLon : s.lon;
     fmtDistance(d, sizeof(d), distanceKm(homeLat, homeLon, la, lo));
     snprintf(buf, sizeof(buf), "%s DOWN? %s %s, heard %lumin ago", stSerial, d, compass16(bearingDeg(homeLat, homeLon, la, lo)), (unsigned long)((unix > s.unix ? unix - s.unix : 0) / 60));
+  } else if (stPhase == STP_DESCENT && stSigLost) {      // 5.51.1: sinyal kesildi, yere indiği bilinmiyor
+    snprintf(buf, sizeof(buf), "%s SIGNAL LOST at %s, %lumin ago", stSerial, a, (unsigned long)((unix > s.unix ? unix - s.unix : 0) / 60));
   } else if (stPhase == STP_DESCENT && stEstOk) {
     const uint32_t gone = unix > stEstUnix ? unix - stEstUnix : 0;
     const uint32_t left = stEstEta > gone ? stEstEta - gone : 0;
@@ -1076,6 +1083,7 @@ static void stStart() {
   stPhase = STP_UNKNOWN;
   stMaxAltM = sondes[sel].altM != NO_VALUE ? (float)sondes[sel].altM : NAN;
   stAlertedDesc = stAlertedLost = false;
+  stSigLost = false;
   stLastFrameMs = 0;
   stStartUnix = (uint32_t)time(nullptr);
   stNextTryMs = millis();
@@ -1163,15 +1171,30 @@ static void stService(uint32_t now) {
     sondeWsJob = true;
     xTaskNotifyGive(fetchTaskHandle);
   }
-  // alçalırken sinyal kesildi: yere inmiş sayılır (bir kez haber ver)
+  // Alçalırken sinyal kesildi. 5.51.1: "yere indi" demek için iki koşul aranır: akış ayakta olmalı (bağlantı kopukken
+  // sessizlik balonun değil bizim sorunumuzdur) ve son konumdan bu yana, o yükseklikten o hızla yere inecek kadar süre
+  // geçmiş olmalı. Koşullar tutmuyorsa durum "SIGNAL LOST" olur; ses çalmaz, "DOWN?" denmez.
   if (stOn && stPhase == STP_DESCENT && stLastFrameMs != 0 && now - stLastFrameMs > ST_LOST_MS && !stAlertedLost) {
-    stAlertedLost = true;
-    stPhase = STP_LANDED;
     const int k = stFind();
-    if (k >= 0) Serial.printf("Balon uyarisi: %s sinyali kesildi, son yer %.4f %.4f, %d m\n", stSerial, sondes[k].lat, sondes[k].lon, sondes[k].altM);
-    stSound(2);
-    stDirty = true;
-    needFullPush = true;                                // (radardaki "LANDING" yazısı "DOWN?" olur)
+    const bool streamUp = stState == ST_ONLINE && now - stLastRxMs < ST_SILENT_MS;
+    uint32_t fallMs = 0;                                 // son konumdan yere kalan süre (deniz düzeyine göre: en geç)
+    if (k >= 0 && sondes[k].altM != NO_VALUE && sondes[k].altM > 0) {
+      const float v = (!isnan(sondes[k].velV) && sondes[k].velV < -1.0f) ? -sondes[k].velV : 5.0f;      // (hız bilinmiyorsa 5 m/s)
+      fallMs = (uint32_t)((float)sondes[k].altM / v * 1000.0f);
+    }
+    if (streamUp && now - stLastFrameMs >= fallMs) {
+      stAlertedLost = true;
+      stSigLost = false;
+      stPhase = STP_LANDED;
+      if (k >= 0) Serial.printf("Balon uyarisi: %s sinyali kesildi, son yer %.4f %.4f, %d m\n", stSerial, sondes[k].lat, sondes[k].lon, sondes[k].altM);
+      stSound(2);
+      stDirty = true;
+      needFullPush = true;                              // (radardaki "LANDING" yazısı "DOWN?" olur)
+    } else if (!stSigLost) {
+      stSigLost = true;
+      if (k >= 0) Serial.printf("Balon: %s duyulmuyor (%s), son yukseklik %d m: henuz 'indi' denmiyor\n", stSerial, streamUp ? "akis ayakta" : "akis kopuk", sondes[k].altM);
+      stDirty = true;
+    }
   }
   const uint32_t minGap = stGraph ? 5000UL : 1000UL;    // (grafik daha seyrek yenilenir)
   if (screen == SCR_SONDE_TRACK && ((stDirty && now - stDrawMs >= minGap) || now - stDrawMs >= 10000UL)) drawSondeTrackBody();
