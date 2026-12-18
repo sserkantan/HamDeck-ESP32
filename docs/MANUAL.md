@@ -68,7 +68,7 @@ HOME
 │   ├─ TOOLS: GRID · ANTENNA/RF · REFERENCE · MORSE · DTMF · SSTV · KEYER
 │   └─ EMERGENCY: [TR AFAD | IARU / INTL | QUAKES]
 ├─ STATION ....... the clock; [WEATHER] and [GPS] at the bottom
-└─ SETTINGS: WIFI · LOCATION · CALLSIGN · UNITS · TIME ZONE · DISPLAY · SOUND
+└─ SETTINGS: WIFI · LOCATION · ACCOUNTS · UNITS · TIME ZONE · DISPLAY · SOUND · C6 BOARD
              [SYS INFO] and [RESET] at the bottom
 ```
 
@@ -113,7 +113,7 @@ The bottom lines show WiFi status, date and time, location name, callsign and fi
 
 ## 3. Common settings
 
-HOME > SETTINGS. The page is seven tiles (version 5.49); under each tile is the current value of that setting. The theme and page cycle open with the THEME & CYCLE button on the DISPLAY page. SYS INFO, BACK and RESET are the buttons at the bottom.
+HOME > SETTINGS. The page is eight tiles (the eighth, [C6 BOARD](#c6-board-helper-board-version-553), was added in version 5.53); under each tile is the current value of that setting. The theme and page cycle open with the THEME & CYCLE button on the DISPLAY page. SYS INFO, BACK and RESET are the buttons at the bottom.
 
 <table><tr>
 <td align="center"><img src="img/manual/common-settings.png" width="240" alt="Common settings"><br>Common settings</td>
@@ -124,7 +124,7 @@ HOME > SETTINGS. The page is seven tiles (version 5.49); under each tile is the 
 |---|---|
 | WIFI | Saved networks, adding a network, network options (below) |
 | LOCATION | Location name, latitude, longitude, altitude |
-| CALLSIGN | Callsign (e.g. TA1ABC or TA1ABC-7) |
+| ACCOUNTS | Callsign (e.g. TA1ABC or TA1ABC-7) and the other accounts that need a login; [ACCOUNTS](#accounts-version-556) |
 | UNITS | Distance, altitude and speed units |
 | TIME ZONE | Local timezone and DST rule; built-in POSIX TZ presets (default `TRT-3`) or a custom TZ string from the web panel |
 | DISPLAY | (The page title is SCREEN & LED.) Automatic screen-off, status LED, screen rotation, touch test (below) |
@@ -180,6 +180,119 @@ For typing long texts from a phone or computer instead of the on-screen keyboard
 - **Passwords** (WiFi, MQTT, DMR) are never shown in the panel, cannot be changed there and are not in the backup; they are entered only on the device's keyboard.
 - **Security:** the panel runs only while this page is open and stops when you leave it. The PIN changes every time, five wrong attempts lock the panel (leave the page and open it again), and `Host`/`Origin` CSRF checks are enforced. The connection is plain HTTP; use it only on your own trusted network, not on shared ones.
 - While the page is open the other modes are paused and the screen does not turn off.
+
+### ACCOUNTS (version 5.56)
+
+SETTINGS > **ACCOUNTS**. Everything that needs a login is on one page; when the settings are wiped (new install, RESET) this is where you see what has to be entered again.
+
+| Row | What it shows | Tap |
+|---|---|---|
+| CALLSIGN | The callsign; `APRS-IS ok` once the APRS-IS login is verified | Callsign keyboard. The APRS-IS passcode is calculated from the callsign and is not entered separately |
+| WIFI | The connected network, or how many are saved | The Wi-Fi pages |
+| DMR | DMR ID; if something is missing, which (`DMR ID missing`, `password missing`) | DMR ACCOUNT page |
+| MESH | MQTT user; if something is missing, which | MESH settings (server, user, password, channel key) |
+| DX CLUSTER | Server address | DX CLUSTER page (the HOST button is there) |
+
+- Yellow text means not set, green set, bright green connected.
+- The BACK button of the page that opens returns to ACCOUNTS. The same pages are still reachable the old way; then BACK goes where it always did.
+- The tile on SETTINGS says how many are missing (`TA1ABC, 2 not set`).
+- Passwords are not shown on this page and are not in the web backup; they are entered again after a reset. For the other settings use DOWNLOAD BACKUP / RESTORE BACKUP of the web panel.
+
+<table><tr>
+<td align="center"><img src="img/manual/accounts.png" width="240" alt="Accounts"><br>ACCOUNTS</td>
+</tr></table>
+
+### C6 BOARD (helper board, version 5.53)
+
+SETTINGS > **C6 BOARD**. Hardware such as the radio module, the GPS and measurement will be connected to a second processor (ESP32-C6-DevKitC-1); this page turns the link between the two boards on and watches it. For now there is the link (handshake, a pulse once a second, the log lines of the C6) and updating the C6 over that link. Modules come in later versions.
+
+The link is three wires (both boards are 3.3 V):
+
+| Display board (ESP32-S3) | | Helper board (ESP32-C6-DevKitC-1) |
+|---|---|---|
+| GPIO19 (RX) | ← | GPIO22 (TX) |
+| GPIO20 (TX) | → | GPIO23 (RX) |
+| GND | — | GND |
+
+1. **Put the base firmware on the C6** (once, through the C6's own USB): open the `HamDeckC6` folder of the repository in the Arduino IDE, choose the board "ESP32C6 Dev Module" and upload. A blinking blue LED on the C6 means it is looking for the display board. If the upload stops with "No serial data received", check the J5 jumper on the C6: without it the port shows up but the module has no power.
+2. **Connect the wires** (with both boards off).
+3. **Turn the link on:** SETTINGS > C6 BOARD > tap **LINK OFF**. Within a few seconds it should say `ONLINE` and the LED of the C6 should turn green.
+
+- The page shows the board of the C6, its firmware and protocol version, its uptime, the counts of received / sent / bad frames and the last log line of the C6.
+- `SEARCHING`: no answer from the C6 (wires, power, is there firmware on the C6). `PROTOCOL MISMATCH`: the two firmwares speak different protocol versions; the C6 has to be updated.
+- **GPS input:** GPIO19 is also the GPS input. While the link is on, the GPS input of the display board is closed; the GPS will move to the C6 in a later version. Turning the link off gives the GPS input back.
+- The link is off by default; while it is off nothing changes.
+
+<table><tr>
+<td align="center"><img src="img/manual/c6-board.png" width="240" alt="C6 board link"><br>C6 BOARD</td>
+</tr></table>
+
+#### The GPS receiver is on the C6 (version 5.55, C6 0.3.0)
+
+While the link is on, the GPS receiver connects to the C6, not to the display board:
+
+| GPS receiver | | C6-DevKitC-1 |
+|---|---|---|
+| TX | → | GPIO10 |
+| VCC (3.3 V) | — | 3V3 |
+| GND | — | GND |
+
+- The C6 finds the speed of the receiver by itself (9600, 38400, 115200, 4800, 19200, 57600 are tried in turn) and passes the NMEA sentences whose checksum is right to the display board. Position, time, satellite count and the sky map are on STATION > GPS as before; the RECEIVER row says `ON  C6 IO10  9600 baud`.
+- GPS is still switched on and off with the RECEIVER row of STATION > GPS. While it is off, sentences from the C6 are ignored.
+- The `GPS` row of the C6 BOARD page shows what the C6 reads from the receiver: speed and sentence count, or `no sentences yet`.
+- If you turn the link off, the display board listens on its own IO19 input again.
+- **Console of the C6:** the C6 has two full serial ports; one carries the link, the other listens to the GPS. So the USB console of the C6 writes at the speed of the GPS (9600 for most receivers). The log lines of the C6 also appear on the console of the display board as `C6: ...`.
+
+<table><tr>
+<td align="center"><img src="img/manual/gps-via-c6.png" width="240" alt="GPS through the C6"><br>GPS through the C6</td>
+</tr></table>
+
+#### Audio test over the link (version 5.57, C6 0.4.0)
+
+SETTINGS > C6 BOARD > **TEST**. Measures the audio path between the two boards before any radio is connected. Audio travels as 16 kHz, 16 bit, in parts of 5 ms.
+
+- **C6 > S3:** the C6 sends a 1000 Hz test tone for ten seconds; the display board plays it on the speaker (not with SOUND at 0, but it still measures) and measures the incoming stream.
+- **S3 > C6:** the display board sends the tone for ten seconds; the C6 measures and reports once a second. The transmitter is never requested in this test.
+- While running, the same button is **STOP**.
+
+| On the row | Meaning |
+|---|---|
+| `parts` | Parts received (about 2000 in ten seconds) |
+| `lost` | Parts lost on the way |
+| `dropouts` | How often a player with a 60 ms buffer would have gone silent (parts came late) |
+| `S3 SERIAL` | Serial counters of the display board: `fifo overflow` (hardware buffer overran), `buffer full` (reading was late), `queue drops` (main loop was late). All should be 0 |
+| `longest gap` | Longest time between two parts |
+| `buffer low` | The tightest moment of the buffer (negative: it ran dry) |
+| `tone` | Measured tone frequency; should be 1000 Hz |
+
+`lost 0`, `dropouts 0` and `tone 1000 Hz` mean the link carries audio. Since 5.59.0 the link is read apart from the main loop and settings are not written to flash while audio flows; if you still see lost parts or dropouts, note the three numbers in the `S3 SERIAL` row: they tell where the loss happens.
+
+<table><tr>
+<td align="center"><img src="img/manual/audio-test.png" width="240" alt="Link audio test"><br>LINK AUDIO TEST</td>
+</tr></table>
+
+#### Updating the C6 through the display board (version 5.54)
+
+The C6 firmware travels inside the firmware of the display board. After you load new firmware onto the display board, if the version on the C6 differs from the one inside, the SETTINGS tile says `update ready` and the **UPDATE C6** button on the C6 BOARD page lights up.
+
+1. Tap **UPDATE C6**; the button turns into **CONFIRM?**. Tap once more within six seconds. The update never starts by itself.
+2. The `C6 UPDATE` row shows the percentage and a progress bar fills below it; the LED of the C6 is purple. For a firmware of about 300 KB expect roughly 10 seconds (calculated, not measured).
+3. The C6 verifies the checksum (SHA-256) of the file, restarts with the new firmware and shakes hands again. The row becomes `DONE: C6 now runs ...`.
+
+- **If it is interrupted** (CANCEL, a loose wire, power) the old firmware stays on the C6; you can try again.
+- **If the checksum does not match** the C6 throws the file away and does not restart; the row says `FAILED: checksum wrong at the C6`.
+- **Fallback:** if the new firmware cannot shake hands with the display board within 90 seconds of starting, or starts three times in a row without a handshake, the C6 returns to the previous firmware by itself. So do not turn the link off right after an update.
+- `NEEDS USB`: the C6 has the first firmware (0.1.0), which does not know this path. Load 0.2.0 once through the C6's own USB; later ones go from here.
+- `NO C6 FW`: there is no C6 firmware inside this build.
+- `REINSTALL`: the versions are the same; sends the same firmware again if you wish.
+
+**For developers:** after changing the C6 source, compile the `HamDeckC6` folder (Arduino IDE: Sketch > Export Compiled Binary) and run `python3 scripts/c6_embed.py HamDeckC6/build/esp32.esp32.esp32c6/HamDeckC6.ino.bin` in the repository root; this regenerates `EVBoard_AirRadar/src/c6_fw.h`. Then compile and upload the display board firmware.
+
+<table><tr>
+<td align="center"><img src="img/manual/c6-update-ready.png" width="240" alt="C6 update ready"><br>Update ready</td>
+<td align="center"><img src="img/manual/c6-updating.png" width="240" alt="C6 updating"><br>Sending</td>
+<td align="center"><img src="img/manual/c6-update-done.png" width="240" alt="C6 updated"><br>Done</td>
+</tr></table>
 
 ### DISPLAY (SCREEN & LED)
 
@@ -1108,7 +1221,7 @@ HOME > STATION > GPS. A GPS module can be connected directly to the board and it
 | Compilation stops with a `Bus_RGB` error | Select "ESP32S3 Dev Module" as the board |
 | Screen blank or garbled | Tools > PSRAM must be "OPI PSRAM" |
 | The map downloads again at every start | Partition Scheme must be "16M Flash (3MB APP/9.9MB FATFS)" |
-| "unverified" in APRS | Check the callsign under HOME > SETTINGS > CALLSIGN |
+| "unverified" in APRS | Check the callsign under HOME > SETTINGS > ACCOUNTS > CALLSIGN |
 | Outgoing message shows "NO ACK" | The other station is not connected right now or does not accept messages |
 | "CELESTRAK: ERROR 403" in satellites | The data was requested too often; it clears by itself after a few hours. Do not restart the device repeatedly |
 | Pass list empty, "Calculating passes..." | The first calculation can take up to half a minute |

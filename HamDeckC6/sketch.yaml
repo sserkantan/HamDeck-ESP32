@@ -1,0 +1,17 @@
+# Arduino CLI project file for HamDeckC6 (HamDeck helper board firmware)
+#
+# Target hardware: ESP32-C6-DevKitC-1 (ESP32-C6-WROOM-1, 8 MB flash)
+# Usage (from repository root):
+#   arduino-cli compile --profile c6 HamDeckC6
+# The default partition table has two application slots, which the update over the link (protocol section 8.1) needs.
+# The compiled application (build/c6/HamDeckC6.ino.bin) is embedded into the S3 firmware with scripts/c6_embed.py.
+
+default_profile: c6
+
+profiles:
+  c6:
+    notes: "ESP32-C6-DevKitC-1, console on the UART USB port (USB CDC On Boot disabled)"
+    fqbn: esp32:esp32:esp32c6
+    platforms:
+      - platform: esp32:esp32 (3.3.13)
+        platform_index_url: https://espressif.github.io/arduino-esp32/package_esp32_index.json

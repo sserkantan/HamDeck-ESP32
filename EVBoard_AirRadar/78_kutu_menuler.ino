@@ -231,7 +231,11 @@ static void drawCommonTile(int i) {
       else tileBox(i, HAM_Y0, TI_WIFI, "WIFI", "not connected", TFT_YELLOW, false);
       break;
     case 1: snprintf(h, sizeof(h), "%.22s", homeName); tileBox(i, HAM_Y0, TI_PIN, "LOCATION", h, green, false); break;
-    case 2: tileBox(i, HAM_Y0, TI_CALL, "CALLSIGN", cfgCall[0] ? cfgCall : "not set", cfgCall[0] ? green : (uint16_t)TFT_YELLOW, false); break;
+    case 2: {                                             // 5.56: CALLSIGN kutusu ACCOUNTS oldu (59_hesaplar.ino)
+      const bool allSet = accTileHint(h, sizeof(h));
+      tileBox(i, HAM_Y0, TI_CALL, "ACCOUNTS", h, allSet ? green : (uint16_t)TFT_YELLOW, false);
+      break;
+    }
     case 3: tileBox(i, HAM_Y0, TI_UNITS, "UNITS", unitPreset() >= 0 ? UNIT_PRESET_NAME[unitPreset()] : "custom", green, false); break;
     case 4: {
       const int idx = tzPresetIndex();
@@ -247,6 +251,11 @@ static void drawCommonTile(int i) {
       if (sndVol == 0) tileBox(i, HAM_Y0, TI_SOUND, "SOUND", "muted", TFT_YELLOW, false);
       else { snprintf(h, sizeof(h), "volume %d of 6", (int)sndVol); tileBox(i, HAM_Y0, TI_SOUND, "SOUND", h, green, false); }
       break;
+    case 7: {                                             // 5.53: yardımcı kart (58_yardimci_kart.ino); sekizinci kutu
+      const bool up = hkTileHint(h, sizeof(h));
+      tileBox(i, HAM_Y0, TI_WAVE, "C6 BOARD", h, up ? greenBright : green, false);
+      break;
+    }
     default: tileBox(i, HAM_Y0, -1, "", "", green, false); break;                  // boş kutu
   }
 }
@@ -258,6 +267,7 @@ static void drawCommonTiles() {
 static void commonTilesTap(int x, int y) {
   const int i = tileAt(x, y, HAM_Y0, 9);
   if (i < 0) return;
+  if (i == 7) { showScreen(SCR_HELPER); return; }
   if (i < CSET_ROWS) commonTap(i);                      // (UNITS ve TIME ZONE yerinde değişir, kutusu yeniden çizilir)
 }
 

@@ -46,6 +46,14 @@ static void gpsDumpSample(uint32_t n) {
 }
 
 static void gpsOpen() {
+  if (hkEnabled()) {                                     // 5.53: IO19 yardımcı kart bağlantısında (58_yardimci_kart.ino)
+    if (gpsStarted) Serial1.end();
+    gpsStarted = false;
+    gpsValid = false;
+    gpsLocked = false;
+    Serial.println("GPS: IO19 yardimci kart baglantisinda; S3'teki GPS girisi acilmadi");
+    return;
+  }
   if (gpsStarted) Serial1.end();
   Serial1.setRxBufferSize(1024);                         // uzun loop() duraklamalarında FIFO taşmasın
   Serial1.begin(GPS_BAUD[gpsBaudIdx], SERIAL_8N1, PIN_GPS_RX, -1);
@@ -87,8 +95,13 @@ static void gpsLoad() {
 }
 
 // Konum şu an güvenilir mi? (son 5 saniyede geçerli bir konum cümlesi geldi)
+// 5.55: bağlantı açıkken GPS cümleleri C6'dan gelir (alıcı C6'nın IO10 ucunda)
+static bool gpsViaC6() {
+  return gpsOn && hkEnabled();
+}
+
 static bool gpsHasFix() {
-  return gpsStarted && gpsValid && millis() - gpsFixMs < 5000;
+  return (gpsStarted || gpsViaC6()) && gpsValid && millis() - gpsFixMs < 5000;
 }
 static double gpsAltitudeM() {
   if (gpsHasFix() && !isnan(gpsAltM) && gpsAltM > -500.0f && gpsAltM < 10000.0f) return (double)gpsAltM;
@@ -293,6 +306,9 @@ static void drawGpsRow(int row) {
   switch (row) {
     case GSET_RX:
       if (!gpsOn)          snprintf(v, sizeof(v), "OFF");
+      else if (hkEnabled() && hkGpsLockedNow()) snprintf(v, sizeof(v), "ON  C6 IO10  %lu baud", (unsigned long)hkGpsBaudNow());
+      else if (hkEnabled() && hkGpsBaudNow())   snprintf(v, sizeof(v), "ON  C6 IO10  trying %lu", (unsigned long)hkGpsBaudNow());
+      else if (hkEnabled())                     snprintf(v, sizeof(v), "ON  waiting for the C6");
       else if (gpsLocked)  snprintf(v, sizeof(v), "ON  IO19  %lu baud", (unsigned long)GPS_BAUD[gpsBaudIdx]);
       else                 snprintf(v, sizeof(v), "ON  IO19  trying %lu", (unsigned long)GPS_BAUD[gpsBaudIdx]);
       drawValueRow(row, "RECEIVER", v);
@@ -430,6 +446,22 @@ static void drawGpsSky() {
 
 static void gpsSkyTap(int x, int y) {
   if (inRect(x, y, SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H)) showScreen(SCR_GPS);
+}
+
+// C6'dan gelen, sağlama toplamı C6'da doğrulanmış bir NMEA cümlesi (58_yardimci_kart.ino çağırır).
+// Burada yeniden doğrulanır ve S3'e doğrudan bağlı alıcıdan gelmiş gibi işlenir.
+static void gpsFeedC6(const char* s, uint32_t now) {
+  if (!gpsOn) return;                                    // GPS kapalıysa cümleler yok sayılır
+  const size_t n = strlen(s);
+  if (n == 0 || n >= sizeof(gpsLine)) { gpsBad++; return; }
+  gpsBytes += (uint32_t)n + 2;
+  gpsLastByteMs = now;
+  if (!gpsLocked) {
+    gpsLocked = true;                                    // (hızı C6 bulur; buradaki hız araması çalışmaz)
+    Serial.println("GPS: cumleler C6 uzerinden geliyor");
+  }
+  memcpy(gpsLine, s, n + 1);
+  gpsSentence(gpsLine);
 }
 
 // Ana döngüden: gelen baytları okur; GPS sayfası açıkken satırları saniyede bir yeniler

@@ -1,8 +1,15 @@
 # S3 – C6 bağlantı protokolü (tasarım taslağı)
 
-Durum: **taslak, henüz kod yok.** Bu belge donanım aşaması için plandır; modüller ve ESP32-C6 geldiğinde
-buradaki kararlar kart başında sınanıp kesinleştirilecek. "Açık kararlar" bölümündeki sorular yanıtlanmadan
-kod yazılmaz.
+Durum (2026-12-18): **aşama 1 ve 2 kartta çalışıyor (5.53.0); aşama 3 (C6'nın bu hattan güncellenmesi) yazıldı (5.54.0, C6 0.2.0) ve kartta aynı sürümün yeniden yazılmasıyla denendi; geri dönüş kartta henüz denenmedi.** Çerçeve kodu, tanışma,
+nabız ve günlük çalışıyor (simülatörde gerçek C6 mantığıyla sınandı). Kalan aşamalar plandır; kart başında
+sınanıp kesinleştirilecek.
+
+| Ne | Nerede |
+|---|---|
+| Ortak protokol kodu | `EVBoard_AirRadar/src/link_proto.h` ve `HamDeckC6/src/link_proto.h` (birebir aynı) |
+| S3 tarafı | `EVBoard_AirRadar/58_yardimci_kart.ino` (SETTINGS > C6 BOARD) |
+| C6 mantığı (donanımdan bağımsız) | `HamDeckC6/src/c6_core.h` |
+| C6 yazılımı | `HamDeckC6/HamDeckC6.ino` (ESP32-C6-DevKitC-1, sürüm 0.1.0) |
 
 ## 1. Amaç ve iş bölümü
 
@@ -24,7 +31,22 @@ Kutunun içinde iki işlemci olacak:
 
 ## 2. Fiziksel bağlantı
 
-- **UART, 921600 baud, 8N1, akış denetimi yok.** S3 tarafında GPIO19 (RX) ve GPIO20 (TX).
+- **UART, 921600 baud, 8N1, akış denetimi yok.**
+
+  | S3 (ESP32-S3-LCD-EV-Board) | | C6 (ESP32-C6-DevKitC-1) |
+  |---|---|---|
+  | GPIO19 (RX, UART2) | ← | GPIO22 (TX, UART1) |
+  | GPIO20 (TX, UART2) | → | GPIO23 (RX, UART1) |
+  | GND | — | GND |
+
+- **Uçlar neden bunlar (iki kartın Espressif belgelerinden, 2026-12-18):** EV kartta modülün bütün uçları ekran,
+  ses, I2C ve LED'e gidiyor; boşta yalnızca GPIO19/20 (USB veri uçları) ve seri konsolun uçları (UART0) var.
+  GPIO35 - 37 "bağlı değil" görünür ama sekizli bellekli modülde içeride kullanılır. Konsol geliştirme için
+  gerektiğinden GPIO19/20 seçildi. C6'da GPIO0 - 6 analog girişlerdir (telsiz sesi, sinyal seviyesi, ölçüm için
+  ayrıldı), GPIO16/17 C6'nın kendi seri konsoludur (kartın USB-UART köprüsüne bağlı), GPIO4, 5, 8, 9, 15 açılış
+  (strapping) uçlarıdır, GPIO8 kart LED'i, GPIO12/13 USB. Bağlantı için bunların dışında kalan GPIO22/23 alındı.
+- I/O genişleticinin (TCA9554) P4 - P7 uçları boştur: I2C üzerinden yavaş olduğu için veri hattına uymaz ama
+  kurtarma katmanının EN ve BOOT hatları için adaydır (bölüm 8.2).
 - GPIO19 şu an GPS girişidir (`PIN_GPS_RX`). GPS C6'ya taşınır; S3'te GPS verisi protokolden gelir.
 - Kurtarma katmanı (bölüm 8.2) kullanılacaksa hat C6'nın UART0'ına bağlanır ve S3'ten C6'nın EN ve BOOT
   uçlarına iki hat daha gider.
@@ -124,6 +146,12 @@ hatta: 0D 01 01 10 08 01 04 40 B6 30 1A CD 93 00
 |---|---|---|
 | 0x10 | KONUM (olay) | Enlem, boylam (1e-7 derece), yükseklik, hız, yön, HDOP, uydu sayısı, UTC |
 | 0x11 | UYDULAR (olay) | Gökyüzü haritası için dizi: numara, yükseklik, yön, sinyal |
+| 0x20 | NMEA (akış) | Alan 1: sağlama toplamı C6'da doğrulanmış cümle ("$...*hh") |
+| 0x21 | DURUM (olay, 2 saniyede bir) | Alan 1 hız, 2 geçerli cümle, 3 bozuk cümle, 4 hız bulundu mu, 5 bayt |
+
+**5.55.0 / C6 0.3.0'da uygulanan:** yalnızca 0x20 ve 0x21. C6 konumu hesaplamaz; cümleleri aktarır, S3 kendi
+çözücüsüyle okur (S3'teki GPS kodu değişmeden kalsın diye). 0x10 ve 0x11 ileride. Alıcı C6 GPIO10'a bağlanır;
+C6'da yalnızca iki tam UART olduğundan (UART1 bağlantıda) GPS UART0'ı dinler ve C6'nın konsolu GPS'in hızıyla yazar.
 
 ### VNA / ölçüm (MODÜL 3) ve sensörler (MODÜL 4)
 
@@ -131,6 +159,13 @@ Modül ve bağlantı biçimi belli olunca yazılacak. Taslak: TARAMA (başlangı
 yanıtı akış parçalarıyla SWR x1000 ve R, X dizileri.
 
 ### 5.1 Ses akışı (karar 2026-12-12: sayısal, işleme EV-Board'da)
+
+**Durum (5.57.0 / C6 0.4.0):** akışın kendisi yazıldı ve bir sınama sayfasıyla ölçülüyor (SETTINGS > C6 BOARD >
+TEST): C6 → S3 ve S3 → C6 yönlerinde 1000 Hz sınama tonu, iki tarafta aynı ölçüm kodu (`src/link_audio.h`).
+Ek mesajlar: 0x3E SINAMA (istek: alan 1 kip 0 dur / 1 C6 ton yollasın, alan 2 frekans, alan 3 süre) ve 0x3F
+C6'nın aldığı sesin dökümü (olay, saniyede bir: parça, kayıp, kesinti, en uzun boşluk, tamponun en dar anı, tepe,
+frekans, bitti). Gerçek ses kaynağı (ADC) ve çıkışı (DAC / PWM) henüz yok; kartta ölçülen kesinti ve boşluk
+değerleri titreşim tamponunun boyunu belirleyecek.
 
 - **Biçim (öneri):** 16 kHz, 16 bit, tek kanal. S3'ün ses hattı ve çözücüleri (AFSK, SSTV, DTMF, Mors) zaten
   16 kHz çalışıyor; yeniden örnekleme gerekmez. Hat yetmezse 8 kHz'e inilir (S3'te `audio_dsp.h`'deki 8→16 kHz
@@ -225,6 +260,31 @@ Bunlar projenin değişmez kurallarının C6 tarafındaki karşılığıdır; **
 
 Yaklaşık 1,2 MB yazılım 921600 baud'da kabaca 20 saniye (hesap; ölçülmedi).
 
+**Uygulandığı biçim (5.54.0 / C6 0.2.0):**
+
+| Mesaj | İstek (S3 → C6) | Yanıt |
+|---|---|---|
+| 0x10 BAŞLA | alan 1 boyut (u32), alan 2 SHA-256 (32 bayt), alan 3 sürüm metni | alan 1 durum, alan 3 en büyük parça (1024) |
+| 0x11 VERİ | **alan yapısı yok:** konum (u32, küçük bayt önce) + en çok 1024 bayt | alan 1 durum, alan 2 C6'nın beklediği konum |
+| 0x12 BİTİR | boş | alan 1 durum; 0 ise C6 yanıttan sonra yeniden başlar |
+| 0x13 DURUM | boş | alan 4 alıyor mu, alan 2 yazılan, alan 5 toplam, alan 1 son hata |
+
+Durum kodları: 0 tamam, 1 boyut hatalı, 2 yer yok, 3 başlatılmamış, 4 yazılamadı, 5 eksik, 6 özet tutmadı, 7 bölüm
+değiştirilemedi, 8 süre doldu.
+
+- VERİ alan yapısı kullanmaz, çünkü bir alan en çok 255 bayt taşır.
+- C6 yalnızca beklediği konumdaki parçayı yazar; başka konum gelirse yazmaz, yanıtta beklediğini söyler. S3 her
+  yanıttaki konuma uyar.
+- Yanıt gelmezse S3 isteği **aynı SIRA** ile yineler (veri 0,5 s, başla 4 s, bitir 6 s; 6 kez). C6 son yanıtını
+  saklar ve yinelenen isteğe onu yollar; parça iki kez yazılmaz.
+- C6 15 saniye veri almazsa yarım dosyayı atar (durum 8). Yeni bir BAŞLA da yarım dosyayı atar.
+- Tanışma yanıtındaki özellik biti 0 "bu hattan güncellenebilir" demektir. 0.1.0'da bu bit yoktur ve güncelleme
+  mesajları "bilinmeyen mesaj" diye reddedilir.
+- **Geri dönüş (adım 4) önyükleyiciye dayanmaz:** C6, BİTİR'den sonra kalıcı belleğe "onay bekliyor" yazar. Yeni
+  yazılım 90 saniye içinde tanışamazsa ya da üç açılışta onaylanmazsa `Update.rollBack()` ile önceki bölüme döner.
+  Yeni yazılım daha `setup()`'a varamadan çöküyorsa bu yol çalışmaz; o durumda C6'nın USB'si gerekir (bölüm 8.2).
+- S3 sonucu C6'nın yeniden tanışmada bildirdiği sürümden okur: gömülü sürümle aynıysa "bitti", değilse "başarısız".
+
 ### 8.2 Kurtarma (C6 boş ya da açılmıyorken; 2 ek hat ister)
 
 - S3, C6'yı EN ve BOOT uçlarıyla fabrika önyükleyicisine sokar ve seri önyükleyici protokolüyle yazar
@@ -234,8 +294,18 @@ Yaklaşık 1,2 MB yazılım 921600 baud'da kabaca 20 saniye (hesap; ölçülmedi
   kurtaramadığı bir durumda kutuyu açmak gerekir.
 - İlk yükleme de bu yolla yapılabilir; böylece C6'nın USB'si hiç kullanılmaz.
 
+### 8.0 Karar (2026-12-18, kullanıcı)
+
+C6'ya **bir kez, kendi USB'sinden temel yazılım** yüklenir (`HamDeckC6`, sürüm 0.1.0: yalnızca bağlantı).
+Bundan sonra C6, **S3 üzerinden** güncellenir: S3'e yeni yazılım yüklenince C6'nın sürümüne bakar, eskiyse onu
+programlar (8.1 ve 8.3'teki öneri). Kurtarma katmanı (8.2) ilk sürümde yok; C6 açılmaz hale gelirse kendi
+USB'sinden yeniden yüklenir.
+
 ### 8.3 Yazılım nereden gelir
 
+- **Uygulandı (5.54.0):** `scripts/c6_embed.py` derlenmiş `HamDeckC6.ino.bin` dosyasını
+  `EVBoard_AirRadar/src/c6_fw.h` içine gömer (sürüm, boyut, SHA-256, veri). S3 yazılımı 5.52.1'de 1,94 MB / 3 MB;
+  290 KB'lik C6 yazılımı sığar.
 - **Öneri:** C6 yazılımı S3 yazılımının içine gömülür. Tek dosya yüklenir; S3 tanışmada sürümü karşılaştırır,
   uyuşmuyorsa "C6 güncellensin mi?" diye sorar. S3'ün yazılım bölümünde yaklaşık 1 MB ek yer gerekir;
   sığıp sığmadığı denetlenecek.
@@ -250,19 +320,22 @@ Yaklaşık 1,2 MB yazılım 921600 baud'da kabaca 20 saniye (hesap; ölçülmedi
 ## 10. Açık kararlar
 
 1. ~~Ses yolu~~ **Karar (2026-12-12, kullanıcı):** ses C6'dan S3'e sayısal gider, işleme EV-Board'da (bölüm 5.1).
+1b. ~~Bağlantı uçları~~ **Karar (2026-12-18):** S3 GPIO19/20, C6 GPIO22/23 (bölüm 2).
+1c. ~~C6 kartı~~ **ESP32-C6-DevKitC-1** (8 MB bellek).
 2. **C6'ya bağlanacak modüllerin tam listesi.** Şimdilik bilinen: iki telsiz modülü geliyor (VHF ve UHF), GPS. VHF modülün çalışacağı aralık için kural yazılacak (APRS 144.800 MHz; BTK band planı).
 3. **Kurtarma için iki ek hat** S3'te ayrılabiliyor mu (doğrudan uç ya da G/Ç genişleticisi)?
 4. **NanoVNA:** C6 USB host olamaz. S3'ün USB'sine bağlanırsa GPIO19/20 ile çakışır; NanoVNA'nın UART
    uçlarından C6'ya bağlamak seçenek. Model belli olunca.
-5. **C6 yazılımını S3'e gömme:** bölüm boyutu yetiyor mu?
+5. ~~C6 yazılımını S3'e gömme: bölüm boyutu yetiyor mu?~~ **Yetiyor (5.54.0):** S3 1,94 MB + C6 0,29 MB, bölüm 3 MB. C6 büyüdükçe izlenecek.
 6. Kablosuz taşıma (ESP-NOW) şimdilik kapsam dışı; kutu içinde kablolu.
 
 ## 11. Aşamalar
 
-1. Ortak başlık dosyası, çerçeve kodlayıcı / çözücü ve simülatörde sahte C6; birim testleri.
-2. C6'da tanışma, nabız, günlük. S3'te "yardımcı kart" durum satırı.
-3. Olağan güncelleme (8.1) ve geri dönüş.
-4. GPS'in C6'ya taşınması (ilk gerçek modül).
+1. ~~Ortak başlık dosyası, çerçeve kodlayıcı / çözücü ve simülatörde sahte C6; birim testleri.~~ **Yapıldı (5.53.0).**
+2. ~~C6'da tanışma, nabız, günlük. S3'te "yardımcı kart" durum satırı.~~ **Yapıldı (5.53.0); kartta çalışıyor.**
+3. ~~Olağan güncelleme (8.1) ve geri dönüş.~~ **Yapıldı (5.54.0, C6 0.2.0); kartta çalışıyor; geri dönüş de çalışıyor (kullanıcı bildirdi, 2026-12-19).**
+4. ~~GPS'in C6'ya taşınması (ilk gerçek modül).~~ **Yapıldı (5.55.0, C6 0.3.0; NMEA aktarımı); kartta çalışıyor.**
+4b. ~~Bağlantıdan ses (5.1) ve ses yolunun kayıpsız çalışması.~~ **Yapıldı (5.57.0 – 5.59.6, C6 0.4.0); kartta 10 s'lik tonda kayıp 0, kesinti 0.**
 5. Telsiz modülü ve güvenlik kuralları.
 6. Kurtarma katmanı (8.2), donanım elveriyorsa.
 7. Ölçüm modülleri.

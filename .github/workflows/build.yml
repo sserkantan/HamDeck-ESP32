@@ -30,6 +30,9 @@ jobs:
       - name: Validate Code/yayinlar.csv
         run: python3 scripts/validate_yayinlar.py
 
+      - name: Check the embedded C6 firmware header (size, SHA-256, image header)
+        run: python3 scripts/c6_embed.py --check
+
   build-firmware:
     name: Compile EVBoard_AirRadar (${{ matrix.profile }})
     runs-on: ubuntu-latest
@@ -89,4 +92,46 @@ jobs:
           path: |
             build/${{ matrix.profile }}/*.bin
             build/${{ matrix.profile }}/*.elf
+          retention-days: 14
+
+  build-c6:
+    name: Compile HamDeckC6 (ESP32-C6 helper board)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify link_proto.h parity (S3 and C6 must use the same protocol file)
+        run: |
+          diff -u EVBoard_AirRadar/src/link_proto.h HamDeckC6/src/link_proto.h
+          diff -u EVBoard_AirRadar/src/link_audio.h HamDeckC6/src/link_audio.h
+
+      - name: Set up Arduino CLI
+        uses: arduino/setup-arduino-cli@v2
+        with:
+          version: "1.6.0"
+
+      - name: Cache Arduino CLI packages & libraries
+        uses: actions/cache@v4
+        with:
+          path: ~/.arduino15
+          key: arduino-cli-c6-${{ runner.os }}-${{ hashFiles('HamDeckC6/sketch.yaml') }}
+          restore-keys: |
+            arduino-cli-c6-${{ runner.os }}-
+
+      - name: Compile sketch (c6)
+        run: |
+          arduino-cli compile \
+            --profile c6 \
+            --warnings default \
+            --output-dir build/c6 \
+            HamDeckC6
+
+      - name: Upload compiled firmware artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: HamDeckC6
+          path: |
+            build/c6/*.bin
+            build/c6/*.elf
           retention-days: 14

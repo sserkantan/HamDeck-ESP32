@@ -120,12 +120,16 @@
 #endif
 #include "src/ambe/dmr_ambe.h"            // DMR ses çözücüsü (OpenDMR / mbelib-neo, GPL-2.0-or-later)
 #include "src/storage_atomic.h"           // FFat recursive mutex & atomic CRC file I/O
+#include "esp_rom_sys.h"            // esp_rom_printf (bellek alınamadı satırı her bağlamdan yazılabilsin)
+#include "src/link_proto.h"               // 5.53: yardımcı kart (ESP32-C6) bağlantı protokolü; HamDeckC6/src/ ile birebir aynı dosya
+#include "src/link_audio.h"       // hat üzerinden ses: sınama tonu ve akış ölçümü (C6 ile ortak)
+#include "src/c6_fw.h"          // gömülü C6 yazılımı (scripts/c6_embed.py üretir; 58_yardimci_kart.ino kullanır)
 #include "src/ham_extras.h"               // NMEA checksum, CRC32 & ham helpers
 #include "src/audio_dsp.h"                // 11-tap half-band FIR upsampler & DMR call replay buffer
 #include "src/mesh_crypto.h"              // Meshtastic AES-128/256-CTR PSK crypto
 
 
-#define FW_VERSION "5.52.1"
+#define FW_VERSION "5.59.6"
 
 // ============================================================================
 // [1] KULLANICI AYARLARI
@@ -4984,7 +4988,7 @@ bool splitScreen = false;             // true: radar + liste aynı anda (800x480
 // 480x480'de o an gösterilen ekran
 enum { SCR_RADAR = 0, SCR_LIST, SCR_MENU, SCR_WIFI_LIST, SCR_KEYBOARD, SCR_WIFI_RESULT, SCR_TOUCH_TEST,
        SCR_SETTINGS, SCR_LOCATION, SCR_DETAIL, SCR_APRS, SCR_STATION, SCR_BEACON, SCR_MESSAGES, SCR_STATIONS, SCR_DMR, SCR_DMR_ACCOUNT, SCR_SAT,
-       SCR_HOME, SCR_COMMON, SCR_RESET, SCR_SYSINFO, SCR_SAT_INFO, SCR_SAT_PASS, SCR_SAT_PICK, SCR_HAM, SCR_HAM_CLOCK, SCR_HAM_BEACONS, SCR_HAM_BAND, SCR_HAM_SEG, SCR_HAM_RPT, SCR_HAM_RPTMAP, SCR_HAM_RPTINFO, SCR_HAM_PROP, SCR_MSG_VIEW, SCR_MSG_QUICK, SCR_MESH, SCR_MESH_MSG, SCR_MESH_NODES, SCR_MESH_NODE, SCR_MESH_MAP, SCR_MESH_FEED, SCR_SLEEP, SCR_SCREEN_LED, SCR_WIFI, SCR_WIFI_NET, SCR_HAM_TOOLS, SCR_HAM_GRID, SCR_HAM_CALC, SCR_HAM_REF, SCR_SAT_DOPPLER, SCR_WEB, SCR_SOUND, SCR_LOG, SCR_LOG_QSO, SCR_HAM_PREFIX, SCR_HAM_MORSE, SCR_HAM_CWRX, SCR_APRS_WX, SCR_SPOTS, SCR_SPOT, SCR_GPS, SCR_HAM_EMG, SCR_HAM_OPEN, SCR_HAM_DTMF, SCR_METAR, SCR_METAR_LIST, SCR_HAM_LOS, SCR_DXC, SCR_DXC_SPOT, SCR_GPS_SKY, SCR_HAM_AURORA, SCR_HAM_SSTV, SCR_SSTV_GAL, SCR_SSTV_VIEW, SCR_SSTV_SEND, SCR_HAM_VHFDX, SCR_APRS_RF, SCR_THEME, SCR_PROP_MENU, SCR_PROP_ALL, SCR_MOON, SCR_PROP_INFO, SCR_SAT_MAP, SCR_RF_LINKS, SCR_APRS_NET, SCR_APRS_FRIENDS, SCR_FORECAST, SCR_APRS_PROX, SCR_IONO, SCR_HAM_OPEN_DET, SCR_AIR_XTRA, SCR_SONDE_TRACK, SCR_HAM_CONTEST, SCR_QUAKE, SCR_DX_MENU, SCR_KEYER };
+       SCR_HOME, SCR_COMMON, SCR_RESET, SCR_SYSINFO, SCR_SAT_INFO, SCR_SAT_PASS, SCR_SAT_PICK, SCR_HAM, SCR_HAM_CLOCK, SCR_HAM_BEACONS, SCR_HAM_BAND, SCR_HAM_SEG, SCR_HAM_RPT, SCR_HAM_RPTMAP, SCR_HAM_RPTINFO, SCR_HAM_PROP, SCR_MSG_VIEW, SCR_MSG_QUICK, SCR_MESH, SCR_MESH_MSG, SCR_MESH_NODES, SCR_MESH_NODE, SCR_MESH_MAP, SCR_MESH_FEED, SCR_SLEEP, SCR_SCREEN_LED, SCR_WIFI, SCR_WIFI_NET, SCR_HAM_TOOLS, SCR_HAM_GRID, SCR_HAM_CALC, SCR_HAM_REF, SCR_SAT_DOPPLER, SCR_WEB, SCR_SOUND, SCR_LOG, SCR_LOG_QSO, SCR_HAM_PREFIX, SCR_HAM_MORSE, SCR_HAM_CWRX, SCR_APRS_WX, SCR_SPOTS, SCR_SPOT, SCR_GPS, SCR_HAM_EMG, SCR_HAM_OPEN, SCR_HAM_DTMF, SCR_METAR, SCR_METAR_LIST, SCR_HAM_LOS, SCR_DXC, SCR_DXC_SPOT, SCR_GPS_SKY, SCR_HAM_AURORA, SCR_HAM_SSTV, SCR_SSTV_GAL, SCR_SSTV_VIEW, SCR_SSTV_SEND, SCR_HAM_VHFDX, SCR_APRS_RF, SCR_THEME, SCR_PROP_MENU, SCR_PROP_ALL, SCR_MOON, SCR_PROP_INFO, SCR_SAT_MAP, SCR_RF_LINKS, SCR_APRS_NET, SCR_APRS_FRIENDS, SCR_FORECAST, SCR_APRS_PROX, SCR_IONO, SCR_HAM_OPEN_DET, SCR_AIR_XTRA, SCR_SONDE_TRACK, SCR_HAM_CONTEST, SCR_QUAKE, SCR_DX_MENU, SCR_KEYER, SCR_HELPER, SCR_ACCOUNTS, SCR_HELPER_TEST };
 int screen = SCR_RADAR;
 static int      msgUnread();                              // okunmamış APRS mesajı (aşağıda tanımlı)
 static uint16_t meshUnread = 0;                           // MESH ekranı kapalıyken gelen mesajlar
@@ -5057,6 +5061,43 @@ static void setPaletteEntry(int index, uint8_t r, uint8_t g, uint8_t b) {
   uiTintRgb(r, g, b);
   radarCanvas.setPaletteColor(index, r, g, b);
   pal565[index] = lcd.swap565(r, g, b);
+}
+
+// ---------- Radar tuvali yalnızca radar ekranı açıkken bellekte durur (5.58) ----------
+// Tuval 480 x 480, 4 bit = 115.200 bayt ve hız için İÇ bellekten alınır. Eskiden açılışta ayrılıp hiç bırakılmazdı:
+// radar açık olmasa da iç belleğin üçte birini tutuyor, HTTPS indirmesi sırasında boş iç bellek 28 kB'a iniyor ve
+// ses gibi iç bellek isteyen bir iş aynı ana gelince cihaz yeniden başlıyordu (kartta görüldü, 5.57). Artık radar
+// ekranına girerken ayrılır, çıkarken bırakılır. İç bellekte tuvalden sonra RADAR_CANVAS_RESERVE kadar yer kalmıyorsa
+// tuval PSRAM'den alınır (tarama biraz yavaşlar, cihaz ayakta kalır). 800x480 ekranda radar hep görünür: bırakılmaz.
+const size_t RADAR_CANVAS_BYTES = 480 * 480 / 2, RADAR_CANVAS_RESERVE = 64 * 1024;
+static bool     radarCanvasInPsram = false;
+static uint32_t radarCanvasAllocs = 0;
+static void     setupPalette();
+
+static bool radarCanvasEnsure() {
+  if (radarCanvas.getBuffer() != nullptr) return true;
+  const size_t block = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL);
+  bool psram = block < RADAR_CANVAS_BYTES + RADAR_CANVAS_RESERVE;
+  radarCanvas.setPsram(psram);
+  if (!radarCanvas.createSprite(480, 480)) {
+    psram = !psram;                                     // öteki bellekte dene
+    radarCanvas.setPsram(psram);
+    if (!radarCanvas.createSprite(480, 480)) {
+      Serial.println("HATA: radar tuvali icin bellek ayrilamadi");
+      return false;
+    }
+  }
+  radarCanvasInPsram = psram;
+  radarCanvasAllocs++;
+  setupPalette();
+  Serial.printf("Radar tuvali ayrildi (%s); ic bos %u, en buyuk blok %u\n", psram ? "PSRAM: ic bellekte yer azdi" : "ic bellek",
+                (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
+  return true;
+}
+
+static void radarCanvasFree() {
+  if (splitScreen || radarCanvas.getBuffer() == nullptr) return;
+  radarCanvas.deleteSprite();                           // (palet silinmez; çizim çağrıları boş tuvalde kırpılır)
 }
 
 static void setupPalette() {                            // (tema değişince yeniden çağrılır; palet bir kez kurulur)
@@ -5585,6 +5626,7 @@ static void pushRect(int x, int y, int w, int h) {
   const int STRIP_ROWS = 8;
   static uint16_t strip[480 * STRIP_ROWS];
   const uint8_t* canvas = (const uint8_t*)radarCanvas.getBuffer();
+  if (canvas == nullptr) return;                        // (5.58: tuval yalnızca radar ekranı açıkken var)
   const int stride = 480 / 2;                           // satır başına bayt (4 bit/piksel)
 
   for (int row = 0; row < ph; row += STRIP_ROWS) {
@@ -7140,6 +7182,7 @@ static void memWatchService(uint32_t now) {
     Serial.printf("Bellek: ic bos %u, en buyuk blok %u, en dusuk %u, PSRAM bos %u\n", (unsigned)freeInt, (unsigned)block,
                   (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
     memStackLine();                                     // 5.52: yığınları kırpmadan önce ölçmek için
+    Serial.printf("Bellek: radar tuvali %s (bugune dek %lu kez ayrildi)\n", radarCanvas.getBuffer() == nullptr ? "bellekte degil" : radarCanvasInPsram ? "PSRAM'de" : "ic bellekte", (unsigned long)radarCanvasAllocs);
   }
   const bool low = memLow ? (freeInt < MEM_LOW_FREE + MEM_LOW_CLEAR || block < MEM_LOW_BLOCK + MEM_LOW_CLEAR / 2)      // (histerezis)
                           : (freeInt < MEM_LOW_FREE || block < MEM_LOW_BLOCK);
@@ -9641,6 +9684,63 @@ static uint32_t audioRingFree() {
 // Görevin bir adımı: çalınacak ses varsa 20 ms'lik bölümünü I2S'e yazar.
 // Kısa kesintilerde takılmasın diye çalmaya 180 ms birikince başlar; son kalan
 // kısa parça da 200 ms beklendikten sonra çalınır.
+// 5.59.4: çalma tarafının ölçümü (bağlantı ses sınaması açar). Bağlantı ölçeri "kesinti 0" derken kulak kesinti
+// duyabiliyor (kullanıcı, kartta): o zaman sorun parçaların gelişinde değil, kuyruk ile hoparlör arasındadır.
+const int AUD_DIAG_N = 12;
+static volatile bool     audDiagOn = false;
+static volatile uint32_t audDiagT0 = 0, audDiagEmpty = 0, audDiagStepMaxMs = 0, audDiagWriteMaxMs = 0, audDiagLowMin = 0xFFFFFFFF, audDiagLastStepMs = 0;
+static volatile uint32_t audDiagEmptyAt[AUD_DIAG_N];
+// 5.59.5: takılmaların zaman damgalı kaydı. Her kaynak kendi dizisine yazar (tek yazan), sınama bitince basılır.
+//   W = I2S yazması uzun sürdü (ses görevi, çekirdek 0)     R = iki ses parçası arası uzun (okuma görevi, çekirdek 0)
+//   T = 5 ms'lik zamanlayıcı gecikti (esp_timer görevi, öncelik 22, çekirdek 0)     L = ana döngünün bir turu uzun (çekirdek 1)
+// T de takılıyorsa çekirdek 0 tümüyle duruyor (flaş işlemi / kesmeler kapalı); yalnız W ve R takılıyorsa araya
+// daha yüksek öncelikli bir görev giriyor.
+const int AUD_EV_SRC = 4, AUD_EV_N = 14;
+struct AudEv { uint32_t at; uint16_t dur; };
+static AudEv audEv[AUD_EV_SRC][AUD_EV_N];
+static volatile uint8_t audEvN[AUD_EV_SRC] = {0, 0, 0, 0};
+static volatile uint32_t audEvMore[AUD_EV_SRC] = {0, 0, 0, 0}, audProbeLastMs = 0, audLoopLastMs = 0;
+static inline void audEvAdd(int src, uint32_t startMs, uint32_t dur) {
+  if (!audDiagOn) return;
+  const uint8_t k = audEvN[src];
+  if (k >= AUD_EV_N) { audEvMore[src] = audEvMore[src] + 1; return; }
+  audEv[src][k].at = startMs - audDiagT0;
+  audEv[src][k].dur = (uint16_t)(dur > 65535 ? 65535 : dur);
+  audEvN[src] = k + 1;
+}
+#ifndef HAMDECK_NO_RX_TASK
+#include <esp_timer.h>
+static esp_timer_handle_t audProbeTimer = nullptr;
+static void audProbeCb(void*) {
+  const uint32_t now = millis();
+  if (audProbeLastMs != 0 && now - audProbeLastMs > 25) audEvAdd(2, audProbeLastMs, now - audProbeLastMs);
+  audProbeLastMs = now;
+}
+#endif
+static void audProbeRun(bool on) {
+#ifndef HAMDECK_NO_RX_TASK
+  if (on && audProbeTimer == nullptr) {
+    esp_timer_create_args_t a = {};
+    a.callback = audProbeCb;
+    a.name = "audprobe";
+    if (esp_timer_create(&a, &audProbeTimer) != ESP_OK) audProbeTimer = nullptr;
+  }
+  if (audProbeTimer == nullptr) return;
+  esp_timer_stop(audProbeTimer);
+  audProbeLastMs = 0;
+  if (on) esp_timer_start_periodic(audProbeTimer, 5000);
+#else
+  (void)on;
+#endif
+}
+static void audDiagStart(uint32_t now) {
+  audDiagOn = false;
+  for (int i = 0; i < AUD_EV_SRC; i++) { audEvN[i] = 0; audEvMore[i] = 0; }
+  audLoopLastMs = 0;
+  audDiagT0 = now; audDiagEmpty = 0; audDiagStepMaxMs = 0; audDiagWriteMaxMs = 0; audDiagLowMin = 0xFFFFFFFF; audDiagLastStepMs = 0;
+  audDiagOn = true;
+}
+
 static bool audioTaskStep() {
   static bool playing = false;
   static int16_t out[320];
@@ -9678,6 +9778,15 @@ static bool audioTaskStep() {
   if (!playing) {
     if (have >= 2880 || (have > 0 && (int32_t)(now - audioLastPushMs) > 200)) playing = true;
   }
+  if (audDiagOn && playing) {
+    if (audDiagLastStepMs != 0 && now - audDiagLastStepMs > audDiagStepMaxMs) audDiagStepMaxMs = now - audDiagLastStepMs;
+    if (have < audDiagLowMin) audDiagLowMin = have;
+    if (have == 0) {                                     // kuyruk boşaldı: çalma durur, yeniden 180 ms dolana dek sessizlik
+      if (audDiagEmpty < (uint32_t)AUD_DIAG_N) audDiagEmptyAt[audDiagEmpty] = now - audDiagT0;
+      audDiagEmpty = audDiagEmpty + 1;
+    }
+  }
+  audDiagLastStepMs = playing ? now : 0;
   if (playing) {
     if (have == 0) {
       playing = false;
@@ -9692,6 +9801,7 @@ static bool audioTaskStep() {
   if (n == 0) return false;
   size_t written = 0;
   i2s_channel_write(audioTx, out, n * sizeof(int16_t), &written, 500);
+  if (audDiagOn) { const uint32_t d = millis() - now; if (d > audDiagWriteMaxMs) audDiagWriteMaxMs = d; if (d > 45) audEvAdd(0, now, d); }
   return true;
 }
 
@@ -14717,7 +14827,11 @@ static void dxcTap(int x, int y) {
     }
     return;
   }
-  if (inRect(x, y, SET_BACK_X, SATB_Y, SET_BACK_W, SATB_H)) { showScreen(SCR_DX_MENU); return; }
+  if (inRect(x, y, SET_BACK_X, SATB_Y, SET_BACK_W, SATB_H)) {
+    if (accReturn()) return;                            // ACCOUNTS sayfasından gelindiyse oraya dön
+    showScreen(SCR_DX_MENU);
+    return;
+  }
   if (inRect(x, y, SATB_PREV_X, SATB_Y, SATB_PN_W, SATB_H)) { if (dxcPage > 0) { dxcPage--; drawDxcList(); } return; }
   if (inRect(x, y, SATB_NEXT_X, SATB_Y, SATB_PN_W, SATB_H)) { if ((dxcPage + 1) * DXC_ROWS < dxcShownN) { dxcPage++; drawDxcList(); } return; }
   if (inRect(x, y, DXC_BAND_X, DXC_BTN_Y, DXC_BAND_W, DXC_BTN_H)) {     // hepsi > 2200m ... 6m > 2m > 70cm > hepsi
@@ -18729,16 +18843,18 @@ static uint32_t lastFetchReqMs = 0;       // son veri isteğinin zamanı
 
 static void showScreen(int id) {
   if (screen == SCR_SLEEP && id != SCR_SLEEP) lastActivityMs = millis();      // başka bir yoldan uyandı
+  if (id == SCR_RADAR) radarCanvasEnsure(); else radarCanvasFree();           // 5.58: radar tuvali yalnızca radar ekranında bellekte
   screen = id;
-  if (settingsDirty && id != SCR_KEYBOARD) {            // değişen NVS ayarları: ekran yeniden çizilmeden yaz
+  const bool quiet = htFlashQuiet();                    // 5.59: bağlantıdan ses akarken flaşa yazma ertelenir (58_yardimci_ses.ino)
+  if (settingsDirty && id != SCR_KEYBOARD && !quiet) {  // değişen NVS ayarları: ekran yeniden çizilmeden yaz
     lcd.fillScreen(TFT_BLACK);
     saveSettingsNow();
   }
-  if (msgNeedsSave()) {                                 // mesajlar değişti: ekran zaten yeniden çizilecek, şimdi sakla
+  if (!quiet && msgNeedsSave()) {                       // mesajlar değişti: ekran zaten yeniden çizilecek, şimdi sakla
     lcd.fillScreen(TFT_BLACK);
     msgSave();
   }
-  if (qsoDirty && id != SCR_KEYBOARD) {                 // defter değişti (dosyaya)
+  if (qsoDirty && id != SCR_KEYBOARD && !quiet) {       // defter değişti (dosyaya)
     lcd.fillScreen(TFT_BLACK);
     qsoSave();
   }
@@ -18820,6 +18936,9 @@ static void showScreen(int id) {
   else if (id == SCR_QUAKE)      drawQuakes();
   else if (id == SCR_DX_MENU)    drawDxMenu();
   else if (id == SCR_KEYER)      drawKeyer();
+  else if (id == SCR_HELPER)     drawHelper();
+  else if (id == SCR_ACCOUNTS)   drawAccounts();
+  else if (id == SCR_HELPER_TEST) drawHelperTest();
   else if (id == SCR_HAM_OPEN_DET) drawOpenDetail();
   else if (id == SCR_AIR_XTRA)   drawAirXtra();
   else if (id == SCR_SONDE_TRACK) drawSondeTrack();
@@ -18868,6 +18987,7 @@ static void endWifiSetup() {
 
 static void leaveWifiSetup() {
   endWifiSetup();
+  if (!wifiSetupFromBoot && accReturn()) return;        // ACCOUNTS sayfasından gelindiyse oraya dön
   showScreen(wifiSetupFromBoot ? homeScreen() : SCR_COMMON);
 }
 
@@ -19082,7 +19202,7 @@ static void kbPress(int k) {
       saveSettings();
       if (kbPurpose != KB_CALLSIGN) wifiNetLocSync();   // bağlı ağ konumu hatırlıyorsa o da güncellenir
     }
-    showScreen(kbPurpose == KB_CALLSIGN ? SCR_COMMON : SCR_LOCATION);      // açıldığı sayfaya dön
+    showScreen(kbPurpose == KB_CALLSIGN ? SCR_ACCOUNTS : SCR_LOCATION);    // açıldığı sayfaya dön (5.56: çağrı işareti ACCOUNTS sayfasından girilir)
     return;
   }
   if (code == KEY_SHIFT) { kbMode ^= 1; drawAllKeys(); return; }               // 0<->1, 2<->3
@@ -19276,9 +19396,8 @@ static void commonTap(int row) {
     case CSET_LOCATION:
       showScreen(SCR_LOCATION);
       return;
-    case CSET_CALLSIGN:
-      snprintf(now, sizeof(now), "now: %s", cfgCall[0] ? cfgCall : "(not set)");
-      openKeyboard(KB_CALLSIGN, "YOUR CALLSIGN", now, "", 9, 1);
+    case CSET_CALLSIGN:                                   // 5.56: kutu artık ACCOUNTS sayfasını açar (59_hesaplar.ino); çağrı işareti oradaki ilk satır
+      showScreen(SCR_ACCOUNTS);
       return;
     case CSET_UNITS: {
       const int next = (unitPreset() + 1) % UNIT_PRESETS;
@@ -19690,6 +19809,18 @@ static void handleTap(int x, int y) {
       keyerTap(x, y);
       break;
 
+    case SCR_HELPER:
+      helperTap(x, y);
+      break;
+
+    case SCR_ACCOUNTS:
+      accountsTap(x, y);
+      break;
+
+    case SCR_HELPER_TEST:
+      helperTestTap(x, y);
+      break;
+
     case SCR_QUAKE:
       quakeTap(x, y);                                     // 61_deprem.ino
       break;
@@ -19699,6 +19830,7 @@ static void handleTap(int x, int y) {
 
     case SCR_DMR_ACCOUNT:
       if (inRect(x, y, SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H)) {
+        if (accReturn()) break;                         // ACCOUNTS sayfasından gelindiyse oraya dön
         showScreen(SCR_SETTINGS);
       } else if (inRect(x, y, SET_X, SET_Y0 + ACC_ID * SET_DY, SET_W, SET_H)) {
         char now[16] = "";
@@ -19858,6 +19990,7 @@ static void handleTap(int x, int y) {
       const int total = settingRowCount();
       if (inRect(x, y, SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H)) {
         settingsPage = 0;
+        if (accReturn()) break;                         // ACCOUNTS sayfasından gelindiyse oraya dön (mod HOME'a alınır)
         showScreen(SCR_MENU);
         break;
       }
@@ -20087,15 +20220,41 @@ static void memMark(const char* stage) {
                 (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL));
 }
 
-// Görev yığınlarında bugüne dek boş kalan en az pay (bayt): kırpmadan önce ölçüm
+// Görev yığınlarında bugüne dek boş kalan en az pay (bayt): kırpmadan önce ölçüm. Ana döngüden çağrılır.
 static void memStackLine() {
-  Serial.printf("Bellek: yigin payi (bos kalan en az): indirme %u, ses %u\n",
+  Serial.printf("Bellek: yigin payi (bos kalan en az): ana dongu %u / 8192, indirme %u / 16384, ses %u / 4096\n", (unsigned)uxTaskGetStackHighWaterMark(nullptr),
                 fetchTaskHandle ? (unsigned)uxTaskGetStackHighWaterMark(fetchTaskHandle) : 0u, audioTaskHandle ? (unsigned)uxTaskGetStackHighWaterMark(audioTaskHandle) : 0u);
+}
+
+// Bellek alınamadığında çekirdek bunu çağırır (çoğu zaman çökmeden hemen önce). Her bağlamda çağrılabildiği için
+// yalnızca ROM'un yazdırma işlevi kullanılır ve son istek saklanır; ana döngü sonra düzgün bir satır da yazar.
+static volatile uint32_t memFailCount = 0, memFailSize = 0, memFailCaps = 0, memFailTold = 0;
+static void memAllocFailed(size_t size, uint32_t caps, const char* fn) {
+  memFailSize = (uint32_t)size;
+  memFailCaps = caps;
+  memFailCount = memFailCount + 1;
+  esp_rom_printf("BELLEK ALINAMADI: %u bayt, tur 0x%x, isteyen %s, ic bos %u\n", (unsigned)size, (unsigned)caps, fn ? fn : "?", (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
+}
+
+static void memBootReport() {
+  heap_caps_register_failed_alloc_callback(memAllocFailed);
+  const esp_reset_reason_t r = esp_reset_reason();
+  Serial.printf("Onceki yeniden baslama: %s%s\n", resetReasonName(r), (r == ESP_RST_PANIC || r == ESP_RST_INT_WDT || r == ESP_RST_TASK_WDT || r == ESP_RST_WDT || r == ESP_RST_BROWNOUT) ? "  <-- BEKLENMEDIK" : "");
+}
+
+// Ana döngüden: bellek alınamadıysa bir kez düzgün satır yazar
+static void memFailService() {
+  const uint32_t n = memFailCount;
+  if (n == memFailTold) return;
+  memFailTold = n;
+  Serial.printf("Bellek: %lu kez alinamadi; son istek %lu bayt (tur 0x%lx). Ic bos %u, en buyuk blok %u\n", (unsigned long)n, (unsigned long)memFailSize, (unsigned long)memFailCaps,
+                (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
 }
 
 static void memInitAll() {
   memInit_EVBoard_AirRadar();
   memInit_57_aprs_rf();
+  memInit_58_yardimci_kart();
   memInit_60_sstv();
   memInit_65_qr();
   memInit_66_planor_balon();
@@ -20125,6 +20284,7 @@ void setup() {
       delay(2000);
     }
   }
+  memBootReport();                                      // 5.58: önceki yeniden başlamanın nedeni; bellek alınamazsa kim istedi
   memMark("acilis");
   memInitAll();                                         // 5.52: tablolar (başka her şeyden önce)
   memMark("tablolar");
@@ -20147,19 +20307,14 @@ void setup() {
   setupColors();
   pinMode(PIN_BOOT_BTN, INPUT_PULLUP);
 
-  // Radar tuvali: 16 renk, dahili RAM (hızlı). Sığmazsa PSRAM'e düşer (yavaş).
+  memMark("ekran");
+  // Radar tuvali: 16 renk. 5.58: açılışta AYRILMAZ; radar ekranına girerken ayrılır (radarCanvasEnsure).
   radarCanvas.setColorDepth(4);
-  radarCanvas.setPsram(false);
-  if (!radarCanvas.createSprite(480, 480)) {
-    Serial.println("UYARI: Tuval dahili RAM'e sigmadi, PSRAM kullaniliyor (yavas).");
-    radarCanvas.setPsram(true);
-    if (!radarCanvas.createSprite(480, 480)) {
-      Serial.println("HATA: Radar tuvali icin bellek ayrilamadi.");
-      showMessage("SPRITE ALLOC FAILED", nullptr);
-      for (;;) delay(1000);
-    }
-  }
   setupPalette();
+  if (splitScreen && !radarCanvasEnsure()) {            // 800x480: radar hep ekranda
+    showMessage("SPRITE ALLOC FAILED", nullptr);
+    for (;;) delay(1000);
+  }
 
   if (!allocPlaneBuffers()) {
     Serial.println("HATA: Ucak dizileri icin bellek ayrilamadi.");
@@ -20176,11 +20331,13 @@ void setup() {
     for (;;) delay(1000);
   }
 
+  memMark("diziler");
   loadSettings();
   msgLoad();                                            // saklanan APRS mesajları
   meshLoadSettings();
   if (splitScreen) displayRotation = 0;   // 800x480: döndürme yok
   applyRotation();
+  memMark("ayarlar");
   WiFi.mode(WIFI_STA);
   meshNodeId();                           // MESH düğüm kimliği başlangıçta türetilsin (meshMyId == 0 kalmasın)
   wifiNetsLoad();
@@ -20201,6 +20358,7 @@ void setup() {
   configTzTime(tzInfo, "pool.ntp.org", "time.google.com");
 
   xTaskCreatePinnedToCore(fetchTask, "fetchTask", 16384, nullptr, 1, &fetchTaskHandle, 0);
+  memMark("indirme gorevi");
   lastFetchReqMs = millis();
   if (!splitScreen) appMode = MODE_HOME;                // dokunmatikli ekran: açılış ekranıyla başla
   if (wifiOk && appMode == MODE_RADAR) {
@@ -20222,6 +20380,7 @@ void setup() {
 void loop() {
   static uint32_t lastFrameMs = 0, lastSecondMs = 0, lastFpsMs = 0, frameCount = 0;
   const uint32_t now = millis();
+  if (audDiagOn) { if (audLoopLastMs != 0 && now - audLoopLastMs > 40) audEvAdd(3, audLoopLastMs, now - audLoopLastMs); audLoopLastMs = now; }
 
   pollInput(now);
   settingsService(now);
@@ -20239,6 +20398,10 @@ void loop() {
   webService();
   morseService();
   kyService(now);                                       // hafızalı keyer (56_keyer.ino)
+  hkService(now);                                       // yardımcı kart bağlantısı (58_yardimci_kart.ino)
+  memFailService();                                     // bellek alınamadıysa kim, kaç bayt istedi
+  htService(now);                                       // hat ses sınaması (58_yardimci_ses.ino)
+  accService(now);                                      // ACCOUNTS sayfası açıkken durumları yeniler (59_hesaplar.ino)
   cwService(now);
   wxService(now);
   potaService(now);
@@ -20322,7 +20485,7 @@ void loop() {
     }
   }
 
-  if (radarVisible()) {
+  if (radarVisible() && radarCanvasEnsure()) {
     frameMs = now;
     drawRadarFrame();
     presentRadar();

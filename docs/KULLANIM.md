@@ -68,7 +68,7 @@ HOME
 │   ├─ TOOLS: GRID · ANTENNA/RF · REFERENCE · MORSE · DTMF · SSTV · KEYER
 │   └─ EMERGENCY: [TR AFAD | IARU / INTL | QUAKES]
 ├─ STATION ....... saat; altta [WEATHER] ve [GPS]
-└─ SETTINGS: WIFI · LOCATION · CALLSIGN · UNITS · TIME ZONE · DISPLAY · SOUND
+└─ SETTINGS: WIFI · LOCATION · ACCOUNTS · UNITS · TIME ZONE · DISPLAY · SOUND · C6 BOARD
              altta [SYS INFO] ve [RESET]
 ```
 
@@ -113,7 +113,7 @@ Altta WiFi durumu, tarih ve saat, konum adı, çağrı işareti ve yazılım sü
 
 ## 3. Ortak ayarlar
 
-HOME > SETTINGS. Sayfa yedi kutudur (sürüm 5.49); her kutunun altında o ayarın şimdiki değeri yazar. Tema ve sayfa döngüsü DISPLAY sayfasındaki THEME & CYCLE düğmesiyle açılır. Altta SYS INFO, BACK ve RESET düğmeleri vardır.
+HOME > SETTINGS. Sayfa sekiz kutudur (sekizincisi sürüm 5.53'te eklenen [C6 BOARD](#c6-board-yardımcı-kart-sürüm-553)); her kutunun altında o ayarın şimdiki değeri yazar. Tema ve sayfa döngüsü DISPLAY sayfasındaki THEME & CYCLE düğmesiyle açılır. Altta SYS INFO, BACK ve RESET düğmeleri vardır.
 
 <table><tr>
 <td align="center"><img src="img/manual/common-settings.png" width="240" alt="Ortak ayarlar"><br>Ortak ayarlar</td>
@@ -124,7 +124,7 @@ HOME > SETTINGS. Sayfa yedi kutudur (sürüm 5.49); her kutunun altında o ayar�
 |---|---|
 | WIFI | Kayıtlı ağlar, yeni ağ ekleme, ağ seçenekleri (aşağıda) |
 | LOCATION | Konum adı, enlem, boylam, yükseklik |
-| CALLSIGN | Çağrı işareti (ör. TA1ABC ya da TA1ABC-7) |
+| ACCOUNTS | Çağrı işareti (ör. TA1ABC ya da TA1ABC-7) ve giriş isteyen öteki hesaplar; [ACCOUNTS](#accounts-hesaplar-sürüm-556) |
 | UNITS | Uzaklık, irtifa ve hız birimleri |
 | TIME ZONE | Yerel saat dilimi ve yaz saati (DST) kuralı; hazır POSIX TZ seçenekleri (varsayılan `TRT-3`) ya da web panelinden özel TZ dizesi |
 | DISPLAY | (Sayfanın başlığı SCREEN & LED'dir.) Ekranın kendiliğinden kapanması, durum LED'i, ekran yönü, dokunmatik testi (aşağıda) |
@@ -180,6 +180,119 @@ Uzun metinleri ekran klavyesi yerine telefondan ya da bilgisayardan girmek, ayar
 - **Şifreler** (WiFi, MQTT, DMR) panelde gösterilmez, oradan değiştirilemez ve yedeğe girmez; bunlar yalnızca cihazın klavyesinden girilir.
 - **Güvenlik:** panel yalnızca bu sayfa açıkken çalışır; sayfadan çıkınca kapanır. Her açılışta PIN değişir, beş yanlış denemede panel kilitlenir (sayfadan çıkıp yeniden girin) ve `Host`/`Origin` CSRF denetimi uygulanır. Bağlantı şifresiz HTTP'dir; yalnızca güvendiğiniz kendi ağınızda kullanın, ortak ağlarda açmayın.
 - Sayfa açıkken diğer modlar bekler ve ekran kendiliğinden kapanmaz.
+
+### ACCOUNTS (hesaplar, sürüm 5.56)
+
+SETTINGS > **ACCOUNTS**. Giriş bilgisi isteyen her şey tek sayfada; ayarlar silindiğinde (yeniden kurulum, RESET) nerelere yeniden giriş yapılacağını buradan görürsünüz.
+
+| Satır | Ne gösterir | Dokununca |
+|---|---|---|
+| CALLSIGN | Çağrı işareti; APRS-IS girişi doğrulandıysa `APRS-IS ok` | Çağrı işareti klavyesi. APRS-IS giriş kodu çağrı işaretinden hesaplanır, ayrıca girilmez |
+| WIFI | Bağlı ağın adı ya da kayıtlı ağ sayısı | Wi-Fi sayfaları |
+| DMR | DMR ID; eksikse hangisi (`DMR ID missing`, `password missing`) | DMR ACCOUNT sayfası |
+| MESH | MQTT kullanıcısı; eksikse hangisi | MESH ayarları (sunucu, kullanıcı, parola, kanal anahtarı) |
+| DX CLUSTER | Sunucu adresi | DX CLUSTER sayfası (HOST düğmesi orada) |
+
+- Sarı yazı ayarlanmamış demektir, yeşil ayarlı, parlak yeşil bağlı.
+- Açılan sayfanın BACK düğmesi yeniden ACCOUNTS'a döner. Aynı sayfalara eski yollarından da girilir; o zaman BACK eski yerine döner.
+- SETTINGS'teki kutu eksik sayısını yazar (`TA1ABC, 2 not set`).
+- Parolalar bu sayfada gösterilmez ve web yedeğine girmez; sıfırlamadan sonra yeniden girilir. Öteki ayarlar için web panelindeki DOWNLOAD BACKUP / RESTORE BACKUP kullanılabilir.
+
+<table><tr>
+<td align="center"><img src="img/manual/accounts.png" width="240" alt="Hesaplar"><br>ACCOUNTS</td>
+</tr></table>
+
+### C6 BOARD (yardımcı kart, sürüm 5.53)
+
+SETTINGS > **C6 BOARD**. Telsiz modülü, GPS ve ölçüm gibi donanımlar ikinci bir işlemciye (ESP32-C6-DevKitC-1) bağlanacak; bu sayfa iki kart arasındaki bağlantıyı açar ve izler. Şimdilik bağlantı (tanışma, saniyede bir nabız, C6'nın günlük satırları) ve C6'nın bu bağlantı üzerinden güncellenmesi var. Modüller sonraki sürümlerde gelecek.
+
+Bağlantı üç teldir (iki kart da 3,3 V):
+
+| Ekran kartı (ESP32-S3) | | Yardımcı kart (ESP32-C6-DevKitC-1) |
+|---|---|---|
+| GPIO19 (RX) | ← | GPIO22 (TX) |
+| GPIO20 (TX) | → | GPIO23 (RX) |
+| GND | — | GND |
+
+1. **C6'ya temel yazılımı yükleyin** (bir kez, C6'nın kendi USB'sinden): Arduino IDE'de depodaki `HamDeckC6` klasörünü açın, kart olarak "ESP32C6 Dev Module" seçin ve yükleyin. C6'nın üstündeki LED mavi yanıp sönüyorsa ekran kartını arıyordur. Yükleme "No serial data received" hatasıyla durursa C6'daki J5 atlamasına bakın: takılı değilse port görünür ama modül beslenmez.
+2. **Telleri bağlayın** (iki kart da kapalıyken).
+3. **Bağlantıyı açın:** SETTINGS > C6 BOARD > **LINK OFF** düğmesine dokunun. Birkaç saniye içinde `ONLINE` yazmalı, C6'nın LED'i yeşile dönmelidir.
+
+- Sayfa C6'nın kartını, yazılım ve protokol sürümünü, çalışma süresini, gelen / giden / bozuk çerçeve sayılarını ve C6'nın son günlük satırını gösterir.
+- `SEARCHING`: C6'dan yanıt yok (teller, besleme, C6'da yazılım var mı). `PROTOCOL MISMATCH`: iki yazılımın protokol sürümü farklı, C6 güncellenmeli.
+- **GPS girişi:** GPIO19 aynı zamanda GPS girişidir. Bağlantı açıkken ekran kartındaki GPS girişi kapanır; GPS sonraki sürümde C6'ya taşınacak. Bağlantıyı kapatınca GPS girişi geri gelir.
+- Bağlantı varsayılan olarak kapalıdır; kapalıyken hiçbir şey değişmez.
+
+<table><tr>
+<td align="center"><img src="img/manual/c6-board.png" width="240" alt="C6 kart bağlantısı"><br>C6 BOARD</td>
+</tr></table>
+
+#### GPS alıcısı C6'da (sürüm 5.55, C6 0.3.0)
+
+Bağlantı açıkken GPS alıcısı ekran kartına değil C6'ya bağlanır:
+
+| GPS alıcısı | | C6-DevKitC-1 |
+|---|---|---|
+| TX | → | GPIO10 |
+| VCC (3,3 V) | — | 3V3 |
+| GND | — | GND |
+
+- C6 alıcının hızını kendisi bulur (9600, 38400, 115200, 4800, 19200, 57600 sırayla denenir) ve sağlama toplamı tutan NMEA cümlelerini ekran kartına aktarır. Konum, saat, uydu sayısı ve gökyüzü haritası eskisi gibi STATION > GPS sayfasındadır; RECEIVER satırı `ON  C6 IO10  9600 baud` der.
+- GPS'i açıp kapatmak yine STATION > GPS sayfasındaki RECEIVER satırındandır. Kapalıyken C6'dan gelen cümleler yok sayılır.
+- C6 BOARD sayfasındaki `GPS` satırı C6'nın alıcıdan ne okuduğunu gösterir: hız ve cümle sayısı, ya da `no sentences yet`.
+- Bağlantıyı kapatırsanız ekran kartı yeniden kendi IO19 girişini dinler.
+- **C6'nın konsolu:** C6'da iki tam seri port vardır; biri bağlantıda, öteki GPS'te. Bu yüzden C6'nın USB konsolu GPS'in hızıyla (çoğu alıcıda 9600) yazar. C6'nın günlük satırları ayrıca ekran kartının konsolunda `C6: ...` diye görünür.
+
+<table><tr>
+<td align="center"><img src="img/manual/gps-via-c6.png" width="240" alt="GPS C6 üzerinden"><br>GPS, C6 üzerinden</td>
+</tr></table>
+
+#### Hat üzerinden ses sınaması (sürüm 5.57, C6 0.4.0)
+
+SETTINGS > C6 BOARD > **TEST**. Telsiz daha bağlı değilken iki kart arasındaki ses yolunu ölçer. Ses 16 kHz, 16 bit, 5 ms'lik parçalarla gider.
+
+- **C6 > S3:** C6 on saniye boyunca 1000 Hz sınama tonu yollar; ekran kartı hoparlörden çalar (SOUND 0 ise çalmaz ama yine ölçer) ve gelen akışı ölçer.
+- **S3 > C6:** ekran kartı on saniye ton yollar; C6 ölçer ve sonucu saniyede bir geri bildirir. Bu sınamada verici hiçbir zaman istenmez.
+- Çalışırken aynı düğme **STOP** olur.
+
+| Satırda | Anlamı |
+|---|---|
+| `parts` | Gelen parça sayısı (on saniyede yaklaşık 2000) |
+| `lost` | Yolda kaybolan parça |
+| `dropouts` | 60 ms'lik tamponu olan bir çalıcı kaç kez susardı (parçalar geç geldi) |
+| `S3 SERIAL` | Ekran kartının seri sayaçları: `fifo overflow` (donanım tamponu taştı), `buffer full` (okuma gecikti), `queue drops` (ana döngü gecikti). Hepsi 0 olmalı |
+| `longest gap` | İki parça arasındaki en uzun süre |
+| `buffer low` | Tamponun en dar anı (eksi değer: boşaldı) |
+| `tone` | Ölçülen ton frekansı; 1000 Hz olmalı |
+
+`lost 0`, `dropouts 0` ve `tone 1000 Hz` görüyorsanız bağlantı sesi taşıyor demektir. 5.59.0'dan beri bağlantı ana döngüden ayrı okunur ve ses akarken ayarlar flaşa yazılmaz; yine de kayıp ya da kesinti görürseniz `S3 SERIAL` satırındaki üç sayıyı not edin, kaybın nerede olduğunu onlar söyler.
+
+<table><tr>
+<td align="center"><img src="img/manual/audio-test.png" width="240" alt="Hat ses sınaması"><br>LINK AUDIO TEST</td>
+</tr></table>
+
+#### C6'yı ekran kartı üzerinden güncelleme (sürüm 5.54)
+
+C6 yazılımı ekran kartının yazılımının içinde taşınır. Ekran kartına yeni yazılım yükledikten sonra C6'daki sürüm içeridekinden farklıysa SETTINGS kutusunda `update ready` yazar ve C6 BOARD sayfasında **UPDATE C6** düğmesi parlar.
+
+1. **UPDATE C6**'ya dokunun; düğme **CONFIRM?** olur. Altı saniye içinde bir kez daha dokunun. Güncelleme kendiliğinden başlamaz.
+2. `C6 UPDATE` satırı yüzdeyi gösterir, altında ilerleme çubuğu dolar; C6'nın LED'i mor yanar. Yaklaşık 300 KB'lik yazılım için beklenen süre 10 saniye dolayındadır (hesap; ölçülmedi).
+3. C6 dosyanın özetini (SHA-256) doğrular, yeni yazılımla yeniden başlar ve yeniden tanışır. Satır `DONE: C6 now runs ...` olur.
+
+- **Yarıda kesilirse** (CANCEL, tel çıkması, elektrik) C6'daki eski yazılım yerinde kalır; yeniden deneyebilirsiniz.
+- **Özet tutmazsa** C6 dosyayı atar, yeniden başlamaz; satır `FAILED: checksum wrong at the C6` olur.
+- **Geri dönüş:** yeni yazılım açıldıktan sonra 90 saniye içinde ekran kartıyla tanışamazsa ya da üç kez üst üste tanışamadan açılırsa C6 kendiliğinden önceki yazılıma döner. Bu yüzden güncellemeden hemen sonra bağlantıyı kapatmayın.
+- `NEEDS USB`: C6'da ilk yazılım (0.1.0) var; o sürüm bu yolu bilmez. 0.2.0'ı bir kez C6'nın kendi USB'sinden yükleyin, sonrakiler buradan gider.
+- `NO C6 FW`: bu yazılımın içinde C6 yazılımı yok.
+- `REINSTALL`: sürümler aynı; isterseniz aynı yazılımı yeniden gönderir.
+
+**Geliştiriciler için:** C6 kaynağını değiştirdiyseniz `HamDeckC6` klasörünü derleyin (Arduino IDE: Sketch > Export Compiled Binary) ve depo kökünde `python3 scripts/c6_embed.py HamDeckC6/build/esp32.esp32.esp32c6/HamDeckC6.ino.bin` çalıştırın; `EVBoard_AirRadar/src/c6_fw.h` yenilenir. Sonra ekran kartının yazılımını derleyip yükleyin.
+
+<table><tr>
+<td align="center"><img src="img/manual/c6-update-ready.png" width="240" alt="C6 güncellemesi hazır"><br>Güncelleme hazır</td>
+<td align="center"><img src="img/manual/c6-updating.png" width="240" alt="C6 güncelleniyor"><br>Gönderiliyor</td>
+<td align="center"><img src="img/manual/c6-update-done.png" width="240" alt="C6 güncellendi"><br>Bitti</td>
+</tr></table>
 
 ### DISPLAY (SCREEN & LED)
 
@@ -1107,7 +1220,7 @@ HOME > STATION > GPS. Karta doğrudan bir GPS modülü bağlanabilir ve konumu c
 | Derleme `Bus_RGB` hatasıyla duruyor | Board olarak "ESP32S3 Dev Module" seçin |
 | Ekran boş ya da bozuk | Tools > PSRAM: "OPI PSRAM" olmalı |
 | Harita her açılışta yeniden iniyor | Partition Scheme: "16M Flash (3MB APP/9.9MB FATFS)" olmalı |
-| APRS'te "unverified" | Çağrı işaretini HOME > SETTINGS > CALLSIGN'dan kontrol edin |
+| APRS'te "unverified" | Çağrı işaretini HOME > SETTINGS > ACCOUNTS > CALLSIGN'dan kontrol edin |
 | Giden mesaj "NO ACK" | Karşı istasyon o an ağa bağlı değil ya da mesaj almıyor |
 | Uydularda "CELESTRAK: ERROR 403" | Veri çok sık istendi; birkaç saat sonra kendiliğinden düzelir. Cihazı tekrar tekrar yeniden başlatmayın |
 | Uydu listesi boş, "Calculating passes..." | İlk hesap yarım dakikaya kadar sürebilir |

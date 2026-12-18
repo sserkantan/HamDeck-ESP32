@@ -2,6 +2,130 @@
 
 Yeni sürümler üstte. Sürüm numarası cihazda HOME ekranının altında (ve HOME > SETTINGS > SYS INFO sayfasında) yazar.
 
+## 5.59.6
+Hoparlördeki kesintilerin nedeni bulundu: bağlantı bayt bayt okunuyordu.
+- **Kartta ölçüldü (5.59.5):** dört sınamada I2S yazması ve ses parçası arası 45-243 ms'lik onlarca takılma gösterdi; yüksek öncelikli zamanlayıcı ve ana döngü hiç takılmadı. Yani çekirdek durmuyor, ses görevinin önüne başka bir görev geçiyor.
+- **Neden:** okuma görevi her baytı ayrı bir sürücü çağrısıyla alıyordu. Ses akarken bu saniyede 35 000 çağrı demek; görev çekirdeğini dolduruyor, altındaki ses görevi hoparlöre zamanında yazamıyordu.
+- **Düzeltme:** baytlar 512'lik öbekler halinde okunuyor.
+- Ölçüm satırları bu sürümde duruyor; sonraki sürümde sadeleşecek.
+- Simülasyon: 2145 denetim geçti, iki koşu birebir aynı. Gerçek derleyiciyle derlendi. Kartta denendi (iki sınama, 10 s): kulakta kesintisiz ton; kayıp 0, kesinti 0, donanım taşması 0, I2S ve parça arası takılma yok, en uzun boşluk 39 ms (önce 207-222), en uzun I2S yazma 32-34 ms (önce 217-243).
+
+## 5.59.5
+Ölçüm sürümü: hoparlördeki kesintilerin zamanı ve yeri kaydediliyor.
+- **Kartta ölçüldü (5.59.4) ve videodan sayıldı:** on saniyelik tonda 90-135 ms'lik 1-2 sessizlik duyuluyor, ama hoparlör kuyruğu hiç boşalmıyor (en düşük 80-95 ms). Tek sayı olarak tutulan "en uzun" değerler akışın başındaki ~210 ms'lik beklemeyi gösterdiği için akış ortasındaki takılmaları gizliyordu.
+- **Dört yerde zaman damgalı takılma kaydı:** I2S yazması, iki ses parçası arası, 5 ms'lik yüksek öncelikli zamanlayıcı ve ana döngü. Hangilerinin aynı anda takıldığı nedeni ayırır.
+- Davranış değişmedi; yalnızca ölçüm eklendi.
+- Simülasyon: 2144 denetim geçti, iki koşu birebir aynı. Gerçek derleyiciyle derlendi. Kartta denendi: ölçüm nedeni ayırdı (5.59.6).
+
+## 5.59.4
+Ölçüm sürümü: hoparlörde duyulan kesintinin yeri aranıyor.
+- **Kartta gözlendi (5.59.3):** bağlantı ölçeri "kesinti 0" derken günlüğe APRS ya da Mesh satırı düştüğü anlarda hoparlörde kesinti duyuluyor. Parçalar zamanında geldiğine göre sorun kuyruk ile hoparlör arasında.
+- **C6 > S3 sınaması artık çalma tarafını da ölçüyor:** hoparlör kuyruğu kaç kez ve ne zaman boşaldı, en düşük düzeyi neydi, ses görevinin en uzun adımı ve en uzun I2S yazması kaç ms sürdü. Sonuç günlükte `hoparlor:` satırında.
+- Davranış değişmedi; yalnızca ölçüm eklendi.
+- Simülasyon: 2141 denetim geçti, iki koşu birebir aynı. Gerçek derleyiciyle derlendi. Kartta denendi: kuyruk 0 kez boşaldı, en uzun I2S yazma 209-228 ms; kesintinin yeri bu ölçümle bulunamadı (5.59.5).
+
+## 5.59.3
+C6'dan gelen seste kayıp parçaların asıl nedeni bulundu: ekran çizimi.
+- **Kartta ölçüldü (5.59.2):** Wi-Fi güç tasarrufu kapalıyken 90 ve 105, açıkken 106 ve 108 donanım taşması; Wi-Fi neden değil. Taşma zamanları ise açık bir desen verdi: yarım saniyede bir, yaklaşık 100 ms süren kümeler. Sınama sayfası tam yarım saniyede bir yeniden çiziliyor.
+- **Neden:** ekran kitaplığı her çizimden sonra PSRAM'deki görüntü belleğini eşitliyor; bu işlem, çizimi yapan çekirdekte kesmeleri milisaniyelerce kapatıyor. Seri kesme de aynı çekirdekteydi.
+- **Düzeltme:** seri port artık çekirdek 0'daki okuma görevi tarafından açılıyor; kesmesi de orada çalışıyor ve ekran çizimi onu geciktiremiyor. Açılış günlüğü kesmenin hangi çekirdekte olduğunu yazar.
+- 5.59.2'deki geçici Wi-Fi karşılaştırması söküldü; taşma zamanları günlükte kaldı.
+- Simülasyon: 2140 denetim geçti, iki koşu birebir aynı. Gerçek derleyiciyle derlendi. Kartta denendi (beş sınama, her biri 10 s): donanım taşması 1 / 0 / 0 / 1 / 0, kayıp parça 1 / 0 / 0 / 1 / 0 (önce 90-126), kesinti hep 0 (önce 6-9). Açık kalan: "en uzun boşluk" 175-210 ms ölçülüyor ama kesinti sayılmıyor; nerede olduğu henüz bilinmiyor.
+
+## 5.59.2
+Tanı sürümü: C6'dan gelen seste donanım taşmasının kaynağı aranıyor.
+- **Kartta ölçüldü:** eşik düzeltmesinden sonra da üç sınamada 111, 119, 126 donanım taşması (saniyede yaklaşık 11,5; her biri bir parça). Sayının bu kadar sabit olması düzenli bir kesme gecikmesini gösteriyor.
+- **C6 > S3 sınamaları sırayla bir Wi-Fi güç tasarrufu kapalı, bir açık koşar** ve günlük hangisi olduğunu yazar. Bu sıra geçiciydi; 5.59.3'te söküldü.
+- **Günlükte ilk 24 taşmanın zamanı** yazılır; aralarındaki süre nedeni ele verir.
+- Bağlantı açılırken günlüğe yazılım sürümü ve alım eşiği de yazılır.
+- Simülasyon: 2142 denetim geçti, iki koşu birebir aynı. Gerçek derleyiciyle derlendi. **Kartta henüz denenmedi.**
+
+## 5.59.1
+C6'dan gelen seste kayıp parçaların nedeni bulundu: seri alım kesmesinin eşiği.
+- **Kartta ölçüldü (5.59.0):** boşluk 180 ms'den 68 ms'ye indi (okuma görevi işe yaradı), ama 1877 parçada 114 kayıp vardı ve yeni sayaç yerini gösterdi: 112 donanım taşması, sürücü tamponu ve sıra 0.
+- **Neden:** Arduino çekirdeği 57600 baud'un üstünde alım kesmesini 128 baytlık donanım tamponunun 120'si dolunca ister. Geriye 8 bayt kalır; 921600 baud'da bu 87 mikrosaniyedir. Kesme bundan uzun gecikince bayt kaybolur.
+- **Düzeltme:** eşik 16 bayt. Kesme daha sık gelir, gecikmeye 112 bayt (1,2 ms) pay kalır.
+- Simülasyon: 2139 denetim geçti, iki koşu birebir aynı. Gerçek derleyiciyle derlendi. Kartta: taşma sayısı değişmedi (hangi sürümün yüklü olduğu günlükten anlaşılamadı; 5.59.2 sürümü günlüğe yazar).
+
+## 5.59.0
+C6 bağlantısında ses yolu: kesinti ve kayıp parçaların nedenlerine karşı iki düzeltme, bir ölçüm.
+- **Neden (kartta ölçüldü, 5.58.0):** C6'dan S3'e on saniyelik tonda 1973 parçanın 19'u kayboldu, 2 kesinti oldu, en uzun boşluk 180 ms çıktı. Ters yön kusursuzdu. Ana döngü bir sayfa çizerken ya da dosya kaydederken bağlantıyı okuyamıyordu.
+- **Bağlantı artık ana döngüden ayrı bir görevde okunuyor.** Görev milisaniyede bir seri tamponu boşaltır. Ses parçaları okundukları yerde ölçülür ve hoparlöre gider; öteki her mesaj sıraya konur ve eskisi gibi ana döngüde işlenir.
+- **Ses akarken flaşa yazılmıyor.** Bekleyen ayar, mesaj ve defter kayıtları ses bittikten sonraki ilk sayfa değişiminde yazılır.
+- **Kaybın yeri artık görünüyor.** LINK AUDIO TEST sayfasında ve günlükte üç sayaç var: donanım taşması (kesme gecikti), sürücü tamponu dolu (okuyan gecikti), sıra dolu (ana döngü gecikti).
+- C6 yazılımı değişmedi (0.4.0); C6'yı güncellemek gerekmez.
+- Simülasyon: 2137 denetim geçti (14'ü yeni), iki koşu birebir aynı. Gerçek derleyiciyle derlendi. Kartta denendi: S3>C6 2000/2000 kusursuz; C6>S3 boşluk 68 ms, ama 114 kayıp (5.59.1'e bakın).
+
+## 5.58.0
+İç bellek: yeniden başlamaya yol açan darlığın asıl nedeni giderildi.
+- **Neden (kartta görüldü, 5.57.0):** boşta 79 kB görünen iç bellek her güvenli bağlantıda 28 kB'a iniyordu; o anda ses gibi iç bellek isteyen bir iş açılınca cihaz yeniden başlıyordu.
+- **Asıl tüketici radar tuvaliymiş:** 115 kB'lık çizim alanı açılışta iç bellekten ayrılıyor ve radar açık olmasa da hiç bırakılmıyordu.
+- **Artık tuval yalnızca radar ekranı açıkken bellekte.** Radara girerken ayrılır, çıkarken bırakılır. İç bellekte yeterli pay kalmayacaksa PSRAM'den alınır (tarama biraz yavaşlar, cihaz ayakta kalır). 800x480 ekranda radar hep göründüğü için orada değişiklik yok.
+- **Açılış günlüğü genişledi:** önceki yeniden başlamanın nedeni ve her kurulum adımından sonra boş iç bellek. Bellek alınamadığında, çökmeden önce kimin kaç bayt istediği yazılır.
+- 5.57'de büyüttüğüm bağlantı tamponu eski boyuna alındı.
+- Simülasyon: 2123 denetim geçti (11'i yeni), iki koşu birebir aynı. Gerçek derleyiciyle derlendi. Kartta denendi: boşta iç bellek 79 kB yerine 198 kB, görülen en düşük değer 140 kB; ses sınaması artık yeniden başlatmıyor. Radar PSRAM tuvalle 26 kare/sn çiziyor.
+
+## 5.57.0
+İki kart arasında ses: hat sınaması (C6 yazılımı 0.4.0).
+- **Yeni sayfa: SETTINGS > C6 BOARD > TEST.** Telsiz daha bağlı değilken ses yolunu ölçer. Ses 16 kHz, 16 bit, 5 ms'lik parçalarla gider.
+- **C6 > S3:** C6 on saniye 1000 Hz ton yollar, ekran kartı hoparlörden çalar ve ölçer.
+- **S3 > C6:** ekran kartı ton yollar, C6 ölçer ve sonucu geri bildirir. Verici hiçbir zaman istenmez.
+- Ölçülenler: parça sayısı, kayıp parça, kesinti, en uzun boşluk, tamponun en dar anı, ton frekansı.
+- C6 BOARD sayfasında dördüncü düğme: TEST.
+- C6'yı 0.4.0'a geçirmek için C6 BOARD sayfasında UPDATE C6.
+- Simülasyon: 2112 denetim geçti (23'ü yeni), iki koşu birebir aynı. İki yazılım da gerçek derleyiciyle derlendi. Kartta denenmedi.
+
+## 5.56.0
+Yeni sayfa: SETTINGS > ACCOUNTS.
+- **Giriş bilgisi isteyen her şey tek sayfada:** CALLSIGN, WIFI, DMR, MESH, DX CLUSTER. Her satır durumunu gösterir (ayarlanmamış sarı, ayarlı yeşil, bağlı parlak yeşil; eksikse hangi parçanın eksik olduğu).
+- Satıra dokununca o hesabın kendi sayfası açılır; BACK yeniden ACCOUNTS'a döner. Aynı sayfalara eski yollarından girilince BACK eski yerine döner.
+- SETTINGS'te CALLSIGN kutusunun yerini ACCOUNTS aldı (kutu sayısı aynı); kutu eksik sayısını yazar. Çağrı işareti artık ACCOUNTS sayfasının ilk satırından girilir.
+- Parolalar bu sayfada gösterilmez ve web yedeğine girmez.
+- Simülasyon: 2089 denetim geçti (22'si yeni), iki koşu birebir aynı. Gerçek derleyiciyle derlendi. Kartta denenmedi.
+
+## 5.55.1
+- İçindeki C6 yazılımı 0.3.1 oldu: C6 açılışta ve tanışmada hangi Arduino çekirdeğiyle derlendiğini yazar. Ekran kartı tarafında davranış değişmedi.
+- `HamDeckC6/platformio.ini` eklendi: C6 yazılımı `pio run -d HamDeckC6` ile de derlenir.
+- Bu sürümden başlayarak iki yazılım da paketlenmeden önce gerçek derleyiciden geçiyor (Arduino-ESP32 3.3.13): ekran kartı 2.297.735 bayt program, 88.320 bayt değişken; C6 309.796 bayt program.
+- Simülasyon: 2065 denetim geçti, iki koşu birebir aynı. Kartta denendi: burada derlenen C6 0.3.1 ekran kartı üzerinden yüklendi ve onaylandı; GPS 9600 baud ile çalışmayı sürdürdü. Güncellemeyi yarıda kesme de kartta denendi: eski yazılım yerinde kaldı.
+
+## 5.55.0
+GPS alıcısı C6'ya taşındı (C6 yazılımı 0.3.0).
+- **Bağlantı açıkken GPS alıcısı C6'ya bağlanır:** GPS TX → C6 GPIO10, besleme C6'nın 3V3 ve GND uçlarından.
+- C6 alıcının hızını kendisi bulur ve sağlama toplamı tutan NMEA cümlelerini ekran kartına aktarır. Konum, saat, uydular ve gökyüzü haritası STATION > GPS sayfasında eskisi gibi çalışır; RECEIVER satırı `ON  C6 IO10  ... baud` der.
+- C6 BOARD sayfasında GPS satırı: C6'nın okuduğu hız ve cümle sayısı.
+- Bozuk cümle C6'da atılır, ekran kartına gitmez. Bağlantı koparsa konum 5 saniyede "yok" olur; eski konum gösterilmez.
+- Bağlantı kapatılırsa ekran kartı yeniden kendi IO19 girişini dinler.
+- C6'nın USB konsolu artık GPS'in hızıyla (çoğu alıcıda 9600) yazar; nedeni kılavuzda.
+- Simülasyon: 2065 denetim geçti (16'sı yeni), iki koşu birebir aynı.
+- Kartta denendi: C6, ekran kartı üzerinden 0.2.0'dan 0.3.0'a güncellendi ve GPS C6 üzerinden geldi.
+
+## 5.54.0
+C6 artık ekran kartı üzerinden güncelleniyor (C6 yazılımı 0.2.0).
+- **C6 yazılımı ekran kartının yazılımının içinde taşınır.** C6'daki sürüm içeridekinden farklıysa SETTINGS > C6 BOARD sayfasında UPDATE C6 düğmesi parlar. İki dokunuşla onaylanır (UPDATE C6, sonra CONFIRM?); kendiliğinden başlamaz.
+- **Aynı üç telden gider:** 1024 baytlık parçalar, her parça için yanıt beklenir; kaybolan ya da bozulan parça yinelenir. Sayfada yüzde ve ilerleme çubuğu, C6'da mor LED.
+- **C6 dosyanın SHA-256 özetini doğrular;** tutmazsa dosyayı atar ve eski yazılımla sürer.
+- **Yarıda kesilirse eski yazılım yerinde kalır.** C6 15 saniye veri gelmezse yarım dosyayı kendisi atar.
+- **Geri dönüş:** yeni yazılım 90 saniye içinde ekran kartıyla tanışamazsa ya da üç açılışta tanışamazsa C6 önceki yazılıma döner.
+- **C6'da 0.1.0 varsa** sayfa NEEDS USB der: 0.2.0 bir kez C6'nın kendi USB'sinden yüklenir, sonrakiler ekran kartından gider.
+- C6 BOARD sayfasında düğmeler üç oldu: BACK, güncelleme düğmesi, LINK ON / LINK OFF.
+- Yeni betik `scripts/c6_embed.py`: derlenmiş C6 dosyasını `EVBoard_AirRadar/src/c6_fw.h` içine gömer. Bu sürümde C6 0.2.0 gömülüdür (387.152 bayt; kullanıcının Arduino IDE derlemesi).
+- Simülasyon: 2049 denetim geçti (48'i yeni: tam güncelleme, kayıp ve bozuk parçalar, yanlış özet, yazma hatası, yarıda kopma, iptal, C6'nın eski sürümle dönmesi, hiç dönmemesi), iki koşu birebir aynı.
+- Kartta denendi: aynı sürüm REINSTALL ile hattan yeniden yazıldı, C6 yeni kopyayla açılıp onayladı, bozuk çerçeve yok. Farklı sürüme güncelleme, yarıda kesme ve geri dönüş kartta henüz denenmedi.
+
+## 5.53.0
+Yardımcı kart (ESP32-C6) bağlantısının ilk aşaması.
+- **Yeni sayfa: SETTINGS > C6 BOARD.** Ekran kartı ile ESP32-C6-DevKitC-1 arasındaki bağlantıyı açar ve izler: C6'nın kartı, yazılım ve protokol sürümü, çalışma süresi, çerçeve sayaçları, C6'nın son günlük satırı. SETTINGS sekiz kutu oldu.
+- **Bağlantı üç tel:** S3 GPIO19 (RX) ← C6 GPIO22 (TX), S3 GPIO20 (TX) → C6 GPIO23 (RX), GND. 921600 baud. Uçlar iki kartın Espressif belgelerindeki dağılıma göre seçildi: ekran kartında boşta kalan tek çift bu.
+- **C6 için temel yazılım** depoda `HamDeckC6/` klasöründe (sürüm 0.1.0): tanışır, saniyede bir nabız yollar, günlük satırı aktarır. LED mavi yanıp sönerse arıyor, yeşilse bağlı. Bir kez C6'nın kendi USB'sinden yüklenir; sonraki sürümlerde ekran kartı üzerinden güncellenecek.
+- **Protokol kodu** (`src/link_proto.h`): COBS çerçeve, CRC16, etiket-uzunluk-değer alanları. Tasarım belgesindeki iki hesaplanmış örnek çerçeveyle bayt bayt aynı.
+- **Bu sürümde modül yok:** GPS, telsiz ve ölçüm sonraki aşamalarda.
+- **GPS girişi:** GPIO19 GPS girişiyle ortak. Bağlantı açıkken ekran kartındaki GPS girişi kapanır, kapatınca geri gelir. GPS sonraki aşamada C6'ya taşınacak.
+- Bağlantı varsayılan olarak kapalıdır; kapalıyken hiçbir uç ve hiçbir davranış değişmez.
+- Otomatik derlemeye C6 yazılımı ve iki klasördeki protokol dosyasının aynılığı eklendi.
+- Simülasyon: 2001 denetim geçti (30'u yeni), iki koşu birebir aynı. Simülatördeki "sahte C6" gerçek C6 mantığıyla çalışır. Kartta denendi: C6 yazılımı yüklendi, C6 ekran kartından 5 V ile beslendi, bağlantı kuruldu (C6 LED yeşil).
+- C6 yüklenirken "No serial data received" hatası alırsanız karttaki J5 atlamasına bakın: takılı değilse port görünür ama modül beslenmez.
+
 ## 5.52.1
 - **KEYER düzeltmesi (kartta görülen hata):** bir hafızaya dokununca gönderim hemen `STOPPED: TIME LIMIT` yazıp duruyordu, hiç ses çıkmıyordu. Süre hesabı, dokunmanın döngünün saatinden birkaç milisaniye sonra işlenmesini hesaba katmıyordu. Düzeltildi.
 - Aynı hata iki yerde daha vardı ve düzeltildi: ses kaydı silerken `SURE` sorusu kendiliğinden kapanabiliyordu; balon sayfasında SondeHub tahmin isteği, sorulduğu anda düşebiliyordu (5.42'den beri).
