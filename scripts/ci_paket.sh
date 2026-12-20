@@ -13,7 +13,7 @@ APP=$(ls "$B"/*.ino.bin)
 rm -rf "$O" && mkdir -p "$O"
 F="$AD-v$V-uygulama-0x10000.bin"
 cp "$APP" "$O/$F"
-BA=$(find "$HOME/.arduino15/packages/esp32/hardware/esp32" -path "*/tools/partitions/boot_app0.bin" | head -1)
+BA=$(find "$HOME/.arduino15" -path "*/tools/partitions/boot_app0.bin" 2>/dev/null | head -1)   # profil derlemesinde çekirdek .arduino15/internal altındadır
 [ -n "$BA" ] || { echo "HATA: boot_app0.bin bulunamadi"; exit 1; }
 G="boot_app0-0xe000.bin"
 cp "$BA" "$O/$G"

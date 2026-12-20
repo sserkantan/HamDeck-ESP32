@@ -12,7 +12,8 @@ sh sim/calistir.sh /baska/yol # başka bir çizim klasörüyle
 Son satır `checks passed=N failed=0` olmalıdır; N `sim/denetim_sayisi.txt` içindeki sayıdır (GitHub Actions her gönderimde
 ikisini karşılaştırır). İlk çalıştırma LovyanGFX 1.3.1 ve ArduinoJson 7.4.3'ü GitHub'dan indirip derler (bir iki dakika);
 sonrakiler yaklaşık bir dakika sürer. Çıktı `sim/cikti/` altındadır: `run.log` (bütün denetimler) ve `shots/*.ppm`
-(ekran görüntüleri). Sonuç belirlenimcidir: iki koşunun `run.log` dosyası bayt bayt aynıdır.
+(ekran görüntüleri). Sonuç belirlenimcidir: aynı makinede iki koşunun `run.log` dosyası bayt bayt aynıdır (başka bir
+derleyici sürümünde kayan noktalı ölçüm satırları son basamakta ayrışabilir; denetim sayısı ve sonucu değişmez).
 
 | Dosya | İçerik |
 |---|---|
