@@ -9,7 +9,7 @@ Bir sürüm çıkarırken bu dosyayı da güncelle: dosya haritası, kurallar ve
 - **Sohbet bu konuşmayı görmez;** durumu yalnızca GitHub'daki `main` dalından okur. Bu yüzden her işin sonunda şunlar depoda yazılı olmalı: `CHANGELOG.md`'de sürüm kaydı, bu dosyanın "Şu anki durum" bölümünde ne yapıldığı ve neyin açık kaldığı, ve her sonuç için ayrı ayrı "simülasyonda geçti / derlendi / kartta denendi ya da denenmedi".
 - **Gelen istem önce yazılır.** Sohbetten gelen her istem, uygulamaya başlamadan önce "Şu anki durum" bölümüne tarihiyle birkaç satırlık özet olarak yazılır (ne istendi, neden).
 - **İstemde yazmayan karar.** İstemde yazmayan bir karar gerekiyorsa (menü yeri, yeni servis, uç seçimi, davranış değişikliği) dur ve kullanıcıya sor; kararı ve gerekçesini bu dosyaya yaz.
-- **GitHub.** Kullanıcı "gönder" demeden gönderilmez. Gönderilince Actions derlemesinin sonucuna bakılır ve karta yüklenecek çıktının bağlantısı kullanıcıya verilir.
+- **GitHub.** Kullanıcı "gönder" demeden gönderilmez. "GitHub gönder" denince proje **`main` dalına** yayınlanır (kullanıcı, 2026-12-20); ayrı dal yalnızca kullanıcı isterse. Gönderilince Actions derlemesinin sonucuna bakılır ve karta yüklenecek çıktının bağlantısı kullanıcıya verilir.
 
 ## 1. Proje bir bakışta
 
