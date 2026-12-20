@@ -36,6 +36,38 @@ jobs:
       - name: Check the embedded C6 firmware header (size, SHA-256, image header)
         run: python3 scripts/c6_embed.py --check
 
+  simulator:
+    name: Simulator (behaviour checks on the PC)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Cache the simulator libraries (LovyanGFX, ArduinoJson)
+        uses: actions/cache@v4
+        with:
+          path: sim/.cache
+          key: sim-${{ runner.os }}-${{ hashFiles('sim/kitaplik.sh', 'EVBoard_AirRadar/src/ambe/**') }}
+
+      - name: Build and run every check
+        run: sh sim/calistir.sh
+
+      - name: The number of checks matches sim/denetim_sayisi.txt, none failed
+        run: |
+          tail -1 sim/cikti/run.log
+          md5sum sim/cikti/run.log
+          grep -q "checks passed=$(cat sim/denetim_sayisi.txt) failed=0" sim/cikti/run.log
+
+      - name: Upload the log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: simulator-log
+          path: |
+            sim/cikti/run.log
+            sim/cikti/build.log
+          retention-days: 14
+
   build-firmware:
     name: Compile EVBoard_AirRadar (${{ matrix.profile }})
     runs-on: ubuntu-latest

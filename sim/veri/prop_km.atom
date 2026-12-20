@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+<title>APRS-Agent — propagation openings (KM)</title>
+<id>https://map.aprsagent.com/feed/prop.atom?grid=KM</id>
+<updated>2026-12-05T04:52:27Z</updated>
+<link rel="self" href="https://map.aprsagent.com/feed/prop.atom?grid=KM"/>
+<link rel="alternate" href="https://map.aprsagent.com/"/>
+<author><name>APRS-Agent</name></author>
+<entry>
+<id>tag:aprsagent.com,2026:prop/KM/1796446347</id>
+<title>Propagation opening over KM: 2 senders, longest 292 km</title>
+<updated>2026-12-05T04:52:27Z</updated>
+<link href="https://map.aprsagent.com/?q=KM55"/>
+<summary>YM4SRC → 5B4CY-1 292 km; OD5RI-10 → 5B4CY-1 283 km. AI reading (automated): [tropo/medium] Two long 280-290 km links in the eastern Mediterranean in December point to enhanced tropospheric ducting rather than sporadic E.</summary>
+</entry>
+<entry>
+<id>tag:aprsagent.com,2026:prop/KM/1796374895</id>
+<title>Propagation opening over KM: 2 senders, longest 292 km</title>
+<updated>2026-12-04T09:01:35Z</updated>
+<link href="https://map.aprsagent.com/?q=KM55"/>
+<summary>YM4SRC → 5B4CY-1 292 km; OD5RI-10 → 5B4CY-1 283 km. AI reading (automated): [tropo/medium] Two long 280-290 km paths in the eastern Mediterranean in December most likely indicate enhanced tropospheric ducting rather than sporadic E.</summary>
+</entry>
+<entry>
+<id>tag:aprsagent.com,2026:prop/KM/1796228921</id>
+<title>Propagation opening over KM: 2 senders, longest 292 km</title>
+<updated>2026-12-02T16:28:41Z</updated>
+<link href="https://map.aprsagent.com/?q=KM55"/>
+<summary>YM4SRC → 5B4CY-1 292 km; OD5RI-10 → 5B4CY-1 283 km. AI reading (automated): [tropo/medium] Two long 280-290 km links in the eastern Mediterranean in December are most consistent with tropospheric ducting rather than sporadic E or aurora.</summary>
+</entry>
+<entry>
+<id>tag:aprsagent.com,2026:prop/KM/1796215460</id>
+<title>Propagation opening over KM: 2 senders, longest 292 km</title>
+<updated>2026-12-02T12:44:20Z</updated>
+<link href="https://map.aprsagent.com/?q=KM55"/>
+<summary>YM4SRC → 5B4CY-1 292 km; OD5RI-10 → 5B4CY-1 283 km. AI reading (automated): [tropo/medium] Two long 280-290 km links in the eastern Mediterranean in December most likely indicate enhanced tropospheric ducting.</summary>
+</entry>
+<entry>
+<id>tag:aprsagent.com,2026:prop/KM/1796158842</id>
+<title>Propagation opening over KM: 2 senders, longest 292 km</title>
+<updated>2026-12-01T21:00:42Z</updated>
+<link href="https://map.aprsagent.com/?q=KM55"/>
+<summary>YM4SRC → 5B4CY-1 292 km; OD5RI-10 → 5B4CY-1 283 km. AI reading (automated): [tropo/medium] Long 280-290 km links in December at 21:00 UTC over the eastern Mediterranean are most consistent with enhanced tropospheric ducting/refraction rather than sporadic E or aurora.</summary>
+</entry>
+<entry>
+<id>tag:aprsagent.com,2026:prop/KM/1796136383</id>
+<title>Propagation opening over KM: 2 senders, longest 345 km</title>
+<updated>2026-12-01T14:46:23Z</updated>
+<link href="https://map.aprsagent.com/?q=KM39"/>
+<summary>YML → YM3KC-8 345 km; OD5RI-10 → 5B4CY-1 283 km. AI reading (automated): [tropo/medium] Two long VHF/UHF links in December at mid-afternoon point to tropospheric ducting rather than sporadic E or aurora.</summary>
+</entry>
+</feed>
