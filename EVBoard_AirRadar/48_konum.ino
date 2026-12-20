@@ -23,6 +23,7 @@ enum { ALT_NONE = 0, ALT_TERRAIN, ALT_GPS, ALT_MANUAL };
 static float    homeAltM = NAN;                         // NVS "halt"
 static uint8_t  homeAltSrc = ALT_NONE;                  // NVS "halts"
 static double   altRefLat = 0, altRefLon = 0;           // yüksekliğin ait olduğu konum (NVS "haltla", "haltlo")
+static uint32_t altDistCount = 0;                       // 5.60.2: altService'in konum değişti mi hesabı (simülatör testi için)
 static bool     altLoaded = false;
 static volatile bool altBusy = false, altReady = false;
 static double   altJobLat = 0, altJobLon = 0;
@@ -97,7 +98,17 @@ static void altService(uint32_t now) {
   }
   bool changed = false;
   // Konum değişti mi: eski yükseklik artık bu yere ait değil
-  if (distanceKm(homeLat, homeLon, altRefLat, altRefLon) > ALT_MOVE_KM) {
+  // (5.60.2: uzaklık yalnızca ev konumu ya da yüksekliğin ait olduğu konum değişince hesaplanır, her turda değil;
+  //  S3'te çift duyarlıklı trigonometri yazılımla yapılır)
+  static double lastHomeLat = NAN, lastHomeLon = NAN, lastRefLat = NAN, lastRefLon = NAN;
+  static bool   moved = false;
+  if (homeLat != lastHomeLat || homeLon != lastHomeLon || altRefLat != lastRefLat || altRefLon != lastRefLon) {
+    lastHomeLat = homeLat; lastHomeLon = homeLon; lastRefLat = altRefLat; lastRefLon = altRefLon;
+    altDistCount++;
+    moved = distanceKm(homeLat, homeLon, altRefLat, altRefLon) > ALT_MOVE_KM;
+  }
+  if (moved) {
+    moved = false;                                      // (altRefLat / altRefLon aşağıda değişir; sonraki turda yeniden bakılır)
     if (homeAltSrc != ALT_NONE) Serial.println("Konum degisti: yukseklik yeniden bulunacak");
     homeAltSrc = ALT_NONE;
     homeAltM = NAN;
@@ -144,7 +155,8 @@ static void altService(uint32_t now) {
   }
   // Arazi modelinden iste: yükseklik bilinmiyorsa, konum başına bir kez (hata olursa 10 dakikada bir)
   // (GPS zaten bu konumdaysa sorulmaz: yarım dakikada kendi ortalaması gelir; o zamana dek canlı GPS yüksekliği kullanılır)
-  const bool gpsHere = gpsHasFix() && !isnan(gpsAltM) && distanceKm(homeLat, homeLon, gpsLat, gpsLon) <= ALT_GPS_NEAR_KM;
+  // (5.60.2: GPS'e uzaklık yalnızca yükseklik bilinmiyorken hesaplanır)
+  const bool gpsHere = homeAltSrc == ALT_NONE && gpsHasFix() && !isnan(gpsAltM) && distanceKm(homeLat, homeLon, gpsLat, gpsLon) <= ALT_GPS_NEAR_KM;
   if (homeAltSrc == ALT_NONE && !gpsHere && !altBusy && WiFi.status() == WL_CONNECTED && fetchTaskHandle != nullptr && !wifiSetupActive && !rptBusy &&
       (altTriedMs == 0 || now - altTriedMs >= 600000UL)) {
     altTriedMs = now ? now : 1;

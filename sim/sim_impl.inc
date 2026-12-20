@@ -939,8 +939,9 @@ int main(int argc, char** argv) {
       applyLocation(homeLat + 0.5, homeLon + 0.5); run(3000);
       check(sim::altReq == q0 + 2 && homeAltSrc == ALT_TERRAIN && fabsf(homeAltM - 1520.0f) < 0.6f, "altitude: new location, new lookup");
       applyLocation(homeLat + 0.0005, homeLon); run(3000); check(sim::altReq == q0 + 2, "altitude: a move of 55 m keeps the altitude");
+      { const uint32_t d0 = altDistCount; run(3000); altService(millis() - 7); altService(millis() - 7); check(altDistCount <= d0 + 2 && sim::altReq == q0 + 2 && homeAltSrc == ALT_TERRAIN, "v5.60.2: location unchanged: the altitude service does not work out the distance on every loop turn; altService(now - 7) triggers nothing"); }
       // hata: 10 dakikada bir yeniden dener
-      sim::altCode = 500; applyLocation(hla, hlo); run(3000);
+      sim::altCode = 500; applyLocation(hla, hlo); altService(millis()); check(homeAltSrc == ALT_NONE && isnan(homeAltM), "v5.60.2: a move of more than ALT_MOVE_KM is seen on the next turn"); run(3000);
       check(sim::altReq == q0 + 3 && homeAltSrc == ALT_NONE && siteAltM() == gpsAltitudeM(), "altitude: lookup failed, unknown (falls back to live GPS or 0)");
       run(60000); check(sim::altReq == q0 + 3, "altitude: no retry storm after a failure");
       sim::altCode = 200; sim::altElev = 137.0; sim::us += 600ull * 1000000ull; run(3000);
@@ -1209,6 +1210,7 @@ int main(int argc, char** argv) {
       showScreen(SCR_HAM_VHFDX); run(3000); tap(SP3_BACK_X + 50, SATB_Y + 30); check(vhfAlert == 1 && sim::nvs["airradar/vhfal"] == "1", "ALERT ON is stored"); showScreen(SCR_HAM); run(2000); check(sim::pskrConn && vhfState == VHF_ONLINE, "alert on: stays connected in the background");
       { const bool m0 = wifiMetered; wifiMetered = true; run(1000); check(!sim::pskrConn, "DATA SAVER network: no background connection"); wifiMetered = m0; run(8000); check(sim::pskrConn, "back on a normal network: connected again"); }
       { const int p0 = sim::pskrPings; run(100000); check(sim::pskrPings >= p0 + 2 && vhfState == VHF_ONLINE, "keep-alive ping every 45 s"); }
+      { const uint32_t c0 = vhfCalcCount; pub("6m", "FT8", "TA1LOC", mine, "TA1XYZ", mine, -7); run(3000); check(screen != SCR_HAM_VHFDX && vhfCalcCount == c0 + 1, "v5.60.2: page closed, a new report: the levels are worked out once, not on every loop turn"); }
       sim::us += 16ull * 60 * 1000000ull; run(3000); check(vhfLevel[0] == 0 && vhfLevel[1] == 0, "after 15 minutes without far signals the bands are QUIET again");
       // ducting forecast
       sim::wxDuct = true; showScreen(SCR_HAM_VHFDX); run(1500); vhfWxTriedUnix = 0; run(3000); check(vhfTropoNow() >= 7.0f && !strcmp(vhfTropoWord(vhfTropoNow()), "DUCTING") && vhfWxBase[0] < 20, "warm dry air over moist surface air: index 7 or more, DUCTING, layer at the ground"); shot("75_vhfdx_duct"); sim::wxDuct = false;
@@ -2825,6 +2827,7 @@ int main(int argc, char** argv) {
     auto said = [](size_t from, const char* what) { int n = 0; for (size_t q = from; q < sim::serialLog.size(); q++) if (sim::serialLog[q].find(what) != std::string::npos) n++; return n; };
     const size_t f0 = sim::heapFree, b0 = sim::heapBlock; setMode(MODE_HOME); run(500); showScreen(SCR_HOME); run(6000);
     check(!memLow && said(0, "Bellek: ic bos ") == 1, "enough memory: no warning; one summary line a minute after the start");
+    { const size_t d0 = sim::serialLog.size(); run(61000); check(said(0, "Dongu: ") >= 1 && said(0, " tur/s, en uzun tur ") >= 1 && said(d0, "Dongu: ") >= 1, "v5.60.2: the log gets a main-loop line (turns per second, longest turn) every minute"); }
     auto red = [] { int n = 0; const uint16_t c = uiRgb(255, 80, 80); for (int y = 444; y < 462; y++) for (int x = 20; x < 460; x++) if (lcd.readPixel(x, y) == c) n++; return n; };
     check(red() == 0, "(no red line on HOME)");
     size_t n0 = sim::serialLog.size(); const uint32_t c0 = memLowCount; sim::heapFree = 15000; run(6000); check(memLow && memLowCount == c0 + 1 && said(n0, "IC BELLEK AZ (bos 15000") == 1, "free internal memory under 16000: warning, one line in the log");
@@ -2836,6 +2839,110 @@ int main(int argc, char** argv) {
     sim::heapBlock = 7000; run(6000); check(memLow && memLowCount == c0 + 2, "a largest block under 8000 warns too, with plenty free"); sim::heapBlock = b0; run(6000); check(!memLow, "(cleared)");
     { showScreen(SCR_HOME); run(1500); check(red() == 0, "HOME: the line is gone"); }
     sim::heapFree = f0; sim::heapBlock = b0; run(6000);
+    { // 5.60.4: temporary radar frame and page change measurements (the simulated clock does not move inside a turn:
+      // every time is 0 here, only the lines and the names are checked)
+      showScreen(SCR_RADAR); run(500); const size_t d0 = sim::serialLog.size(); run(61000);
+      size_t at = 0; for (size_t q = d0; q < sim::serialLog.size(); q++) if (sim::serialLog[q].rfind("Radar kare (us):", 0) == 0) { at = q; break; }
+      const std::string rl = at ? sim::serialLog[at] : std::string();
+      check(at && rl.find(" arka plan kopyala ") != std::string::npos && rl.find(" grid ") != std::string::npos && rl.find(" tarama gostergesi ") != std::string::npos
+            && rl.find(" ekrana aktar ") != std::string::npos && rl.find("; toplam ") != std::string::npos && rl.find(", kare ") != std::string::npos
+            && rl.find("; tuval ") != std::string::npos && rkFrames < 5000, "v5.60.4: on the radar the log gets a frame line (14 parts, total, frame count, canvas memory) every minute");
+      showScreen(SCR_HOME); run(61000); const size_t d1 = sim::serialLog.size(); run(61000);     // (the first minute may still hold radar frames)
+      check(said(d1, "Radar kare (us):") == 0 && said(d1, "Dongu: ") >= 1, "(a minute without radar frames writes no frame line)");
+      const uint32_t keep = ssLogMinUs; ssLogMinUs = 0;
+      showScreen(SCR_RADAR); run(500); size_t d2 = sim::serialLog.size(); showScreen(SCR_HOME);
+      char want[64]; snprintf(want, sizeof(want), "Sayfa gecisi %d > %d: ", SCR_RADAR, SCR_HOME);
+      check(said(d2, want) == 1 && said(d2, "(kayit 0 ms: yok; tuval birak 0 ms; cizim 0 ms)") == 1, "v5.60.4: a slow page change writes one line: from > to, saves, canvas release, drawing");
+      d2 = sim::serialLog.size(); showScreen(SCR_SETTINGS);
+      check(said(d2, "Sayfa gecisi ") == 1 && said(d2, "tuval birak") == 0, "(the canvas release is shown only when leaving the radar)");
+      ssLogMinUs = keep; showScreen(SCR_HOME); run(1500);
+    }
+    { // 5.60.5: the unchanging radar background is drawn once into a second canvas; the frame stays pixel for pixel the same
+      setMode(MODE_RADAR); showScreen(SCR_RADAR); run(3000);
+      check(radarCanvas.getBuffer() != nullptr && radarBg.getBuffer() != nullptr && radarBgMask != nullptr, "v5.60.5: the background canvas and its mask are allocated with the radar canvas");
+      static uint8_t oldA[RADAR_CANVAS_BYTES], oldB[RADAR_CANVAS_BYTES];
+      auto same = [&](const char* what) {                 // old path, new path, old path again: the new frame equals both
+        bool ok = true; int frames = 0;
+        const float angles[] = { 0.0f, 37.5f, 95.0f, 181.0f, 268.2f, 300.0f, 359.6f };
+        for (float a : angles) {
+          sweepAngle = a;
+          radarBgUse = false; drawRadarFrame(); memcpy(oldA, radarCanvas.getBuffer(), RADAR_CANVAS_BYTES);
+          radarBgUse = true;  drawRadarFrame(); const bool n1 = memcmp(oldA, radarCanvas.getBuffer(), RADAR_CANVAS_BYTES) == 0;
+          memcpy(oldB, radarCanvas.getBuffer(), RADAR_CANVAS_BYTES);
+          radarBgUse = false; drawRadarFrame(); const bool n2 = memcmp(oldB, radarCanvas.getBuffer(), RADAR_CANVAS_BYTES) == 0;
+          radarBgUse = true;
+          if (!(n1 && n2)) { ok = false; printf("  radar background differs (%s) at sweep %.1f\n", what, a); }
+          frames++;
+        }
+        return ok && frames == 7;
+      };
+      int shown = 0; for (int i = 0; i < planeCount; i++) if (liveState[i] != T_HIDDEN) shown++;
+      check(same("start") && planeCount > 0, "v5.60.5: the frame drawn over the copied background is byte for byte the frame of the old path (7 sweep angles, aircraft on screen)");
+      uint32_t b0 = radarBgBuilds; drawRadarFrame(); drawRadarFrame();
+      check(radarBgBuilds == b0, "(nothing changed: the background is not drawn again)");
+      const int ri0 = rangeIdx; rangeIdx = (rangeIdx + 1) % 4; updateRangeKm(); b0 = radarBgBuilds;
+      check(same("range") && radarBgBuilds == b0 + 1, "v5.60.5: a new range redraws the background once (labels), frame still the same as the old path");
+      const uint8_t u0 = unitDist; unitDist = !u0; b0 = radarBgBuilds;
+      check(same("unit") && radarBgBuilds == b0 + 1, "(km / NM redraws it)");
+      unitDist = u0; rangeIdx = ri0; updateRangeKm();
+      const uint8_t th0 = uiTheme; b0 = radarBgBuilds; themeApply(th0 == THEME_GREEN ? THEME_AMBER : THEME_GREEN, false); drawRadarFrame();
+      check(radarBgBuilds == b0 + 1, "v5.60.5: a new theme redraws the background");
+      themeApply(th0, false);
+      displayRotation = 1; applyAspect(); b0 = radarBgBuilds;
+      check(same("rotation") && radarBgBuilds == b0 + 1, "(a rotated screen, other pixel aspect: redrawn and still the same)");
+      displayRotation = 0; applyAspect(); drawRadarFrame();
+      showScreen(SCR_HOME); run(300);
+      check(radarCanvas.getBuffer() == nullptr && radarBg.getBuffer() == nullptr && radarBgMask == nullptr, "v5.60.5: leaving the radar frees the background canvas and its mask too");
+      showScreen(SCR_RADAR); run(300);
+      check(radarBg.getBuffer() != nullptr && radarBgMask != nullptr, "(and coming back allocates them again)");
+      (void)shown; needFullPush = true; setMode(MODE_HOME); run(500);
+    }
+    { // 5.60.5: the mesh save no longer holds up a page change when only the nodes changed
+      check(meshAlloc(), "(mesh tables)");
+      setMode(MODE_HOME); showScreen(SCR_HOME); run(2500); meshStoreFlush(); run(2500);
+      size_t n0 = sim::serialLog.size(); meshMarkNodesDirty();
+      showScreen(SCR_SETTINGS); showScreen(SCR_HOME); showScreen(SCR_SETTINGS);
+      check(said(n0, "Mesh kaydi:") == 0 && meshNodesDirty, "v5.60.5: only nodes changed: page changes do not write the mesh file");
+      meshStoreService(millis() - 7);
+      check(said(n0, "Mesh kaydi:") == 0 && meshNodesDirty, "(a node time written in the same turn does not count as 15 minutes: signed difference)");
+      meshStoreSavedMs = 0; meshStoreDirty = true; n0 = sim::serialLog.size(); showScreen(SCR_HOME);
+      check(said(n0, "Mesh kaydi:") == 1 && !meshStoreDirty && !meshNodesDirty, "v5.60.5: a message changed: written at the next page change (the nodes go with it)");
+      run(2500); meshMarkNodesDirty(); sim::us += 14ull * 60ull * 1000000ull; n0 = sim::serialLog.size(); meshStoreService(millis() - 7); showScreen(SCR_SETTINGS);
+      check(said(n0, "Mesh kaydi:") == 0 && meshNodesDirty, "(14 minutes later: still not written)");
+      sim::us += 61ull * 1000000ull; n0 = sim::serialLog.size(); meshStoreService(millis() - 7);
+      check(said(n0, "Mesh kaydi:") == 1 && !meshNodesDirty && screen == SCR_SETTINGS, "v5.60.5: 15 minutes after the first node change the nodes are written even without a page change");
+      run(2500); meshMarkNodesDirty(); n0 = sim::serialLog.size(); showScreen(SCR_SLEEP);
+      check(said(n0, "Mesh kaydi:") == 1 && !meshNodesDirty, "v5.60.5: going to sleep writes the waiting node changes");
+      showScreen(SCR_HOME); run(2500); meshMarkNodesDirty(); n0 = sim::serialLog.size(); meshStoreFlush();
+      check(said(n0, "Mesh kaydi:") == 1 && !meshNodesDirty, "(and so does the flush before a firmware update)");
+      run(500);
+    }
+    { // 5.60.5: MOON page reads its calculation from a cache; the picture stays the same
+      setMode(MODE_HOME); showScreen(SCR_PROP_MENU); run(300);
+      auto grab = []() { std::vector<uint16_t> v; v.reserve(480 * 356); for (int y = 44; y < 400; y++) for (int x = 0; x < 480; x++) v.push_back(lcd.readPixel(x, y)); return v; };
+      uint32_t c0 = moonCalcs; showScreen(SCR_MOON); const std::vector<uint16_t> p1 = grab();
+      check(moonClockOk() && moonCalcs == c0 + 1, "v5.60.5: opening MOON calculates once");
+      showScreen(SCR_MOON); const std::vector<uint16_t> p2 = grab();
+      check(moonCalcs == c0 + 1 && p2 == p1, "v5.60.5: a redraw reads the cache (no new calculation) and draws the same picture");
+      drawMoonBody(true); const std::vector<uint16_t> p3 = grab();
+      check(moonCalcs == c0 + 2 && p3 == p1, "(a fresh calculation at the same time draws the same picture as the cached one)");
+      const double la0 = homeLat; homeLat += 1.0; showScreen(SCR_MOON);
+      check(moonCalcs == c0 + 3, "(a new home position calculates again)");
+      homeLat = la0; showScreen(SCR_MOON); c0 = moonCalcs; propExtraService(moonDrawMs + 60000UL);
+      check(moonCalcs == c0 + 1, "(the one-minute refresh calculates again)");
+      showScreen(SCR_PROP_MENU); run(300); c0 = moonCalcs; showScreen(SCR_MOON);
+      check(moonCalcs == c0 + 1, "(leaving and opening the page again calculates again)");
+      showScreen(SCR_HOME); run(300);
+    }
+    { // 5.60.5: temporary measurement of the APRS map drawing in the page change line
+      const uint32_t keep = ssLogMinUs; ssLogMinUs = 0; setMode(MODE_APRS); run(1000);
+      showScreen(SCR_HOME); size_t n0 = sim::serialLog.size(); showScreen(SCR_APRS);
+      check(said(n0, "; APRS (ms): harita kur ") == 1 && said(n0, ", istasyonlar ") == 1 && said(n0, ", ekrana aktar ") == 1 && said(n0, "; harita ") == 1,
+            "v5.60.5: a page change into the APRS map adds the parts of the drawing (map build, stations, push...) to its line");
+      n0 = sim::serialLog.size(); showScreen(SCR_HOME);
+      check(said(n0, "Sayfa gecisi ") == 1 && said(n0, "APRS (ms)") == 0, "(other pages do not get them)");
+      ssLogMinUs = keep; setMode(MODE_HOME); run(500);
+    }
   }
 
   { // ---- v5.51.1: findings of the two daily reviews (data protection and wording)
@@ -2890,6 +2997,14 @@ int main(int argc, char** argv) {
     auto said = [](size_t from, const char* what) { int n = 0; for (size_t q = from; q < sim::serialLog.size(); q++) if (sim::serialLog[q].find(what) != std::string::npos) n++; return n; };
     check(memTabCount == 64 && memTabBytes > 30000 && said(0, "tablo PSRAM'de") == 1, "64 tables, more than 30 KB, were taken out of internal RAM at start"); printf("  tables in PSRAM: %d, %u bytes\n", memTabCount, (unsigned)memTabBytes);
     check(said(0, "Bellek[acilis]") == 1 && said(0, "Bellek[tablolar]") == 1 && said(0, "Bellek[setup bitti]") == 1 && said(0, "Bellek: yigin payi") == 1, "the start-up writes its memory stages and the stack margins to the serial port");
+    { // 5.60.3: before the audio task exists the stack line said "ses 0 / 4096", which reads like an exhausted stack
+      TaskHandle_t keep = audioTaskHandle; const size_t d0 = sim::serialLog.size();
+      audioTaskHandle = nullptr; memStackLine();
+      const bool none = said(d0, ", ses yok") == 1 && said(d0, "ses 0 /") == 0;
+      audioTaskHandle = keep ? keep : (TaskHandle_t)&keep; const size_t d1 = sim::serialLog.size(); memStackLine();
+      const bool some = said(d1, ", ses 3000 / 4096") == 1;
+      audioTaskHandle = keep;
+      check(none && some, "v5.60.3: the stack line says 'ses yok' while there is no audio task, and the margin once there is one"); }
     check(messages && dmrCalls && qsoFiltIdx && sstvItems && stnDist && scanSsid && dxcShown && wifiNets && rptUser && aprsLogin && staX && staY && losElev && losPendElev && watchHits && openSigs && meshSeenFrom && meshSeenId && tafRaw && tafPendRaw && dxnMask && dxnCanon && pxTr && vhfPkt && openPosTab && qrMod && qrFn && ognDdbPend && abTab && friends && stWe && stWn && stWc && ionoStn && ionoPendStn && rflOrder, "every moved table has its memory");
     check(sizeof(messages) == sizeof(void*) && sizeof(friends) == sizeof(void*), "(they are pointers now: sizeof gives the pointer, so sizes are written as sizeof(Type) * COUNT)");
     { char keep[420]; memcpy(keep, aprsLogin, 420); char big[600]; memset(big, 'A', 599); big[599] = 0; snprintf(aprsLogin, 420, "%s", big); check(strlen(aprsLogin) == 419, "a text table keeps its full length (420)"); memcpy(aprsLogin, keep, 420); }
@@ -3221,9 +3336,9 @@ int main(int argc, char** argv) {
       check(said(n0, "ilk donanim tasmalari (baslangictan ms): ") == 1 && said(n0, "(baslangictan ms): yok") == 0 && WiFi.sleepSets == sets0 && hkRxCore == -1, "a run logs when the hardware overflows happened; Wi-Fi power save is left alone; (simulator: the port is opened by the main loop)");
       tap(HTB_RX_X + 60, MB_Y + 30); pump(300); }
     // no flash writes while audio flows
-    { const bool d0 = settingsDirty; settingsDirty = true; showScreen(SCR_HELPER_TEST); check(htFlashQuiet() && settingsDirty, "settings changed during the test are not written to flash while audio flows"); pump(300); shot("320_audio_test_serial_row");
+    { qsoDirty = true; showScreen(SCR_HELPER_TEST); check(htFlashQuiet() && qsoDirty, "a logbook changed during the test is not written to flash while audio flows"); pump(300); shot("320_audio_test_serial_row");
       size_t n0 = sim::serialLog.size(); tap(HTB_RX_X + 60, MB_Y + 30); pump(500); check(htDir == HT_IDLE && !htFlashQuiet() && said(n0, "seri: donanim tasmasi") == 1, "the test ends: the log line carries the serial counters");
-      showScreen(SCR_HELPER_TEST); check(!settingsDirty, "after the test the next page change writes the waiting settings"); settingsDirty = d0; }
+      showScreen(SCR_HELPER_TEST); check(!qsoDirty, "after the test the next page change writes the waiting logbook"); }
     // link off parks the reader before the port closes
     tap(HTB_BACK_X + 40, MB_Y + 30); tap(HKB_ONOFF_X + 60, MB_Y + 30); check(!hkOn && !hkRxRun && !Serial2.open, "LINK OFF: the reader is stopped, then the port closes"); tap(HKB_ONOFF_X + 60, MB_Y + 30); check(Serial2.open && Serial2.rxFifoFullAtBegin == 16, "link on again: the threshold (reset by closing) is set again before the port opens"); tap(HKB_ONOFF_X + 60, MB_Y + 30);
     tap(HKB_BACK_X + 40, MB_Y + 30); hkFwSize = fwSize0; sndVol = vol0; Serial2.in = nullptr; Serial2.out = nullptr; setMode(MODE_HOME); run(300);

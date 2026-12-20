@@ -144,7 +144,28 @@ static void moonTileHint(char* out, size_t cap) {
 // ---------- MOON / EME sayfası ----------
 static uint32_t moonDrawMs = 0;
 
-static void drawMoonBody() {
+// 5.60.5: sayfanın hesabı önbellekte (inceleme bulgusu 6: doğuş / batış araması çizim başına 300'e kadar ay hesabı,
+// ilk çizim 227 ms). Hesap sayfa açılırken bir kez, dakikalık tazelemede, konum değişince ya da saat geri gidince /
+// bir dakikadan çok ilerleyince yapılır; öteki yeniden çizimler (tema, kayıt sonrası) önbellekten okur.
+static uint32_t moonCacheUnix = 0;                      // 0: boş (sayfadan çıkınca boşalır)
+static double   moonCacheLat = 0, moonCacheLon = 0;
+static MoonNow  moonCacheM;
+static uint32_t moonCacheRise = 0, moonCacheSet = 0;
+static uint32_t moonCalcs = 0;                          // hesap kaç kez yapıldı (simülatör denetimi)
+
+static void moonCacheUpdate(uint32_t unix, bool force) {
+  if (!force && moonCacheUnix != 0 && moonCacheLat == homeLat && moonCacheLon == homeLon && unix >= moonCacheUnix
+      && unix - moonCacheUnix < 60) return;
+  moonCompute(unix, homeLat, homeLon);
+  moonCacheM = moonR;
+  moonRiseSet(unix, homeLat, homeLon, moonCacheRise, moonCacheSet);
+  moonCacheUnix = unix;
+  moonCacheLat = homeLat;
+  moonCacheLon = homeLon;
+  moonCalcs++;
+}
+
+static void drawMoonBody(bool fresh) {
   char buf[96], a[8], b[8];
   lcd.fillRect(MARGIN + 1, 44, 468, 356, TFT_BLACK);
   lcd.setTextDatum(top_center);
@@ -157,9 +178,8 @@ static void drawMoonBody() {
     lcd.drawString(tr("the Moon is calculated from the time: connect WiFi or a GPS"), 240, 210);
     return;
   }
-  const uint32_t unix = (uint32_t)time(nullptr);
-  moonCompute(unix, homeLat, homeLon);
-  const MoonNow m = moonR;
+  moonCacheUpdate((uint32_t)time(nullptr), fresh);
+  const MoonNow m = moonCacheM;
   moonDisc(110, 130, 62, m.illum, m.elong);
   lcd.setTextDatum(top_left);
   lcd.setTextSize(2);
@@ -188,8 +208,7 @@ static void drawMoonBody() {
   snprintf(buf, sizeof(buf), "AZ %03.0f  EL %+.0f", m.az, m.el);
   lcd.drawString(buf, 240, 216);
   lcd.setTextSize(2);
-  uint32_t rise = 0, set = 0;
-  moonRiseSet(unix, homeLat, homeLon, rise, set);
+  const uint32_t rise = moonCacheRise, set = moonCacheSet;
   moonHm(rise, a, sizeof(a)); moonHm(set, b, sizeof(b));
   if (up) { lcd.setTextColor(TFT_YELLOW, TFT_BLACK); snprintf(buf, sizeof(buf), tr("ABOVE THE HORIZON, sets %s"), b); }
   else    { lcd.setTextColor(green, TFT_BLACK);      snprintf(buf, sizeof(buf), tr("below the horizon, rises %s"), a); }
@@ -216,7 +235,7 @@ static void drawMoonBody() {
 
 static void drawMoon() {
   uiTitle(tr("MOON / EME"));
-  drawMoonBody();
+  drawMoonBody(false);                                  // (sayfa yeni açıldıysa önbellek boştur: hesaplanır)
   moonDrawMs = millis();
   uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, tr("BACK"), false);
 }
@@ -539,12 +558,13 @@ static void propAllTap(int x, int y) {
 
 // Ana döngüden: açık sayfayı tazeler
 static void propExtraService(uint32_t now) {
+  if (screen != SCR_MOON) moonCacheUnix = 0;            // 5.60.5: sayfa yeniden açılınca baştan hesaplansın
   if (screen == SCR_PROP_ALL && now - propAllDrawMs >= 2000UL) {
     propAllDrawMs = now;
     const uint32_t sig = propAllSignature();
     if (sig != propAllSig) { propAllSig = sig; drawPropAllBody(); }
   } else if (screen == SCR_MOON && now - moonDrawMs >= 60000UL) {
     moonDrawMs = now;
-    drawMoonBody();
+    drawMoonBody(true);                                 // dakikalık tazeleme: yeni hesap
   }
 }

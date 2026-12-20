@@ -45,7 +45,9 @@ static int        vhfCount = 0;
 static volatile int vhfState = VHF_OFF;
 static uint32_t   vhfRetryMs = 0, vhfLastRxMs = 0, vhfLastPingMs = 0, vhfDrawMs = 0, vhfBackoffMs = 5000, vhfStateMs = 0;
 static uint32_t   vhfMsgs = 0;
-static bool       vhfDirty = false, vhfLoaded = false;
+static bool       vhfDirty = false, vhfLoaded = false;   // vhfDirty: sayfa yeniden çizilsin (çizilince sıfırlanır)
+static bool       vhfCalcDirty = false;                 // 5.60.2: düzeyler yeniden hesaplansın (hesaplanınca sıfırlanır; sayfa kapalıyken her turda hesap olmasın)
+static uint32_t   vhfCalcCount = 0;                     // vhfRecompute çağrı sayısı (simülatör testi için)
 static uint8_t    vhfAlert = 0;                         // NVS "vhfal": 0 kapalı, 1 açık (arka planda da bağlı kalır)
 static int        vhfLevel[VHF_BANDS] = {0, 0};         // 0 sakin, 1 uzak sinyal var, 2 açık
 static int        vhfFarN[VHF_BANDS] = {0, 0};
@@ -135,6 +137,7 @@ static bool vhfInArea(const char* loc) {
 
 // Pencere içindeki uzak duyumlardan bantların düzeyi; yükselişte (uyarı açıksa) ses
 static void vhfRecompute(bool mayRing) {
+  vhfCalcCount++;
   const uint32_t unix = (uint32_t)time(nullptr);
   for (int b = 0; b < VHF_BANDS; b++) {
     int far = 0, pairs = 0;
@@ -211,7 +214,7 @@ static void vhfHandleSpot(const char* json, size_t len) {
   if (at < 0) at = vhfCount < VHF_MAX ? vhfCount++ : VHF_MAX - 1;      // dolunca en eski düşer
   memmove(&vhfSpots[1], &vhfSpots[0], sizeof(VhfSpot) * at);           // en yeni üste
   vhfSpots[0] = n;
-  vhfDirty = true;
+  vhfDirty = vhfCalcDirty = true;
 }
 
 // ---------- MQTT ----------
@@ -281,7 +284,7 @@ static void vhfHandlePacket() {
   } else if (type == 0x90) {                            // SUBACK
     vhfState = VHF_ONLINE;
     vhfBackoffMs = 5000;
-    vhfDirty = true;
+    vhfDirty = vhfCalcDirty = true;
     Serial.printf("VHF DX: abone olundu (%d kare)\n", vhfGridN);
   } else if (type == 0x30) {                            // PUBLISH (QoS 0)
     if (vhfPktGot < 2 || vhfPktLen > (sizeof(uint8_t) * (900))) return;           // (sığmayan paket atlanır)
@@ -427,7 +430,7 @@ static void vhfAprsLine(const char* line) {
   snprintf(vhfAprs[0].from, sizeof(vhfAprs[0].from), "%s", aprsP.name);
   snprintf(vhfAprs[0].igate, sizeof(vhfAprs[0].igate), "%s", igate);
   if (at == vhfAprsCount - 1 || at > 0) Serial.printf("VHF DX: APRS dogrudan %s > %s %u km\n", aprsP.name, igate, (unsigned)vhfAprs[0].km);
-  vhfDirty = true;
+  vhfDirty = vhfCalcDirty = true;
 }
 
 static int vhfAprsRecent() {                            // son 60 dakikadaki doğrudan uzak duyumlar
@@ -458,7 +461,7 @@ static void vhfService(uint32_t now) {
       vhfWxT0 = vhfWxPendT0;
       vhfWxFetchedUnix = (uint32_t)time(nullptr);
     }
-    vhfDirty = true;
+    vhfDirty = vhfCalcDirty = true;
   }
   if ((screen == SCR_HAM_VHFDX || screen == SCR_PROP_ALL) && !vhfWxBusy) {
     const uint32_t unix = (uint32_t)time(nullptr);
@@ -483,13 +486,13 @@ static void vhfService(uint32_t now) {
           vhfBackoffMs = vhfBackoffMs >= 60000 ? 120000 : vhfBackoffMs * 2;   // 5, 10, 20, 40, 80, 120 s
           vhfJob = true;
           xTaskNotifyGive(fetchTaskHandle);
-          vhfDirty = true;
+          vhfDirty = vhfCalcDirty = true;
         }
       } else if (vhfState != VHF_CONNECTING) {
-        if (!vhfClient.connected() && vhfClient.available() <= 0) { vhfClient.stop(); vhfState = VHF_FAILED; vhfRetryMs = now + vhfBackoffMs; vhfDirty = true; }
+        if (!vhfClient.connected() && vhfClient.available() <= 0) { vhfClient.stop(); vhfState = VHF_FAILED; vhfRetryMs = now + vhfBackoffMs; vhfDirty = vhfCalcDirty = true; }
         else if (now - vhfLastRxMs > 150000UL || (vhfState != VHF_ONLINE && now - vhfStateMs > 20000UL)) {              // yarı açık ya da yanıtsız
           Serial.println("VHF DX: yanit yok, yeniden baglaniliyor");
-          vhfClient.stop(); vhfState = VHF_FAILED; vhfRetryMs = now + vhfBackoffMs; vhfDirty = true;
+          vhfClient.stop(); vhfState = VHF_FAILED; vhfRetryMs = now + vhfBackoffMs; vhfDirty = vhfCalcDirty = true;
         } else {
           if (vhfState == VHF_ONLINE && now - vhfLastPingMs > 45000UL) { const uint8_t ping[2] = {0xC0, 0x00}; vhfClient.write(ping, 2); vhfLastPingMs = now; }
           int budget = 4000;
@@ -515,7 +518,7 @@ static void vhfService(uint32_t now) {
   }
   // Düzeyler: yeni veri geldiğinde ve dakikada bir (eski duyumlar pencereden düşsün)
   static uint32_t lastCalcMs = 0;
-  if (vhfSpots != nullptr && (vhfDirty || now - lastCalcMs > 60000UL)) { lastCalcMs = now; vhfRecompute(true); }
+  if (vhfSpots != nullptr && (vhfCalcDirty || now - lastCalcMs > 60000UL)) { vhfCalcDirty = false; lastCalcMs = now; vhfRecompute(true); }
   if (screen == SCR_HAM_VHFDX && (vhfDirty || now - vhfDrawMs > 30000UL) && now - vhfDrawMs > 1500UL) {
     vhfDirty = false;
     vhfDrawMs = now;

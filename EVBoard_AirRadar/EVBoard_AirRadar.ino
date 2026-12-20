@@ -129,7 +129,7 @@
 #include "src/mesh_crypto.h"              // Meshtastic AES-128/256-CTR PSK crypto
 
 
-#define FW_VERSION "5.60.1"
+#define FW_VERSION "5.60.5"
 
 // ============================================================================
 // [1] KULLANICI AYARLARI
@@ -5119,6 +5119,61 @@ static bool     radarCanvasInPsram = false;
 static uint32_t radarCanvasAllocs = 0;
 static void     setupPalette();
 
+// ---------- 5.60.5: değişmeyen arka plan ayrı tuvalde ----------
+// Izgara, halkalar, çapraz çizgiler, mesafe yazıları ve açı ölçeği karede 15 ms tutuyordu ve hiç değişmiyor (5.60.4
+// kart ölçümü). Bunlar radarBg'ye (ana tuvalle aynı: 480 x 480, 4 bit, PSRAM) bir kez çizilir; her karede ana tuvale
+// kopyalanır, değişen katmanlar üstüne eskisi gibi çizilir. Eski sırada tarama ızgaradan SONRA, halkalardan ÖNCE
+// çizildiği için halkalar / yazılar taramanın üstündedir; görüntü piksel piksel aynı kalsın diye radarBgMask (aynı
+// boyut, PSRAM) arka planda halka / yazı katmanının dokunduğu pikselleri tutar ve tarama çizildikten sonra yalnızca
+// taramanın sınır kutusunda o pikseller arka plandan geri yazılır.
+// Arka planın girdileri (radarBgKey): menzil ve birim (rangeInUnit(), unitDist: mesafe yazıları), X_CORR / Y_CORR
+// (ekran yönü displayRotation ve bölünmüş ekran splitScreen; applyAspect), tema (palet kuşağı radarPalGen; tuval
+// renk değil palet numarası tutar, yine de tema değişince yeniden çizilir). Yazı tipi açılışta bir kez kurulur
+// (trFont, dil değişince değişmez) ve arka plan yazıları tr() kullanmaz; açı ölçeği yöne göre dönmez. CX, CY, R ve
+// ızgara sabittir. Biri değişince arka plan bir sonraki karede yeniden çizilir.
+// Bellek: ikisi de yalnızca radar tuvaliyle birlikte durur (radarCanvasEnsure / radarCanvasFree). Ayrılamazsa her
+// karede eskisi gibi çizilir.
+LGFX_Sprite     radarBg(&lcd);
+static uint8_t* radarBgMask = nullptr;
+static bool     radarBgValid = false;                   // arka plan tuvali radarBgKey'e göre güncel mi
+static bool     radarBgUse = true;                      // (simülatör: false ile eski yol, karşılaştırma için)
+static uint32_t radarPalGen = 0;                        // setupPalette her çağrıldığında artar
+static uint32_t radarBgBuilds = 0;                      // arka plan kaç kez çizildi
+static int      radarBgKeyRange = -1;
+static uint8_t  radarBgKeyUnit = 0;
+static float    radarBgKeyX = 0, radarBgKeyY = 0;
+static uint32_t radarBgKeyPal = 0;
+
+static void radarBgFree() {
+  radarBg.deleteSprite();
+  if (radarBgMask) { free(radarBgMask); radarBgMask = nullptr; }
+  radarBgValid = false;
+}
+
+static bool radarBgAlloc() {                            // ana tuval ayrıldıktan sonra çağrılır
+  static bool palMade = false;
+  if (!palMade) {                                       // (palet tuvalde numara saklamak içindir; renkleri kullanılmaz)
+    radarBg.setColorDepth(4);
+    radarBg.createPalette();
+    palMade = true;
+  }
+  radarBg.setPsram(true);
+  radarBgValid = false;
+  if (radarBg.getBuffer() == nullptr && !radarBg.createSprite(480, 480)) {
+    Serial.println("Radar arka plan tuvali ayrilamadi; arka plan her karede cizilir");
+    radarBgFree();
+    return false;
+  }
+  if (radarBgMask == nullptr) radarBgMask = (uint8_t*)ps_malloc(RADAR_CANVAS_BYTES);
+  if (radarBgMask == nullptr) {
+    Serial.println("Radar arka plan maskesi ayrilamadi; arka plan her karede cizilir");
+    radarBgFree();
+    return false;
+  }
+  radarBg.setFont(&trFont);
+  return true;
+}
+
 static bool radarCanvasEnsure() {
   if (radarCanvas.getBuffer() != nullptr) return true;
   const size_t block = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL);
@@ -5135,6 +5190,7 @@ static bool radarCanvasEnsure() {
   radarCanvasInPsram = psram;
   radarCanvasAllocs++;
   setupPalette();
+  radarBgAlloc();                                       // 5.60.5 (ayrılamazsa arka plan her karede çizilir)
   Serial.printf("Radar tuvali ayrildi (%s); ic bos %u, en buyuk blok %u\n", psram ? "PSRAM: ic bellekte yer azdi" : "ic bellek",
                 (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
   return true;
@@ -5143,11 +5199,13 @@ static bool radarCanvasEnsure() {
 static void radarCanvasFree() {
   if (splitScreen || radarCanvas.getBuffer() == nullptr) return;
   radarCanvas.deleteSprite();                           // (palet silinmez; çizim çağrıları boş tuvalde kırpılır)
+  radarBgFree();                                        // 5.60.5: arka plan tuvali de
 }
 
 static void setupPalette() {                            // (tema değişince yeniden çağrılır; palet bir kez kurulur)
   static bool made = false;
   if (!made) { radarCanvas.createPalette(); made = true; }
+  radarPalGen++;                                        // 5.60.5: tema değişti, arka plan yeniden çizilsin
   setPaletteEntry(C_BLACK,  0,   0,   0);
   setPaletteEntry(C_GRID,   0,   45,  10);
   setPaletteEntry(C_DIM,    0,   90,  18);
@@ -5162,27 +5220,47 @@ static void setupPalette() {                            // (tema değişince yen
   setPaletteEntry(C_RED,    255, 60,  60);
 }
 
-static void radialLine(float angleDeg, float r1, float r2, int col) {
+static void radialLine(LGFX_Sprite& cv, float angleDeg, float r1, float r2, int col) {
   const float rad = (angleDeg - 90) * DEG_TO_RAD;
   const float c = cosf(rad) * X_CORR, s = sinf(rad) * Y_CORR;
-  radarCanvas.drawLine(CX + (int)lroundf(c * r1), CY + (int)lroundf(s * r1),
+  cv.drawLine(CX + (int)lroundf(c * r1), CY + (int)lroundf(s * r1),
                        CX + (int)lroundf(c * r2), CY + (int)lroundf(s * r2), col);
 }
 
-static void drawGrid() {
-  radarCanvas.fillSprite(C_BLACK);
+// ---------- 5.60.4: GEÇİCİ radar karesi ölçümü (sonraki istemde kaldırılacak; AGENTS.md bölüm 8) ----------
+// Karenin 14 parçasının (tuvali temizleme, 12 çizim işlevi, ekrana aktarma) süresi ve karenin tamamı toplanır;
+// memWatchService dakikada bir, o dakikada en az bir kare çizildiyse "Radar kare (us):" satırını yazar (kare başına
+// ortalama). Davranış değişmez; yalnızca ölçer. İç RAM'e 64 bayt (adlar flaşta).
+// 5.60.5: arka plan tuvali varken ilk yuva "arka plan kopyala" (kopya; arka plan yeniden çizildiyse o da), "tarama"
+// halka katmanının geri yazılmasını da içerir; grid / halkalar / capraz / mesafe / aci 0 görünür (yalnızca eski yolda).
+enum { RK_CLEAR, RK_GRID, RK_SWEEP, RK_RINGS, RK_CROSS, RK_DIST, RK_ANGLE, RK_TRAILS, RK_TARGETS, RK_STATUS,
+       RK_COMPASS, RK_RANGE, RK_SWEEPIND, RK_PUSH, RK_N };
+static const char* const RK_NAMES[RK_N] = { "arka plan kopyala", "grid", "tarama", "halkalar", "capraz", "mesafe", "aci", "izler",
+                                            "hedefler", "durum", "pusula", "menzil", "tarama gostergesi", "ekrana aktar" };
+static uint32_t rkUs[RK_N + 1];                         // son yuva: karenin tamamı (drawRadarFrame + presentRadar)
+static uint32_t rkFrames = 0;
+
+static uint32_t rkLap(int slot, uint32_t t0) {          // t0'dan bu yana geçeni yuvaya ekler, yeni başlangıcı verir
+  const uint32_t t = micros();
+  rkUs[slot] += t - t0;
+  return t;
+}
+
+static void drawGrid(LGFX_Sprite& cv) {               // (5.60.5: temizleme drawRadarBackground'da)
   for (int d = -240; d <= 240; d += 40) {
     const int x = CX + rxCorr(d);
     if (x >= RADAR_X && x <= RADAR_X + RADAR_W) {
-      radarCanvas.drawFastVLine(x, RADAR_Y, RADAR_H, C_GRID);
+      cv.drawFastVLine(x, RADAR_Y, RADAR_H, C_GRID);
     }
     const int y = CY + ryCorr(d);
     if (y >= RADAR_Y && y <= RADAR_Y + RADAR_H) {
-      radarCanvas.drawFastHLine(RADAR_X, y, RADAR_W, C_GRID);
+      cv.drawFastHLine(RADAR_X, y, RADAR_W, C_GRID);
     }
   }
-  radarCanvas.drawRect(RADAR_X, RADAR_Y, RADAR_W, RADAR_H, C_GREEN);
+  cv.drawRect(RADAR_X, RADAR_Y, RADAR_W, RADAR_H, C_GREEN);
 }
+
+static int16_t sweepBox[4];                             // 5.60.5: son taramanın sınır kutusu (x0, y0, x1, y1)
 
 static void drawSweep() {
   // Sönümlenen iz: merkezden çıkan ince üçgenler, eskiden yeniye parlaklaşır.
@@ -5205,11 +5283,23 @@ static void drawSweep() {
   const int sy = CY + (int)lroundf(sinf(rad) * R * Y_CORR);
   radarCanvas.drawLine(CX, CY, sx, sy, C_BRIGHT);
   radarCanvas.drawLine(CX + 1, CY, sx + 1, sy, C_BRIGHT);
+  int x0 = CX, y0 = CY, x1 = CX + 1, y1 = CY;           // 5.60.5: taramanın dokunduğu pikseller bu kutuda
+  for (int k = 0; k <= N; k++) {
+    if (px[k] < x0) x0 = px[k];
+    if (px[k] > x1) x1 = px[k];
+    if (py[k] < y0) y0 = py[k];
+    if (py[k] > y1) y1 = py[k];
+  }
+  if (sx < x0) x0 = sx;
+  if (sx + 1 > x1) x1 = sx + 1;
+  if (sy < y0) y0 = sy;
+  if (sy > y1) y1 = sy;
+  sweepBox[0] = (int16_t)x0; sweepBox[1] = (int16_t)y0; sweepBox[2] = (int16_t)x1; sweepBox[3] = (int16_t)y1;
 }
 
 // Kalın dış çerçeve (yarıçap R+4 .. R+7): satır satır doldurulur. Her satırın
 // uç noktaları bir kez hesaplanır; ekran yönü değişince (ringReady) yenilenir.
-static void drawOuterRing() {
+static void drawOuterRing(LGFX_Sprite& cv) {
   const int rIn = R + 4, rOut = R + 7;
   static int16_t outerX[R + 8], innerX[R + 8];          // satır |y| = 0 .. rOut
   const float ryOut = rOut * Y_CORR, ryIn = rIn * Y_CORR;
@@ -5232,71 +5322,71 @@ static void drawOuterRing() {
     for (int side = 0; side < 2; side++) {              // üst ve alt yarı
       const int yy = side ? CY + y : CY - y;
       if (xi < 0) {
-        radarCanvas.drawFastHLine(CX - xo, yy, 2 * xo + 1, C_BRIGHT);
+        cv.drawFastHLine(CX - xo, yy, 2 * xo + 1, C_BRIGHT);
       } else {
-        radarCanvas.drawFastHLine(CX - xo, yy, xo - xi + 1, C_BRIGHT);
-        radarCanvas.drawFastHLine(CX + xi, yy, xo - xi + 1, C_BRIGHT);
+        cv.drawFastHLine(CX - xo, yy, xo - xi + 1, C_BRIGHT);
+        cv.drawFastHLine(CX + xi, yy, xo - xi + 1, C_BRIGHT);
       }
       if (y == 0) break;
     }
   }
 }
 
-static void drawRings() {
+static void drawRings(LGFX_Sprite& cv) {
   for (int k = 1; k <= 4; k++) {                        // %20, 40, 60, 80
     const int r = R * k / 5;
-    radarCanvas.drawEllipse(CX, CY, rxCorr(r), ryCorr(r), C_GREEN);
+    cv.drawEllipse(CX, CY, rxCorr(r), ryCorr(r), C_GREEN);
   }
-  radarCanvas.drawEllipse(CX, CY, rxCorr(R), ryCorr(R), C_BRIGHT);
-  drawOuterRing();
+  cv.drawEllipse(CX, CY, rxCorr(R), ryCorr(R), C_BRIGHT);
+  drawOuterRing(cv);
 }
 
-static void drawCrossLines() {
-  radarCanvas.drawFastHLine(CX - rxCorr(R), CY, rxCorr(R) * 2, C_BRIGHT);
-  radarCanvas.drawFastVLine(CX, CY - ryCorr(R), ryCorr(R) * 2, C_BRIGHT);
+static void drawCrossLines(LGFX_Sprite& cv) {
+  cv.drawFastHLine(CX - rxCorr(R), CY, rxCorr(R) * 2, C_BRIGHT);
+  cv.drawFastVLine(CX, CY - ryCorr(R), ryCorr(R) * 2, C_BRIGHT);
 
   for (int k = 0; k < 5; k++) {                         // halkaların ortası
     const int d = R * (2 * k + 1) / 10;
-    radarCanvas.drawFastVLine(CX + rxCorr(d), CY - 7, 14, C_BRIGHT);
-    radarCanvas.drawFastVLine(CX - rxCorr(d), CY - 7, 14, C_BRIGHT);
-    radarCanvas.drawFastHLine(CX - 7, CY + ryCorr(d), 14, C_BRIGHT);
-    radarCanvas.drawFastHLine(CX - 7, CY - ryCorr(d), 14, C_BRIGHT);
+    cv.drawFastVLine(CX + rxCorr(d), CY - 7, 14, C_BRIGHT);
+    cv.drawFastVLine(CX - rxCorr(d), CY - 7, 14, C_BRIGHT);
+    cv.drawFastHLine(CX - 7, CY + ryCorr(d), 14, C_BRIGHT);
+    cv.drawFastHLine(CX - 7, CY - ryCorr(d), 14, C_BRIGHT);
   }
   for (int a = 30; a < 360; a += 30) {
     if (a % 90 == 0) continue;
-    radialLine(a, 0, R, C_DIM);
+    radialLine(cv, a, 0, R, C_DIM);
   }
 }
 
-static void drawDistanceLabels() {
+static void drawDistanceLabels(LGFX_Sprite& cv) {
   char buf[12];
-  radarCanvas.setTextDatum(middle_center);
-  radarCanvas.setTextSize(1);
-  radarCanvas.setTextColor(C_BRIGHT, C_BLACK);
+  cv.setTextDatum(middle_center);
+  cv.setTextSize(1);
+  cv.setTextColor(C_BRIGHT, C_BLACK);
   for (int k = 1; k <= 4; k++) {
     const int r = ryCorr(R * k / 5);
     // En dıştaki etiket açı rakamlarıyla çakışmasın diye halkanın içine yazılır
     const int off = (k == 4) ? r - 9 : r + 9;
     snprintf(buf, sizeof(buf), "%d%s", (int)lroundf(rangeInUnit() * k / 5.0f), unitDist ? "nm" : "km");
-    radarCanvas.drawString(buf, CX + 20, CY - off);
-    radarCanvas.drawString(buf, CX + 20, CY + off);
+    cv.drawString(buf, CX + 20, CY - off);
+    cv.drawString(buf, CX + 20, CY + off);
   }
-  radarCanvas.drawString("0", CX + 15, CY + 12);
+  cv.drawString("0", CX + 15, CY + 12);
 }
 
-static void drawAngleScale() {
+static void drawAngleScale(LGFX_Sprite& cv) {
   for (int a = 0; a < 360; a++) {
     int len = 4;
     if (a % 10 == 0)     len = 13;
     else if (a % 5 == 0) len = 8;
-    radialLine(a, R - len, R, C_BRIGHT);
+    radialLine(cv, a, R - len, R, C_BRIGHT);
   }
-  radarCanvas.setTextColor(C_BRIGHT, C_BLACK);
-  radarCanvas.setTextSize(2);
-  radarCanvas.setTextDatum(middle_center);
+  cv.setTextColor(C_BRIGHT, C_BLACK);
+  cv.setTextSize(2);
+  cv.setTextDatum(middle_center);
   for (int a = 0; a < 360; a += 30) {
     const float rad = (a - 90) * DEG_TO_RAD;
-    radarCanvas.drawNumber(a, CX + (int)lroundf(cosf(rad) * (R - 28) * X_CORR),
+    cv.drawNumber(a, CX + (int)lroundf(cosf(rad) * (R - 28) * X_CORR),
                               CY + (int)lroundf(sinf(rad) * (R - 28) * Y_CORR));
   }
 }
@@ -5612,24 +5702,103 @@ static void drawSweepIndicator() {                      // sağ alt: tarama aç�
   radarCanvas.drawString(tr("SWEEP"), hx, hy - 38);
 }
 
+// Halka / yazı katmanı (taramanın ÜSTÜNDE kalan arka plan; eski sırayla aynı)
+static void drawRadarOverlay(LGFX_Sprite& cv) {
+  drawRings(cv);
+  drawCrossLines(cv);
+  drawDistanceLabels(cv);
+  drawAngleScale(cv);
+}
+
+static bool radarBgKeyChanged() {
+  return radarBgKeyRange != rangeInUnit() || radarBgKeyUnit != unitDist || radarBgKeyX != X_CORR || radarBgKeyY != Y_CORR
+         || radarBgKeyPal != radarPalGen;
+}
+
+// 5.60.5: arka planı ve maskesini kurar. Maske: halka / yazı katmanı bir kez 0 ile, bir kez 1 ile doldurulmuş tuvale
+// çizilir; iki sonuçta aynı çıkan piksele katman dokunmuştur (katman siyah yazı zemini de çizer, renge bakılamaz).
+// Ana tuval burada geçici olarak kullanılır; arkasından kare zaten baştan kurulur.
+static void radarBgBuild() {
+  radarCanvas.fillSprite(1);
+  drawRadarOverlay(radarCanvas);
+  radarBg.fillSprite(0);
+  drawRadarOverlay(radarBg);
+  const uint8_t* a = (const uint8_t*)radarCanvas.getBuffer();
+  const uint8_t* b = (const uint8_t*)radarBg.getBuffer();
+  for (size_t i = 0; i < RADAR_CANVAS_BYTES; i++) {
+    const uint8_t d = a[i] ^ b[i];
+    radarBgMask[i] = (uint8_t)(((d & 0xF0) ? 0 : 0xF0) | ((d & 0x0F) ? 0 : 0x0F));
+  }
+  radarBg.fillSprite(C_BLACK);
+  drawGrid(radarBg);
+  drawRadarOverlay(radarBg);
+  radarBgKeyRange = rangeInUnit(); radarBgKeyUnit = unitDist; radarBgKeyX = X_CORR; radarBgKeyY = Y_CORR; radarBgKeyPal = radarPalGen;
+  radarBgValid = true;
+  radarBgBuilds++;
+}
+
+static bool radarBgReady() {                            // bu karede arka plan tuvali kullanılabilir mi
+  if (!radarBgUse || radarBg.getBuffer() == nullptr || radarBgMask == nullptr) return false;
+  if (!radarBgValid || radarBgKeyChanged()) radarBgBuild();
+  return true;
+}
+
+// Taramanın sınır kutusunda halka / yazı katmanının piksellerini arka plandan geri yazar (4 baytlık sözcüklerle;
+// kutunun dışında ana tuval zaten arka planla aynıdır, kenarı sözcüğe yuvarlamak bir şey değiştirmez)
+static void radarBgRestoreOverlay() {
+  int x0 = sweepBox[0], y0 = sweepBox[1], x1 = sweepBox[2], y1 = sweepBox[3];
+  if (x0 < 0) x0 = 0;
+  if (y0 < 0) y0 = 0;
+  if (x1 > 479) x1 = 479;
+  if (y1 > 479) y1 = 479;
+  if (x0 > x1 || y0 > y1) return;
+  const int stride = 480 / 2 / 4;                       // satır başına sözcük
+  const int w0 = x0 / 8, w1 = x1 / 8;                   // sözcük başına 8 piksel
+  uint32_t* c = (uint32_t*)radarCanvas.getBuffer();
+  const uint32_t* b = (const uint32_t*)radarBg.getBuffer();
+  const uint32_t* m = (const uint32_t*)radarBgMask;
+  for (int y = y0; y <= y1; y++) {
+    const int row = y * stride;
+    for (int w = w0; w <= w1; w++) {
+      const int i = row + w;
+      c[i] = (c[i] & ~m[i]) | (b[i] & m[i]);
+    }
+  }
+}
+
 static void drawRadarFrame() {
   statusFetching = fetchInProgress;
   updateLive();
-  drawGrid();
-  drawSweep();
-  drawRings();
-  drawCrossLines();
-  drawDistanceLabels();
-  drawAngleScale();
-  drawAircraftTrails();
-  drawTargets();
+  uint32_t t = micros();
+  if (radarBgReady()) {                   // 5.60.5: arka plan kopyalanır, tarama altına girer, halkalar geri yazılır
+    memcpy(radarCanvas.getBuffer(), radarBg.getBuffer(), RADAR_CANVAS_BYTES);
+    radarCanvas.setTextColor(C_BRIGHT, C_BLACK);        // (eski yolda açı ölçeğinden kalan yazı ayarı)
+    radarCanvas.setTextSize(2);
+    radarCanvas.setTextDatum(middle_center);
+    t = rkLap(RK_CLEAR, t);
+    drawSweep();
+    radarBgRestoreOverlay();
+    t = rkLap(RK_SWEEP, t);
+  } else {                                // eski yol: her karede baştan
+    radarCanvas.fillSprite(C_BLACK);      t = rkLap(RK_CLEAR, t);
+    drawGrid(radarCanvas);                t = rkLap(RK_GRID, t);
+    drawSweep();                          t = rkLap(RK_SWEEP, t);
+    drawRings(radarCanvas);               t = rkLap(RK_RINGS, t);
+    drawCrossLines(radarCanvas);          t = rkLap(RK_CROSS, t);
+    drawDistanceLabels(radarCanvas);      t = rkLap(RK_DIST, t);
+    drawAngleScale(radarCanvas);          t = rkLap(RK_ANGLE, t);
+  }
+  drawAircraftTrails(); t = rkLap(RK_TRAILS, t);
+  drawTargets();        rkLap(RK_TARGETS, t);
   stDrawRadar();                          // izlenen balonun izi, patlama noktası, tahmini iniş (67_balon_takip.ino);
                                           // hedeflerden SONRA: etiketler iniş nişanını örtmesin
-  drawStatus();
+  t = micros();
+  drawStatus();         rkLap(RK_STATUS, t);
   stDrawRadarStatus();                    // izlenen balonun durum satırı, alt kenarda (67_balon_takip.ino)
-  drawCompass();
-  drawRangeBars();
-  drawSweepIndicator();
+  t = micros();
+  drawCompass();        t = rkLap(RK_COMPASS, t);
+  drawRangeBars();      t = rkLap(RK_RANGE, t);
+  drawSweepIndicator(); rkLap(RK_SWEEPIND, t);
 }
 
 // ----- Tuvalden ekrana: yalnızca değişen bölgeler -----
@@ -6345,8 +6514,6 @@ static void applyTimezone(const char* tz) {
   tzset();
 }
 
-static bool     settingsDirty = false;
-
 static void satAlarmsLoad();
 static int  satEditCustIdx = 0;
 
@@ -6443,7 +6610,6 @@ static void loadSettings() {
 
 // Yalnızca değişmiş NVS anahtarlarını hemen yazar (flaş aşınmasını ve RGB LCD duraksamasını azaltır)
 static void saveSettingsNow() {
-  settingsDirty = false;
   Preferences prefs;
   prefs.begin("airradar", false);
   auto putStrDiff = [&](const char* k, const char* v) {
@@ -6524,11 +6690,6 @@ static void saveSettingsNow() {
 // Yalnızca değişen NVS anahtarlarını hemen yazar (ekran karartılmış geçişte çalışır, 1.5 sn gecikmeli flaş atlamasını önler)
 static void saveSettings() {
   saveSettingsNow();
-}
-
-static void settingsService(uint32_t now) {
-  (void)now;
-  if (settingsDirty) saveSettingsNow();
 }
 
 // ---------- Ortak çizim yardımcıları ----------
@@ -7221,11 +7382,40 @@ const size_t   MEM_LOW_FREE = 16000, MEM_LOW_BLOCK = 8000, MEM_LOW_CLEAR = 4000;
 static bool     memLow = false;
 static uint32_t memLowLogMs = 0, memLowCount = 0;
 
+// 5.60.2: ana döngü hızı. loop() her turda loopTurns'ü artırır ve iki tur başı arasındaki en uzun süreyi loopMaxMs'e
+// yazar; memWatchService dakikada bir "Dongu:" satırını yazar ve ikisini sıfırlar (verim düzeltmeleri kartta ölçülsün diye).
+static uint32_t loopTurns = 0, loopMaxMs = 0;
+
+// 5.60.4: GEÇİCİ radar karesi satırı (kare başına ortalama us; ölçüm drawGrid'in önündeki açıklamada)
+static void rkReport() {
+  if (rkFrames == 0) return;
+  char line[400];
+  int len = snprintf(line, sizeof(line), "Radar kare (us):");
+  for (int k = 0; k < RK_N && len < (int)sizeof(line) - 40; k++)
+    len += snprintf(line + len, sizeof(line) - len, "%s %s %lu", k ? "," : "", RK_NAMES[k], (unsigned long)(rkUs[k] / rkFrames));
+  if (len < (int)sizeof(line) - 60)
+    snprintf(line + len, sizeof(line) - len, "; toplam %lu, kare %lu; tuval %s", (unsigned long)(rkUs[RK_N] / rkFrames), (unsigned long)rkFrames,
+             radarCanvasInPsram ? "PSRAM" : "ic bellek");
+  Serial.println(line);
+}
+
+static void rkReset() {
+  memset(rkUs, 0, sizeof(rkUs));
+  rkFrames = 0;
+}
+
 static void memWatchService(uint32_t now) {
-  static uint32_t lastMs = 0;
+  static uint32_t lastMs = 0, loopT0 = 0;
   static bool told = false;
   if (now - lastMs < 5000) return;
   lastMs = now;
+  if (loopT0 == 0) { loopT0 = now; loopTurns = 0; loopMaxMs = 0; rkReset(); }   // ilk dönem açılış işinden sonra başlar
+  else if (now - loopT0 >= 60000UL) {                   // (loopT0 da now'dan yazılır: işaretsiz fark yeter)
+    const uint32_t span = now - loopT0;
+    Serial.printf("Dongu: %lu tur/s, en uzun tur %lu ms\n", (unsigned long)((uint64_t)loopTurns * 1000u / span), (unsigned long)loopMaxMs);
+    rkReport();                                         // 5.60.4: geçici radar karesi ölçümü
+    loopT0 = now; loopTurns = 0; loopMaxMs = 0; rkReset();
+  }
   const size_t freeInt = heap_caps_get_free_size(MALLOC_CAP_INTERNAL), block = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL);
   if (!told && now > 60000) {                           // açılıştan bir dakika sonra tek satır: sürümler arasında karşılaştırmak için
     told = true;
@@ -8495,11 +8685,29 @@ static void drawPanArrow(int x, int y, int w, int h, const char* sym) {
 }
 
 // APRS ekranını çizer. retry: daha önce hata alınmışsa haritayı yeniden dene.
+// 5.60.5: GEÇİCİ APRS çizim ölçümü (sonraki istemde kaldırılacak; AGENTS.md bölüm 8). drawAprsScreen'in bölümleri
+// (us); showScreen hedef SCR_APRS iken "Sayfa gecisi" satırına ekler. Davranış değişmez.
+enum { AP_MAP, AP_COPY, AP_LAYERS, AP_STATIONS, AP_SCALE, AP_BUTTONS, AP_STATUS, AP_PUSH, AP_N };
+static const char* const AP_NAMES[AP_N] = { "harita kur", "taban kopya", "katmanlar", "istasyonlar", "olcek", "dugmeler",
+                                            "durum", "ekrana aktar" };
+static uint32_t apUs[AP_N];
+static bool     apMapBuilt = false;                     // son çizimde taban harita yeniden kuruldu mu
+
+static uint32_t apLap(int slot, uint32_t t0) {          // t0'dan bu yana geçeni bölüme ekler, yeni başlangıcı verir
+  const uint32_t t = micros();
+  apUs[slot] += t - t0;
+  return t;
+}
+
 static void drawAprsScreen(bool retry) {
   char buf[40];
+  memset(apUs, 0, sizeof(apUs));
+  uint32_t apT = micros();
   const bool stale = mapBuiltZoom != mapZoom || mapBuiltRot != displayRotation || mapBuiltDim != mapDimIdx ||
                      mapBuiltLat != mapCenterLat() || mapBuiltLon != mapCenterLon();
-  if (!mapSpritesOk || stale || (retry && mapError[0])) mapBuild();
+  apMapBuilt = !mapSpritesOk || stale || (retry && mapError[0]);
+  if (apMapBuilt) mapBuild();
+  apT = apLap(AP_MAP, apT);
   if (!mapSpritesOk) {
     showMessage(tr("MAP UNAVAILABLE"), mapError);
     return;
@@ -8508,6 +8716,7 @@ static void drawAprsScreen(bool retry) {
   // Taban haritanın üstüne: iki resim de aynı (fiziksel) yönde olduğundan düz kopya
   memcpy(aprsFrame.getBuffer(), mapSprite.getBuffer(), 480 * 480 * 2);
   aprsFrame.setRotation(displayRotation);
+  apT = apLap(AP_COPY, apT);
 
   // Merkez (ayarlardaki konum; ±180 boylam sarmalı)
   const double world = 256.0 * (double)(1L << mapZoom);
@@ -8525,8 +8734,10 @@ static void drawAprsScreen(bool retry) {
 
   rfLinksDrawMap();                                     // RF bağlantı çizgileri (açıksa), simgelerin altında
   aprsXDrawMap();                                       // PHG dairesi, sıcaklık, tahmini yer (73_aprs_ag.ino)
+  apT = apLap(AP_LAYERS, apT);                          // (ev işareti de burada)
   aprsDrawStations();
   friendDrawMap();                                      // listedeki arkadaşların çevresinde halka (74_arkadas.ino)
+  apT = apLap(AP_STATIONS, apT);
 
   // Ölçek çubuğu: haritanın aktif merkez enlemini (mapCenterLat) kullanır
   static const int NICE[] = {1, 2, 5, 10, 20, 50, 100, 200, 500};
@@ -8551,6 +8762,7 @@ static void drawAprsScreen(bool retry) {
   aprsFrame.setTextDatum(bottom_right);
   aprsFrame.setTextColor(TFT_WHITE, TFT_BLACK);
   aprsFrame.drawString(tr(" (c) OpenStreetMap contributors "), 476, 476);
+  apT = apLap(AP_SCALE, apT);
 
   // Üst çubuk: mod, yakınlık, menü. Ortadaki yazıya dokunmak parlaklığı değiştirir.
   frameButton(LB_RADAR_X, LB_Y, LB_RADAR_W, LB_H, "HOME");
@@ -8569,6 +8781,7 @@ static void drawAprsScreen(bool retry) {
 
   frameButton(MAPB_LIST_X, MAPB_Y, MAPB_LIST_W, MAPB_H, "LIST");
   drawMessageButton();
+  apT = apLap(AP_BUTTONS, apT);
 
   // Okunmamış mesaj varsa haritanın altında şerit (dokununca mesajlar açılır)
   if (msgUnread() > 0) {
@@ -8595,11 +8808,13 @@ static void drawAprsScreen(bool retry) {
   }
   aprsDirty = false;
   aprsLastDrawMs = millis();
+  apT = apLap(AP_STATUS, apT);                          // (mesaj şeridi ve harita hatası da burada)
 
   // Çerçeve zaten fiziksel yönde: ekrana döndürmeden, satır satır kopyalanır
   lcd.setRotation(0);
   lcd.pushImage(0, 0, 480, 480, (const uint16_t*)aprsFrame.getBuffer());
   lcd.setRotation(displayRotation);
+  apLap(AP_PUSH, apT);
 }
 
 // ---------- APRS: bağlantının yürütülmesi (ana döngüden çağrılır) ----------
@@ -17020,8 +17235,15 @@ static uint16_t  meshOrder[MESH_NODES];                 // düğümler, en son d
 static uint32_t meshNodeId();
 static void meshStoreLoad();
 
+// 5.60.5: kirlilik ikiye ayrılır. meshStoreDirty: yazılı mesaj (gelen / giden, onay durumu); kaybı kabul edilmez,
+// ilk sayfa değişiminde yazılır. meshNodesDirty: düğüm (konum, son duyulma, telemetri); mesh paketleri sürekli
+// geldiği için neredeyse hep kirlidir. Yalnızca düğümler kirliyse kayıt ilk kirlenmeden (meshNodeDirtyMs) en çok
+// MESH_NODE_SAVE_MS sonra yapılır; ayrıca ekran uykuya girerken / uykudayken ve Web OTA öncesinde. Dosya biçimi aynı
+// (ikisi tek dosyada; her kayıt ikisini de yazar).
+const uint32_t MESH_NODE_SAVE_MS = 15UL * 60UL * 1000UL;
 static bool meshNodesDirty = false;
-static void meshMarkNodesDirty() {                      // düğüm/konum/telemetri güncellemelerini uyku/mesaj kaydına bırak (ekranı atlatma)
+static void meshMarkNodesDirty() {                      // düğüm/konum/telemetri güncellemelerini ertelenmiş kayda bırak (ekranı atlatma)
+  if (!meshNodesDirty) meshNodeDirtyMs = millis() ? millis() : 1;
   meshNodesDirty = true;
 }
 
@@ -17211,7 +17433,8 @@ static bool meshStoreSave() {
   meshStoreDirty = false;                               // başarısızsa da yeniden denemek için yeni mesaj beklenir
   meshStoreDirtyMs = 0;
   meshStoreSavedMs = millis() ? millis() : 1;
-  meshNodeDirtyMs  = meshStoreSavedMs;
+  meshNodesDirty   = false;                             // 5.60.5: düğümler de yazıldı
+  meshNodeDirtyMs  = 0;
   if (meshNodes == nullptr || !meshFsReady()) return false;
   MeshStoreHead h = {MESH_STORE_MAGIC, 2, (uint16_t)sizeof(MeshMsg), (uint16_t)sizeof(MeshNode), (uint16_t)meshMsgCount, (uint16_t)meshNodeCount, 0};
   const size_t mb = sizeof(MeshMsg) * (size_t)meshMsgCount;
@@ -17233,20 +17456,35 @@ static bool meshStoreSave() {
 
 // showScreen'den: sayfa değişirken, son kayıttan en az bir dakika geçtiyse sakla
 static bool meshStoreDue() {
-  return meshStoreDirty && meshNodes != nullptr && (meshStoreSavedMs == 0 || millis() - meshStoreSavedMs >= MESH_STORE_MIN_GAP_MS);
+  return meshStoreDirty && meshNodes != nullptr && (meshStoreSavedMs == 0 || (int32_t)(millis() - meshStoreSavedMs) >= (int32_t)MESH_STORE_MIN_GAP_MS);
+}
+
+// 5.60.5: yalnızca düğümler kirli; ilk kirlenmeden bu yana MESH_NODE_SAVE_MS doldu mu
+static bool meshNodesDue(uint32_t now) {
+  return meshNodesDirty && meshNodes != nullptr && (int32_t)(now - meshNodeDirtyMs) >= (int32_t)MESH_NODE_SAVE_MS;
+}
+
+// 5.60.5: yeniden başlatma / güncelleme öncesi: kirli ne varsa aralığa bakmadan yaz
+static void meshStoreFlush() {
+  if ((meshStoreDirty || meshNodesDirty) && meshNodes != nullptr) meshStoreSave();
 }
 
 // Ana döngüden: on dakikadır saklanamayan yeni mesaj varsa ekranı yeniden çizerek sakla
 static void meshStoreService(uint32_t now) {
   static uint32_t lastCheckMs = 0;
-  if (now - lastCheckMs < 2000) return;
+  if (now - lastCheckMs < 2000) return;                 // (işaretsiz: saat geri giderse de bekletmez)
   lastCheckMs = now;
   if (screen == SCR_SLEEP) {
-    if (meshNodesDirty && (meshStoreSavedMs == 0 || now - meshStoreSavedMs >= 60000UL)) {
+    if (meshNodesDirty && (meshStoreSavedMs == 0 || (int32_t)(now - meshStoreSavedMs) >= 60000)) {
       meshStoreDirty = true;
       meshNodesDirty = false;
     }
     if (meshStoreDue()) meshStoreSave();                // ekran kapalı: titreme görünmez, hemen sakla
+    return;
+  }
+  // 5.60.5: yalnızca düğümler kirli ve 15 dakika doldu: sayfa değişmediyse ekranı yeniden çizerek sakla
+  if (!meshStoreDirty && meshNodesDue(now) && screen != SCR_KEYBOARD && !wifiSetupActive && !htFlashQuiet()) {
+    showScreen(screen);
     return;
   }
   if (!meshStoreDirty) { meshStoreDirtyMs = 0; return; }
@@ -18856,26 +19094,80 @@ static uint32_t lastFetchReqMs = 0;       // son veri isteğinin zamanı
 
 // (Web paneli ve Web OTA kodu 80_web.ino dosyasındadır)
 
+// ---------- 5.60.4: GEÇİCİ sayfa geçişi ölçümü (sonraki istemde kaldırılacak; AGENTS.md bölüm 8) ----------
+// showScreen toplam süreyi, içindeki dosya kayıtlarını (adlarıyla) ve radardan çıkışta tuvalin bırakılmasını ölçer;
+// geçiş ssLogMinUs'tan (150 ms) uzun sürdüyse tek satır yazar. Davranış değişmez; yalnızca ölçer.
+static uint32_t ssLogMinUs = 150000;                    // (simülatör testi eşiği düşürür)
+static uint32_t ssSaveUs = 0, ssFreeUs = 0;
+static bool     ssFreed = false;
+static char     ssSaveNames[32];
+static uint8_t  ssDepth = 0;                            // iç içe showScreen çağrısı dıştakinin ölçümüne katılır
+
+static void ssSaveDone(const char* name, uint32_t t0) {
+  ssSaveUs += micros() - t0;
+  const size_t n = strlen(ssSaveNames);
+  snprintf(ssSaveNames + n, sizeof(ssSaveNames) - n, "%s%s", n ? ", " : "", name);
+}
+
+static void showScreenBody(int id);
+
 static void showScreen(int id) {
+  if (ssDepth > 0) {                                    // içteki geçiş: dıştakinin süresine katılır
+    showScreenBody(id);
+    return;
+  }
+  const int from = screen;
+  ssSaveUs = 0; ssFreeUs = 0; ssFreed = false; ssSaveNames[0] = 0;
+  ssDepth++;
+  const uint32_t t0 = micros();
+  showScreenBody(id);
+  const uint32_t total = micros() - t0;
+  ssDepth--;
+  if (total < ssLogMinUs) return;
+  char freeTxt[32] = "";
+  if (ssFreed) snprintf(freeTxt, sizeof(freeTxt), "; tuval birak %lu ms", (unsigned long)(ssFreeUs / 1000));
+  const uint32_t draw = total - ssSaveUs - ssFreeUs;
+  char apTxt[200] = "";                                 // 5.60.5: APRS çiziminin bölümleri (geçici)
+  if (id == SCR_APRS) {
+    int len = snprintf(apTxt, sizeof(apTxt), "; APRS (ms):");
+    for (int k = 0; k < AP_N && len < (int)sizeof(apTxt) - 24; k++)
+      len += snprintf(apTxt + len, sizeof(apTxt) - len, "%s %s %lu", k ? "," : "", AP_NAMES[k], (unsigned long)(apUs[k] / 1000));
+    if (len < (int)sizeof(apTxt) - 24) snprintf(apTxt + len, sizeof(apTxt) - len, "; harita %s", apMapBuilt ? "yeniden kuruldu" : "hazirdi");
+  }
+  Serial.printf("Sayfa gecisi %d > %d: %lu ms (kayit %lu ms: %s%s; cizim %lu ms)%s\n", from, id, (unsigned long)(total / 1000),
+                (unsigned long)(ssSaveUs / 1000), ssSaveNames[0] ? ssSaveNames : "yok", freeTxt, (unsigned long)(draw / 1000), apTxt);
+}
+
+static void showScreenBody(int id) {
   if (screen == SCR_SLEEP && id != SCR_SLEEP) lastActivityMs = millis();      // başka bir yoldan uyandı
-  if (id == SCR_RADAR) radarCanvasEnsure(); else radarCanvasFree();           // 5.58: radar tuvali yalnızca radar ekranında bellekte
+  if (id == SCR_RADAR) radarCanvasEnsure();
+  else {                                                // 5.58: radar tuvali yalnızca radar ekranında bellekte
+    const uint32_t tf = micros();                       // 5.60.4: bırakma ayrı ölçülür
+    ssFreed = ssFreed || (radarCanvas.getBuffer() != nullptr && !splitScreen);
+    radarCanvasFree();
+    ssFreeUs += micros() - tf;
+  }
   screen = id;
   const bool quiet = htFlashQuiet();                    // 5.59: bağlantıdan ses akarken flaşa yazma ertelenir (58_yardimci_ses.ino)
-  if (settingsDirty && id != SCR_KEYBOARD && !quiet) {  // değişen NVS ayarları: ekran yeniden çizilmeden yaz
-    lcd.fillScreen(TFT_BLACK);
-    saveSettingsNow();
-  }
   if (!quiet && msgNeedsSave()) {                       // mesajlar değişti: ekran zaten yeniden çizilecek, şimdi sakla
+    const uint32_t ts = micros();                       // 5.60.4: kayıt süresi (geçici ölçüm)
     lcd.fillScreen(TFT_BLACK);
     msgSave();
+    ssSaveDone("mesaj", ts);
   }
   if (qsoDirty && id != SCR_KEYBOARD && !quiet) {       // defter değişti (dosyaya)
+    const uint32_t ts = micros();
     lcd.fillScreen(TFT_BLACK);
     qsoSave();
+    ssSaveDone("defter", ts);
   }
-  if (meshStoreDue()) {                                 // MESH mesajları ve düğümleri (dosyaya)
+  // MESH (dosyaya): yazılı mesaj değiştiyse hemen; yalnızca düğümler değiştiyse 15 dakikada bir ya da uykuya girerken
+  // (5.60.5; ses akarken düğüm kaydı ertelenir)
+  if (meshStoreDue() || (!quiet && meshNodesDirty && meshNodes != nullptr && (id == SCR_SLEEP || meshNodesDue(millis())))) {
+    const uint32_t ts = micros();
     lcd.fillScreen(TFT_BLACK);
     meshStoreSave();
+    ssSaveDone("mesh", ts);
   }
   if (id == SCR_SLEEP) {                                // uyku: siyah ekran (bekleyen kayıtlar yukarıda yapıldı)
     uiTitledScreen = -1;
@@ -20238,8 +20530,10 @@ static void memMark(const char* stage) {
 
 // Görev yığınlarında bugüne dek boş kalan en az pay (bayt): kırpmadan önce ölçüm. Ana döngüden çağrılır.
 static void memStackLine() {
-  Serial.printf("Bellek: yigin payi (bos kalan en az): ana dongu %u / 8192, indirme %u / 16384, ses %u / 4096\n", (unsigned)uxTaskGetStackHighWaterMark(nullptr),
-                fetchTaskHandle ? (unsigned)uxTaskGetStackHighWaterMark(fetchTaskHandle) : 0u, audioTaskHandle ? (unsigned)uxTaskGetStackHighWaterMark(audioTaskHandle) : 0u);
+  char audio[24] = "yok";                               // 5.60.3: görev kurulmadıysa "ses 0 / 4096" yığın bitti gibi okunuyordu
+  if (audioTaskHandle) snprintf(audio, sizeof(audio), "%u / 4096", (unsigned)uxTaskGetStackHighWaterMark(audioTaskHandle));
+  Serial.printf("Bellek: yigin payi (bos kalan en az): ana dongu %u / 8192, indirme %u / 16384, ses %s\n", (unsigned)uxTaskGetStackHighWaterMark(nullptr),
+                fetchTaskHandle ? (unsigned)uxTaskGetStackHighWaterMark(fetchTaskHandle) : 0u, audio);
 }
 
 // Bellek alınamadığında çekirdek bunu çağırır (çoğu zaman çökmeden hemen önce). Her bağlamda çağrılabildiği için
@@ -20398,11 +20692,13 @@ void setup() {
 }
 
 void loop() {
-  static uint32_t lastFrameMs = 0, lastSecondMs = 0, lastFpsMs = 0, frameCount = 0;
+  static uint32_t lastFrameMs = 0, lastSecondMs = 0, lastFpsMs = 0, frameCount = 0, turnMs = 0;
   const uint32_t now = millis();
+  if (turnMs != 0 && now - turnMs > loopMaxMs) loopMaxMs = now - turnMs;    // 5.60.2: döngü ölçümü (memWatchService yazar)
+  turnMs = now;
+  loopTurns++;
 
   pollInput(now);
-  settingsService(now);
   audioService(now);
   sleepService(now);
   ledService(now);
@@ -20506,8 +20802,13 @@ void loop() {
 
   if (radarVisible() && radarCanvasEnsure()) {
     frameMs = now;
+    const uint32_t rkT0 = micros();                     // 5.60.4: geçici radar karesi ölçümü
     drawRadarFrame();
+    const uint32_t rkT1 = micros();
     presentRadar();
+    rkLap(RK_PUSH, rkT1);
+    rkLap(RK_N, rkT0);
+    rkFrames++;
     frameCount++;
   }
 

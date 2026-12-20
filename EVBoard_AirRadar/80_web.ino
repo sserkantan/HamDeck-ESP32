@@ -900,6 +900,7 @@ static void webHandleOta(WiFiClient& c, long want) {
   }
   otaArmedUntil = 0;
   audioSetPa(false);
+  meshStoreFlush();                                     // 5.60.5: ertelenmiş mesh düğüm kaydı güncellemeden önce
   if (!Update.begin((size_t)want, U_FLASH)) {
     char msg[96];
     snprintf(msg, sizeof(msg), "Update.begin failed: %s", Update.errorString());
