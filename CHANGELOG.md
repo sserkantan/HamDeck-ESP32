@@ -9,7 +9,8 @@ Ses yolundaki geçici ölçüm kodu sadeleştirildi; davranış değişmedi.
 - **Bellek:** bağlantının 512 baytlık toplu okuma tamponu PSRAM'e alındı (64. tablo). İç RAM 90 368 > 89 360 bayt (bütçe 92 000).
 - Okuma görevi, toplu okuma, 16 baytlık alım eşiği ve C6 yazılımı (0.4.0) değişmedi.
 - Sürüm numarası: istem 5.59.7 diyordu; iş dil sürümünün (5.60.0) üstüne yapıldığı için 5.60.1 oldu.
-- Simülasyon: 2158 denetim geçti, iki koşu birebir aynı. Gerçek derleyiciyle derlendi. **Kartta denenmedi.**
+- Simülasyon: 2158 denetim geçti, iki koşu birebir aynı. Gerçek derleyiciyle derlendi.
+- **Kartta denendi (kullanıcı, 2026-12-20; iki sınama, 10 s):** kulakta ses temiz, kesinti 0, hoparlör kuyruğu 0 kez boşaldı (en düşük 80 / 90 ms), en uzun I2S yazma 33 / 31 ms, günlükte "takilma" satırı yok. **Beklenenden sapma:** donanım taşması 1 ve 3 (beklenen 0), buna bağlı kayıp parça 1 / 1990 ve 3 / 1997, bozuk çerçeve 1 ve 4. 5.59.6'daki iki sınamada bunlar 0'dı. Kulakta duyulmuyor; nedeni bu sürümde aranmadı (her iki sınamada da araya bir Mesh yayını girdi).
 
 ## 5.60.0
 Arayüz dili: İngilizce / Türkçe.
@@ -18,7 +19,7 @@ Arayüz dili: İngilizce / Türkçe.
 - **Çevrilenler:** menüler, kutular, düğmeler, başlıklar, ayar satırları, açıklama ve durum satırlarının çoğu (1423 metin). Sığmayan düğme / başlık / ayar yazısı kendiliğinden küçük boyda çizilir.
 - **Türkçe seçiliyken İngilizce kalanlar:** web paneli, klavye, ağdan gelen veriler (ülke, yer, röle, bant planı, DX yorumu) ve ayrıntı satırlarının bir bölümü. Sonraki sürümlerde sayfa sayfa tamamlanacak.
 - Çevirilerin kaynağı `dil/tr.txt`; `scripts/dil_uret.py` tabloyu üretir ve denetler (GitHub Actions her gönderimde çalıştırır).
-- Simülasyon: 2159 denetim geçti (14'ü yeni), iki koşu birebir aynı. Gerçek derleyiciyle derlendi (iç RAM 90 368 / 92 000). **Kartta denenmedi.**
+- Simülasyon: 2159 denetim geçti (14'ü yeni), iki koşu birebir aynı. Gerçek derleyiciyle derlendi (iç RAM 90 368 / 92 000). **Kartta denendi (kullanıcı, 2026-12-20, 5.60.1 ile):** "Türkçe menü düzgün çalışıyor"; hangi sayfalara bakıldığı yazılmadı.
 
 ## 5.59.6
 Hoparlördeki kesintilerin nedeni bulundu: bağlantı bayt bayt okunuyordu.
