@@ -1,0 +1,23 @@
+{ad} v{v}
+
+TÜRKÇE
+  Dosya 1 : {g}   adres 0xe000    (kartı bu uygulamadan başlatır; ayarlara dokunmaz)
+  Dosya 2 : {f}   adres 0x10000   (uygulama)
+  Örnek   : esptool --chip auto write-flash 0xe000 {g} 0x10000 {f}
+  Neden iki dosya: kart daha önce web panelinden ya da yardımcı kart bağlantısından güncellendiyse ikinci
+          uygulama bölümünden açılıyor olabilir; 0xe000 dosyası yazılmazsa yeni uygulama çalışmayabilir.
+  UYARI : 0x0 adresine HİÇBİR ŞEY yazmayın. Oraya yazılan birleşik (merged / factory) dosya cihazdaki
+          ayarları (Wi-Fi, çağrı işareti, hesaplar) siler. Bu pakette bilerek birleşik dosya ve bootloader yoktur.
+  Not   : Bu dosya, üzerinde HamDeck daha önce kurulmuş bir kartı günceller. Boş bir karta ilk kurulum
+          README'deki gibi Arduino IDE ile yapılır.
+
+ENGLISH
+  File 1  : {g}   address 0xe000    (makes the board start from this application; leaves the settings alone)
+  File 2  : {f}   address 0x10000   (the application)
+  Example : esptool --chip auto write-flash 0xe000 {g} 0x10000 {f}
+  Why two files: a board updated earlier from the web panel or over the helper-board link may be starting from
+            the second application slot; without the 0xe000 file the new application may not run.
+  WARNING : Do NOT write anything to address 0x0. A merged / factory image written there erases the
+            settings kept on the device (Wi-Fi, callsign, accounts). On purpose, this package has no merged image and no bootloader.
+  Note    : This file updates a board that already runs HamDeck. The first install on an empty board is
+            done with the Arduino IDE, as the README describes.

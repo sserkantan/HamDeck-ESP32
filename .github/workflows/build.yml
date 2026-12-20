@@ -88,13 +88,16 @@ jobs:
       - name: Internal RAM budget (${{ matrix.profile }})
         run: python3 scripts/check_ram_budget.py "compile-${{ matrix.profile }}.log" scripts/bellek_butcesi.txt
 
-      - name: Upload compiled firmware artifacts
+      - name: Package application + boot_app0 with YUKLEME.txt (no merged image, no bootloader)
+        run: |
+          V=$(sed -n 's/^#define FW_VERSION "\(.*\)"/\1/p' EVBoard_AirRadar/EVBoard_AirRadar.ino)
+          sh scripts/ci_paket.sh "build/${{ matrix.profile }}" "paket/${{ matrix.profile }}" "HamDeck-ESP32-${{ matrix.profile }}" "$V"
+
+      - name: Upload the firmware package
         uses: actions/upload-artifact@v4
         with:
           name: EVBoard_AirRadar-${{ matrix.profile }}
-          path: |
-            build/${{ matrix.profile }}/*.bin
-            build/${{ matrix.profile }}/*.elf
+          path: paket/${{ matrix.profile }}/
           retention-days: 14
 
   build-c6:
@@ -130,11 +133,14 @@ jobs:
             --output-dir build/c6 \
             HamDeckC6
 
-      - name: Upload compiled firmware artifacts
+      - name: Package application + boot_app0 with YUKLEME.txt (no merged image, no bootloader)
+        run: |
+          V=$(sed -n 's/^#define FW_VERSION "\(.*\)"/\1/p' HamDeckC6/HamDeckC6.ino)
+          sh scripts/ci_paket.sh build/c6 paket/c6 HamDeckC6 "$V"
+
+      - name: Upload the firmware package
         uses: actions/upload-artifact@v4
         with:
           name: HamDeckC6
-          path: |
-            build/c6/*.bin
-            build/c6/*.elf
+          path: paket/c6/
           retention-days: 14
