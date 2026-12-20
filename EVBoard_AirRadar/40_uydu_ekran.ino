@@ -204,7 +204,7 @@ static void satService(uint32_t now) {
       satPassMinEl = satJobMinEl;
       satPassMask = satJobMask;
     }
-    if (screen == SCR_SAT)           { uiButton(8, LB_Y, 94, LB_H, "REF TLE", false); drawSatRows(); drawSatFooter(); }
+    if (screen == SCR_SAT)           { uiButton(8, LB_Y, 94, LB_H, tr("REF TLE"), false); drawSatRows(); drawSatFooter(); }
     else if (screen == SCR_SAT_INFO) drawSatInfoPasses();
   }
 
@@ -231,13 +231,13 @@ static void satService(uint32_t now) {
     satBusy = true;
     satJob = true;
     xTaskNotifyGive(fetchTaskHandle);
-    if (screen == SCR_SAT && needFetch) uiButton(8, LB_Y, 94, LB_H, "REF TLE", true);
+    if (screen == SCR_SAT && needFetch) uiButton(8, LB_Y, 94, LB_H, tr("REF TLE"), true);
   }
 }
 
 // "1h05m", "12:05" ya da geçiş sürüyorsa "NOW"
 static void satFmtWait(char* buf, size_t n, const SatPass& p, uint32_t unix) {
-  if (p.aos <= unix) { snprintf(buf, n, "NOW"); return; }
+  if (p.aos <= unix) { snprintf(buf, n, tr("NOW")); return; }
   const uint32_t w = p.aos - unix;
   if (w >= 3600) snprintf(buf, n, "%luh%02lum", (unsigned long)(w / 3600), (unsigned long)((w / 60) % 60));
   else           snprintf(buf, n, "%lu:%02lu", (unsigned long)(w / 60), (unsigned long)(w % 60));
@@ -285,7 +285,7 @@ static void drawSatRows() {
   const int midX = LB_PREV_X + LB_PREV_W + 2;
   lcd.fillRect(midX, LB_Y, LB_NEXT_X - midX - 2, LB_H, TFT_BLACK);
   if (total > 0) snprintf(buf, sizeof(buf), "%d-%d/%d", first + 1, last, total);
-  else           snprintf(buf, sizeof(buf), "NO PASSES");
+  else           snprintf(buf, sizeof(buf), tr("NO PASSES"));
   lcd.setTextDatum(middle_center);
   lcd.setTextSize(2);
   lcd.setTextColor(greenBright, TFT_BLACK);
@@ -295,14 +295,14 @@ static void drawSatRows() {
   lcd.setTextSize(1);
   lcd.setTextDatum(top_left);
   lcd.setTextColor(greenDim, TFT_BLACK);
-  lcd.drawString("SATELLITE", 14, SATL_Y0 - 13);
-  lcd.drawString("DAY", 104, SATL_Y0 - 13);
-  lcd.drawString("RISE", 172, SATL_Y0 - 13);
-  lcd.drawString("EL", 244, SATL_Y0 - 13);
-  lcd.drawString("DUR", 278, SATL_Y0 - 13);
-  lcd.drawString("SUN", 324, SATL_Y0 - 13);
+  lcd.drawString(tr("SATELLITE"), 14, SATL_Y0 - 13);
+  lcd.drawString(tr("DAY"), 104, SATL_Y0 - 13);
+  lcd.drawString(tr("RISE"), 172, SATL_Y0 - 13);
+  lcd.drawString(tr("EL"), 244, SATL_Y0 - 13);
+  lcd.drawString(tr("DUR"), 278, SATL_Y0 - 13);
+  lcd.drawString(tr("SUN"), 324, SATL_Y0 - 13);
   lcd.setTextDatum(top_right);
-  lcd.drawString("STARTS IN", 466, SATL_Y0 - 13);
+  lcd.drawString(tr("STARTS IN"), 466, SATL_Y0 - 13);
 
   if (total == 0) {
     const char* msg = "No passes in the next 48 hours";
@@ -332,7 +332,7 @@ static void drawSatRows() {
     lcd.drawString(buf, 104, y);
     if (p.inProgress && p.aos <= unix) {
       lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
-      lcd.drawString("LIVE", 172, y);
+      lcd.drawString(tr("LIVE"), 172, y);
     } else {
       snprintf(buf, sizeof(buf), "%02d:%02d", a.tm_hour, a.tm_min);
       lcd.drawString(buf, 172, y);
@@ -348,7 +348,7 @@ static void drawSatRows() {
     lcd.drawRect(320, y + 1, 28, 13, p.sunlit ? (uint16_t)TFT_YELLOW : eclColor);
     lcd.setTextDatum(middle_center);
     lcd.setTextColor(p.sunlit ? (uint16_t)TFT_YELLOW : eclColor, TFT_BLACK);
-    lcd.drawString(p.sunlit ? "SUN" : "ECL", 334, y + 8);
+    lcd.drawString(p.sunlit ? tr("SUN") : tr("ECL"), 334, y + 8);
     lcd.drawFastHLine(12, y + SATL_H - 9, 456, greenDark);
   }
   drawSatWaits();
@@ -387,15 +387,15 @@ static void drawSatFooter() {
   lcd.setTextSize(1);
   uint16_t color = greenDim;
   if (unix < 1700000000UL) {
-    snprintf(buf, sizeof(buf), "waiting for the clock (needs WiFi)");
+    snprintf(buf, sizeof(buf), tr("waiting for the clock (needs WiFi)"));
     color = TFT_YELLOW;
   } else if (satHaveMask == 0) {
     color = TFT_YELLOW;
     if (satHttp != 0)                           snprintf(buf, sizeof(buf), "CELESTRAK: ERROR %d - tap REF TLE to retry", satHttp);
-    else if (WiFi.status() != WL_CONNECTED)     snprintf(buf, sizeof(buf), "no WiFi - orbit data not downloaded yet");
+    else if (WiFi.status() != WL_CONNECTED)     snprintf(buf, sizeof(buf), tr("no WiFi - orbit data not downloaded yet"));
     else if (!satBusy && satAttemptMagic == SAT_ATTEMPT_MAGIC && unix >= satAttemptUnix && unix - satAttemptUnix < SAT_ATTEMPT_GAP_S)
       snprintf(buf, sizeof(buf), "orbit data: next download attempt in %lu min (or tap REF TLE)", (unsigned long)((SAT_ATTEMPT_GAP_S - (unix - satAttemptUnix)) / 60 + 1));
-    else                                        snprintf(buf, sizeof(buf), "downloading orbit data...");
+    else                                        snprintf(buf, sizeof(buf), tr("downloading orbit data..."));
   } else {
     double oldest = 0;
     int have = 0, totalActive = 0;
@@ -407,15 +407,15 @@ static void drawSatFooter() {
       if (oldest == 0 || satOrbits[k].epochUnix < oldest) oldest = satOrbits[k].epochUnix;
     }
     const uint32_t ageH = (double)unix > oldest ? (uint32_t)(((double)unix - oldest) / 3600.0) : 0;
-    if (ageH > 14 * 24)    { snprintf(buf, sizeof(buf), "orbit data up to %lu days old: times may be off", (unsigned long)(ageH / 24)); color = TFT_YELLOW; }
+    if (ageH > 14 * 24)    { snprintf(buf, sizeof(buf), tr("orbit data up to %lu days old: times may be off"), (unsigned long)(ageH / 24)); color = TFT_YELLOW; }
     else if (satHttp != 0) { snprintf(buf, sizeof(buf), "%d/%d sats - %lu h old - partial/failed (%d)", have, totalActive, (unsigned long)ageH, satHttp); color = TFT_YELLOW; }
-    else if (satBusy)      snprintf(buf, sizeof(buf), "updating...");
-    else                   snprintf(buf, sizeof(buf), "%d of %d satellites - orbit data up to %lu h old - CelesTrak", have, totalActive, (unsigned long)ageH);
+    else if (satBusy)      snprintf(buf, sizeof(buf), tr("updating..."));
+    else                   snprintf(buf, sizeof(buf), tr("%d of %d satellites - orbit data up to %lu h old - CelesTrak"), have, totalActive, (unsigned long)ageH);
   }
   lcd.setTextColor(color, TFT_BLACK);
   lcd.drawString(buf, 240, 440);
   lcd.setTextColor(greenDim, TFT_BLACK);
-  snprintf(buf, sizeof(buf), "passes above %d deg, next %d h, local time - tap a row for the satellite", (int)SAT_MIN_EL[satMinElIdx], SAT_WINDOW_H);
+  snprintf(buf, sizeof(buf), tr("passes above %d deg, next %d h, local time - tap a row for the satellite"), (int)SAT_MIN_EL[satMinElIdx], SAT_WINDOW_H);
   if (msgUnread() > 0 || meshUnread > 0) {              // başka moddan gelen mesajlar: bu satırın yerine
     buf[0] = 0;
     if (msgUnread() > 0) snprintf(buf, sizeof(buf), "APRS: %d NEW MESSAGE%s", msgUnread(), msgUnread() > 1 ? "S" : "");
@@ -430,10 +430,10 @@ static void drawSatFooter() {
 static void drawSatScreen() {
   lcd.fillScreen(TFT_BLACK);
   lcd.drawRect(MARGIN, MARGIN, 470, 470, green);
-  uiButton(8, LB_Y, 94, LB_H, "REF TLE", satBusy);
+  uiButton(8, LB_Y, 94, LB_H, tr("REF TLE"), satBusy);
   uiButton(LB_PREV_X, LB_Y, LB_PREV_W, LB_H, "<", false);
   uiButton(LB_NEXT_X, LB_Y, LB_NEXT_W, LB_H, ">", false);
-  uiButton(LB_MENU_X, LB_Y, LB_MENU_W, LB_H, "MENU", false);
+  uiButton(LB_MENU_X, LB_Y, LB_MENU_W, LB_H, tr("MENU"), false);
   if (satPasses == nullptr) return;                     // (bellek ayrılamadı)
   drawSatRows();
   drawSatFooter();
@@ -465,7 +465,7 @@ static void drawSatInfoNow() {
   if (!(satHaveMask & (1u << satSelSat)) || unix < 1700000000UL || !satLookAt(satOrbits[satSelSat], (double)unix, homeLat, homeLon, siteAltM(), k)) {
     lcd.setTextSize(2);
     lcd.setTextColor(greenDim, TFT_BLACK);
-    lcd.drawString("no orbit data for this satellite", 240, 160);
+    lcd.drawString(tr("no orbit data for this satellite"), 240, 160);
     return;
   }
   lcd.setTextSize(2);
@@ -479,7 +479,7 @@ static void drawSatInfoNow() {
   lcd.drawString(buf, 240, 175);
   lcd.setTextDatum(top_right);
   lcd.setTextColor(greenBright, TFT_BLACK);
-  lcd.drawString("MAP >", 460, 175);                    // kutuya dokununca harita (42_uydu_harita.ino)
+  lcd.drawString(tr("MAP >"), 460, 175);                    // kutuya dokununca harita (42_uydu_harita.ino)
 }
 
 static void drawSatInfoPasses() {
@@ -497,7 +497,7 @@ static void drawSatInfoPasses() {
   lcd.setTextDatum(top_left);
   lcd.setTextColor(greenDim, TFT_BLACK);
   if (total > 0) snprintf(buf, sizeof(buf), "PASSES %d-%d OF %d     DAY, RISE - SET, MAX EL, DIR, SUN/ECL", first + 1, last, total);
-  else           snprintf(buf, sizeof(buf), "PASSES");
+  else           snprintf(buf, sizeof(buf), tr("PASSES"));
   lcd.drawString(buf, 18, 198);
   lcd.setTextSize(2);
   if (total == 0) {
@@ -531,7 +531,7 @@ static void drawSatInfoPasses() {
     lcd.setTextSize(1);
     lcd.setTextDatum(middle_right);
     lcd.setTextColor(p.sunlit ? (uint16_t)TFT_YELLOW : eclColor, TFT_BLACK);
-    lcd.drawString(p.sunlit ? "SUN" : "ECL", 460, y + 8);
+    lcd.drawString(p.sunlit ? tr("SUN") : tr("ECL"), 460, y + 8);
     lcd.drawFastHLine(18, y + SATI_H - 9, 444, greenDark);
   }
 }
@@ -561,7 +561,7 @@ static void drawSatInfo() {
   drawSatInfoNow();
   drawSatInfoPasses();
   uiButton(SATB_PREV_X, SATB_Y, SATB_PN_W, SATB_H, "<", false);
-  uiButton(SET_BACK_X, SATB_Y, SET_BACK_W, SATB_H, "BACK", false);
+  uiButton(SET_BACK_X, SATB_Y, SET_BACK_W, SATB_H, tr("BACK"), false);
   uiButton(SATB_NEXT_X, SATB_Y, SATB_PN_W, SATB_H, ">", false);
 }
 
@@ -621,7 +621,7 @@ static void drawSatSky() {
   lcd.setTextSize(1);
   lcd.setTextDatum(top_left);
   lcd.setTextColor(greenBright, TFT_BLACK);
-  lcd.drawString("MAP >", 18, 54);
+  lcd.drawString(tr("MAP >"), 18, 54);
   SatLook k;
   if (unix >= satSelPass.aos && unix <= satSelPass.los && satLookAt(satOrbits[satSelSat], (double)unix, homeLat, homeLon, siteAltM(), k)) {
     int x, y;
@@ -656,7 +656,7 @@ static void drawSatPassLive() {
   lcd.setTextDatum(top_left);
   lcd.setTextSize(1);
   lcd.setTextColor(greenDim, TFT_BLACK);
-  lcd.drawString(over ? "THIS PASS" : up ? "IN PROGRESS - SETS IN" : "RISES IN", 252, 54);
+  lcd.drawString(over ? tr("THIS PASS") : up ? tr("IN PROGRESS - SETS IN") : tr("RISES IN"), 252, 54);
   SatLook k;
   const bool live = up && satLookAt(satOrbits[satSelSat], (double)unix, homeLat, homeLon, siteAltM(), k);
   const bool sunNow = live ? k.sunlit : p.sunlit;
@@ -664,13 +664,13 @@ static void drawSatPassLive() {
   lcd.drawRect(422, 51, 40, 14, sunNow ? (uint16_t)TFT_YELLOW : eclColor);
   lcd.setTextDatum(middle_center);
   lcd.setTextColor(sunNow ? (uint16_t)TFT_YELLOW : eclColor, TFT_BLACK);
-  lcd.drawString(sunNow ? "SUN" : "ECL", 442, 58);
+  lcd.drawString(sunNow ? tr("SUN") : tr("ECL"), 442, 58);
 
   lcd.setTextDatum(top_left);
   lcd.setTextSize(3);
   if (over) {
     lcd.setTextColor(greenDim, TFT_BLACK);
-    snprintf(buf, sizeof(buf), "ENDED");
+    snprintf(buf, sizeof(buf), tr("ENDED"));
   } else {
     const uint32_t w = up ? p.los - unix : p.aos - unix;
     lcd.setTextColor(up || w < 600 ? (uint16_t)TFT_YELLOW : greenBright, TFT_BLACK);
@@ -697,7 +697,7 @@ static void drawSatPassLive() {
   if (s.toneDHz && s.upKHz > 0) {                       // CTCSS: gönderme frekansının yanında (5.27)
     lcd.setTextSize(1);
     lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
-    lcd.drawString("CTCSS", 194, 319);
+    lcd.drawString(tr("CTCSS"), 194, 319);
     snprintf(buf, sizeof(buf), "%d.%d Hz", s.toneDHz / 10, s.toneDHz % 10);
     lcd.drawString(buf, 194, 329);
     lcd.setTextSize(2);
@@ -754,18 +754,18 @@ static void drawSatPassLive() {
 
 static void drawSatAlarmButton() {
   if (satAlarmFullMs != 0 && millis() - satAlarmFullMs < 3000) {
-    uiButton(SP3_ALARM_X, SATB_Y, SP3_W, SATB_H, "FULL 6/6", true);
+    uiButton(SP3_ALARM_X, SATB_Y, SP3_W, SATB_H, tr("FULL 6/6"), true);
     lcd.setTextDatum(top_center);
     lcd.setTextSize(1);
     lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
-    lcd.drawString("ALARMS FULL (6/6)", SP3_ALARM_X + SP3_W / 2, SATB_Y - 12);
+    lcd.drawString(tr("ALARMS FULL (6/6)"), SP3_ALARM_X + SP3_W / 2, SATB_Y - 12);
     return;
   }
   lcd.fillRect(SP3_ALARM_X - 8, SATB_Y - 13, SP3_W + 16, 12, TFT_BLACK);
   const uint32_t unix = (uint32_t)time(nullptr);
-  if (unix >= satSelPass.aos) { uiButton(SP3_ALARM_X, SATB_Y, SP3_W, SATB_H, "ALARM -", false); return; }
+  if (unix >= satSelPass.aos) { uiButton(SP3_ALARM_X, SATB_Y, SP3_W, SATB_H, tr("ALARM -"), false); return; }
   const bool on = satAlarmFind(satSelSat, satSelPass.aos) >= 0;
-  uiButton(SP3_ALARM_X, SATB_Y, SP3_W, SATB_H, on ? "ALARM ON" : "ALARM OFF", on);
+  uiButton(SP3_ALARM_X, SATB_Y, SP3_W, SATB_H, on ? tr("ALARM ON") : tr("ALARM OFF"), on);
 }
 
 static void drawSatPass() {
@@ -776,21 +776,21 @@ static void drawSatPass() {
   localtime_r(&ta, &a);
   localtime_r(&tt, &t);
   localtime_r(&tl, &l);
-  if (p.inProgress) snprintf(buf, sizeof(buf), "%s  IN PROGRESS", SAT_LIST[satSelSat].name);
+  if (p.inProgress) snprintf(buf, sizeof(buf), tr("%s  IN PROGRESS"), SAT_LIST[satSelSat].name);
   else              snprintf(buf, sizeof(buf), "%s  %02d.%02d  %02d:%02d", SAT_LIST[satSelSat].name, a.tm_mday, a.tm_mon + 1, a.tm_hour, a.tm_min);
   uiTitle(buf);
 
   lcd.setTextSize(2);
   lcd.setTextDatum(top_left);
   lcd.setTextColor(satPassColor(p), TFT_BLACK);
-  snprintf(buf, sizeof(buf), "MAX %d deg", (int)lroundf(p.maxElDeg));
+  snprintf(buf, sizeof(buf), tr("MAX %d deg"), (int)lroundf(p.maxElDeg));
   lcd.drawString(buf, 252, 110);
   lcd.setTextColor(TFT_WHITE, TFT_BLACK);
   snprintf(buf, sizeof(buf), "at %02d:%02d:%02d %s", t.tm_hour, t.tm_min, t.tm_sec, compass16(p.azTcaDeg));
   lcd.drawString(buf, 252, 132);
   if (p.inProgress) {
     lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
-    lcd.drawString("IN PROGRESS", 252, 162);
+    lcd.drawString(tr("IN PROGRESS"), 252, 162);
     lcd.setTextColor(TFT_WHITE, TFT_BLACK);
     snprintf(buf, sizeof(buf), "started before calc");
     lcd.drawString(buf, 252, 184);
@@ -799,24 +799,24 @@ static void drawSatPass() {
     snprintf(buf, sizeof(buf), "RISE %02d:%02d:%02d", a.tm_hour, a.tm_min, a.tm_sec);
     lcd.drawString(buf, 252, 162);
     lcd.setTextColor(TFT_WHITE, TFT_BLACK);
-    snprintf(buf, sizeof(buf), "from %s (%03d)", compass16(p.azAosDeg), ((int)lroundf(p.azAosDeg)) % 360);
+    snprintf(buf, sizeof(buf), tr("from %s (%03d)"), compass16(p.azAosDeg), ((int)lroundf(p.azAosDeg)) % 360);
     lcd.drawString(buf, 252, 184);
   }
   lcd.setTextColor(greenBright, TFT_BLACK);
   snprintf(buf, sizeof(buf), "SET  %02d:%02d:%02d", l.tm_hour, l.tm_min, l.tm_sec);
   lcd.drawString(buf, 252, 214);
   lcd.setTextColor(TFT_WHITE, TFT_BLACK);
-  snprintf(buf, sizeof(buf), "toward %s (%03d)", compass16(p.azLosDeg), ((int)lroundf(p.azLosDeg)) % 360);
+  snprintf(buf, sizeof(buf), tr("toward %s (%03d)"), compass16(p.azLosDeg), ((int)lroundf(p.azLosDeg)) % 360);
   lcd.drawString(buf, 252, 236);
   lcd.setTextColor(green, TFT_BLACK);
   if (p.inProgress) snprintf(buf, sizeof(buf), "REM  %lu:%02lu", (unsigned long)((p.los - p.aos) / 60), (unsigned long)((p.los - p.aos) % 60));
-  else              snprintf(buf, sizeof(buf), "LASTS %lu:%02lu", (unsigned long)((p.los - p.aos) / 60), (unsigned long)((p.los - p.aos) % 60));
+  else              snprintf(buf, sizeof(buf), tr("LASTS %lu:%02lu"), (unsigned long)((p.los - p.aos) / 60), (unsigned long)((p.los - p.aos) % 60));
   lcd.drawString(buf, 252, 266);
 
   satPassState = -1;                                    // gökyüzü çizimi ve ALARM düğmesi de çizilsin
   drawSatPassLive();
-  uiButton(SP3_BACK_X, SATB_Y, SP3_W, SATB_H, "BACK", false);
-  uiButton(SP3_DOP_X, SATB_Y, SP3_W, SATB_H, "DOPPLER", false);
+  uiButton(SP3_BACK_X, SATB_Y, SP3_W, SATB_H, tr("BACK"), false);
+  uiButton(SP3_DOP_X, SATB_Y, SP3_W, SATB_H, tr("DOPPLER"), false);
 }
 
 // ----- Doppler adım tablosu & Doğrusal Aktarıcı (Linear Transponder) modu -----
@@ -875,7 +875,7 @@ static void drawSatDopplerLive() {
   lcd.setTextPadding(450);
   lcd.setTextSize(1);
   lcd.setTextColor(greenDim, TFT_BLACK);
-  if (over)    snprintf(buf, sizeof(buf), "PASS ENDED - where the satellite is now");
+  if (over)    snprintf(buf, sizeof(buf), tr("PASS ENDED - where the satellite is now"));
   else if (up) snprintf(buf, sizeof(buf), "POINT THE ANTENNA HERE - sets in %lu:%02lu [%s]", (unsigned long)((satSelPass.los - unix) / 60), (unsigned long)((satSelPass.los - unix) % 60), (have && k.sunlit) ? "SUN" : "ECL");
   else         snprintf(buf, sizeof(buf), "BELOW THE HORIZON - rises in %lu:%02lu from %s (%03d)", (unsigned long)((satSelPass.aos - unix) / 60), (unsigned long)((satSelPass.aos - unix) % 60), compass16(satSelPass.azAosDeg), ((int)lroundf(satSelPass.azAosDeg)) % 360);
   lcd.drawString(buf, 240, 50);
@@ -893,7 +893,7 @@ static void drawSatDopplerLive() {
     if (s.upKHz > 0) snprintf(buf, sizeof(buf), "%s: RX %s  TX %s MHz (100 Hz)", dopViewMode == DOP_LIN ? "LINEAR NOW" : "exact now", f1, f2);
     else             snprintf(buf, sizeof(buf), "exact now: RX %s MHz", f1);
   } else {
-    snprintf(buf, sizeof(buf), "AZ: compass direction, EL: degrees above the horizon");
+    snprintf(buf, sizeof(buf), tr("AZ: compass direction, EL: degrees above the horizon"));
   }
   lcd.drawString(buf, 240, 96);
   lcd.setTextPadding(0);
@@ -924,14 +924,14 @@ static void drawSatDoppler() {
   lcd.setTextSize(1);
   lcd.setTextDatum(top_left);
   lcd.setTextColor(green, TFT_BLACK);
-  lcd.drawString("FROM (local)", 46, DOP_Y0 - 14);
-  lcd.drawString("LISTEN MHz", 166, DOP_Y0 - 14);
-  lcd.drawString("SEND MHz", 286, DOP_Y0 - 14);
+  lcd.drawString(tr("FROM (local)"), 46, DOP_Y0 - 14);
+  lcd.drawString(tr("LISTEN MHz"), 166, DOP_Y0 - 14);
+  lcd.drawString(tr("SEND MHz"), 286, DOP_Y0 - 14);
   lcd.setTextColor(dopViewMode == DOP_LIN ? (uint16_t)TFT_YELLOW : greenDim, TFT_BLACK);
-  lcd.drawString(dopViewMode == DOP_LIN ? "100 Hz LIN" : DOP_MODE_LABEL[dopViewMode], 392, DOP_Y0 - 14);
-  if (dopCount == 0) uiCenterText(SAT_LIST[satSelSat].downKHz ? "No orbit data for this pass." : "No frequency configured.", 220, greenDim);
+  lcd.drawString(dopViewMode == DOP_LIN ? tr("100 Hz LIN") : DOP_MODE_LABEL[dopViewMode], 392, DOP_Y0 - 14);
+  if (dopCount == 0) uiCenterText(SAT_LIST[satSelSat].downKHz ? tr("No orbit data for this pass.") : tr("No frequency configured."), 220, greenDim);
   drawSatDopplerLive();
-  uiButton(SATP_BACK_X, SATB_Y, SATP_BTN_W, SATB_H, "BACK", false);
+  uiButton(SATP_BACK_X, SATB_Y, SATP_BTN_W, SATB_H, tr("BACK"), false);
   snprintf(buf, sizeof(buf), "STEP: %s", DOP_MODE_LABEL[dopViewMode]);
   uiButton(SATP_ALARM_X, SATB_Y, SATP_BTN_W, SATB_H, buf, dopViewMode == DOP_LIN);
 }
@@ -969,7 +969,7 @@ static void drawSatPickRow(int row) {
   const int y = SET_Y0 + row * SET_DY;
   if (k >= SAT_COUNT) { lcd.fillRect(SET_X, y, SET_W, SET_H, TFT_BLACK); return; }
   snprintf(label, sizeof(label), "%-7s %.20s", SAT_LIST[k].name, SAT_LIST[k].mode);
-  drawValueRow(row, label, SAT_LIST[k].catnr == 0 ? "-" : ((satEnabled & (1u << k)) ? "ON" : "OFF"));
+  drawValueRow(row, label, SAT_LIST[k].catnr == 0 ? "-" : ((satEnabled & (1u << k)) ? tr("ON") : tr("OFF")));
 }
 
 static void drawSatPick() {
@@ -978,7 +978,7 @@ static void drawSatPick() {
   uiTitle(buf);
   for (int r = 0; r < SATK_ROWS; r++) drawSatPickRow(r);
   uiButton(SATB_PREV_X, SATB_Y, SATB_PN_W, SATB_H, "<", false);
-  uiButton(SET_BACK_X, SATB_Y, SET_BACK_W, SATB_H, "BACK", false);
+  uiButton(SET_BACK_X, SATB_Y, SET_BACK_W, SATB_H, tr("BACK"), false);
   uiButton(SATB_NEXT_X, SATB_Y, SATB_PN_W, SATB_H, ">", false);
 }
 
@@ -997,7 +997,7 @@ static void satTap(int x, int y) {
             satForceFetch = true;
             satRetryUnix = 0;
             satAttemptMagic = 0;
-            uiButton(8, LB_Y, 94, LB_H, "REF TLE", true);
+            uiButton(8, LB_Y, 94, LB_H, tr("REF TLE"), true);
           }
         }
         else if (x >= LB_NEXT_X - 20)              { if (satListPage + 1 < satListPages(unix)) { satListPage++; drawSatRows(); } }

@@ -161,41 +161,41 @@ static void altService(uint32_t now) {
 // ---------- LOCATION sayfası ----------
 static void drawLocationRow(int row) {
   char v[28];
-  if (row == LOC_NAME)      { snprintf(v, sizeof(v), "%.16s", homeName); drawValueRow(row, "NAME", v); }
-  else if (row == LOC_LAT)  { snprintf(v, sizeof(v), "%.4f", homeLat);   drawValueRow(row, "LATITUDE", v); }
-  else if (row == LOC_LON)  { snprintf(v, sizeof(v), "%.4f", homeLon);   drawValueRow(row, "LONGITUDE", v); }
+  if (row == LOC_NAME)      { snprintf(v, sizeof(v), "%.16s", homeName); drawValueRow(row, tr("NAME"), v); }
+  else if (row == LOC_LAT)  { snprintf(v, sizeof(v), "%.4f", homeLat);   drawValueRow(row, tr("LATITUDE"), v); }
+  else if (row == LOC_LON)  { snprintf(v, sizeof(v), "%.4f", homeLon);   drawValueRow(row, tr("LONGITUDE"), v); }
   else {
-    if (homeAltSrc == ALT_NONE || isnan(homeAltM)) snprintf(v, sizeof(v), "%s", altBusy ? "looking up..." : gpsHasFix() ? "GPS averaging..." : WiFi.status() == WL_CONNECTED ? (altHttp ? "not found, retrying" : "unknown") : "unknown (no WiFi)");
+    if (homeAltSrc == ALT_NONE || isnan(homeAltM)) snprintf(v, sizeof(v), "%s", altBusy ? tr("looking up...") : gpsHasFix() ? tr("GPS averaging...") : WiFi.status() == WL_CONNECTED ? (altHttp ? tr("not found, retrying") : "unknown") : "unknown (no WiFi)");
     else snprintf(v, sizeof(v), "%.0f m %s", homeAltM, homeAltSrc == ALT_MANUAL ? "MANUAL" : homeAltSrc == ALT_GPS ? "(GPS)" : "(terrain)");
-    drawValueRow(row, "ALTITUDE", v);
+    drawValueRow(row, tr("ALTITUDE"), v);
   }
 }
 
 static void drawLocation() {
-  uiTitle("LOCATION");
+  uiTitle(tr("LOCATION"));
   for (int i = 0; i < LOC_ROWS; i++) drawLocationRow(i);
-  uiCenterText("Decimal degrees, e.g. 41.0082", 262, green);
-  uiCenterText("South and West are negative.", 286, green);
+  uiCenterText(tr("Decimal degrees, e.g. 41.0082"), 262, green);
+  uiCenterText(tr("South and West are negative."), 286, green);
   lcd.setTextSize(1);
   lcd.setTextDatum(top_center);
   lcd.setTextColor(greenDim, TFT_BLACK);
-  lcd.drawString("This is the centre of the radar and of the APRS map.", 240, 318);
-  lcd.drawString("ALTITUDE above sea level is found by itself: from the GPS when", 240, 338);
-  lcd.drawString("it is here, else from a terrain model (ground level, Open-Meteo).", 240, 352);
-  lcd.drawString(homeAltSrc == ALT_MANUAL ? "MANUAL: tap ALTITUDE to return to automatic." : "Tap ALTITUDE to type your own (antenna on a roof). For satellites.", 240, 366);
-  uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, "BACK", false);
+  lcd.drawString(tr("This is the centre of the radar and of the APRS map."), 240, 318);
+  lcd.drawString(tr("ALTITUDE above sea level is found by itself: from the GPS when"), 240, 338);
+  lcd.drawString(tr("it is here, else from a terrain model (ground level, Open-Meteo)."), 240, 352);
+  lcd.drawString(homeAltSrc == ALT_MANUAL ? tr("MANUAL: tap ALTITUDE to return to automatic.") : tr("Tap ALTITUDE to type your own (antenna on a roof). For satellites."), 240, 366);
+  uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, tr("BACK"), false);
 }
 
 static void locationTap(int row) {
   char now[40];
   if (row == LOC_NAME) {
-    snprintf(now, sizeof(now), "now: %.16s", homeName);
+    snprintf(now, sizeof(now), tr("now: %.16s"), homeName);
     openKeyboard(KB_LOC_NAME, "LOCATION NAME", now, "", 16, 1);
   } else if (row == LOC_LAT) {
-    snprintf(now, sizeof(now), "now %.4f  (-90 .. 90)", homeLat);
+    snprintf(now, sizeof(now), tr("now %.4f  (-90 .. 90)"), homeLat);
     openKeyboard(KB_LOC_LAT, "LATITUDE", now, "", 10, 2);
   } else if (row == LOC_LON) {
-    snprintf(now, sizeof(now), "now %.4f  (-180 .. 180)", homeLon);
+    snprintf(now, sizeof(now), tr("now %.4f  (-180 .. 180)"), homeLon);
     openKeyboard(KB_LOC_LON, "LONGITUDE", now, "", 11, 2);
   } else if (homeAltSrc == ALT_MANUAL) {                 // elle girilmişse: dokununca otomatiğe döner
     homeAltSrc = ALT_NONE;
@@ -206,8 +206,8 @@ static void locationTap(int row) {
     altSave();
     showScreen(SCR_LOCATION);
   } else {
-    if (isnan(homeAltM)) snprintf(now, sizeof(now), "metres above sea level");
-    else snprintf(now, sizeof(now), "now %.0f m  (-400 .. 9000)", homeAltM);
+    if (isnan(homeAltM)) snprintf(now, sizeof(now), tr("metres above sea level"));
+    else snprintf(now, sizeof(now), tr("now %.0f m  (-400 .. 9000)"), homeAltM);
     openKeyboard(KB_LOC_ALT, "ALTITUDE (m)", now, "", 5, 2);
   }
 }

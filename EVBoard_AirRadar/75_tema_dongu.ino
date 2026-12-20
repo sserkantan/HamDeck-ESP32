@@ -127,24 +127,24 @@ static void themeService(uint32_t now) {
 
 static void drawTheme() {
   char v[20];
-  uiTitle("THEME & CYCLE");
-  drawValueRow(0, "COLOUR THEME", THEME_NAME[themeSel]);
-  if (CYC_SEC[cycIdx] == 0) snprintf(v, sizeof(v), "OFF"); else snprintf(v, sizeof(v), "EVERY %d S", (int)CYC_SEC[cycIdx]);
-  drawValueRow(1, "AUTO CYCLE", v);
+  uiTitle(tr("THEME & CYCLE"));
+  drawValueRow(0, tr("COLOUR THEME"), tr(THEME_NAME[themeSel]));
+  if (CYC_SEC[cycIdx] == 0) snprintf(v, sizeof(v), tr("OFF")); else snprintf(v, sizeof(v), tr("EVERY %d S"), (int)CYC_SEC[cycIdx]);
+  drawValueRow(1, tr("AUTO CYCLE"), v);
   lcd.setTextSize(1);
   lcd.setTextDatum(top_center);
   lcd.setTextColor(greenDim, TFT_BLACK);
-  lcd.drawString("pages in the cycle (tap to switch on or off):", 240, TH_GRID_Y - 18);
-  for (int i = 0; i < CYC_N; i++) uiButton(20 + (i % 4) * TH_BTN_DX, TH_GRID_Y + (i / 4) * TH_BTN_DY, TH_BTN_W, TH_BTN_H, CYC_NAME[i], (cycMask >> i & 1) != 0);
+  lcd.drawString(tr("pages in the cycle (tap to switch on or off):"), 240, TH_GRID_Y - 18);
+  for (int i = 0; i < CYC_N; i++) uiButton(20 + (i % 4) * TH_BTN_DX, TH_GRID_Y + (i / 4) * TH_BTN_DY, TH_BTN_W, TH_BTN_H, tr(CYC_NAME[i]), (cycMask >> i & 1) != 0);
   lcd.setTextSize(1);
   lcd.setTextDatum(top_center);
   lcd.setTextColor(greenDim, TFT_BLACK);
-  lcd.drawString("AUTO NIGHT: red from sunset to sunrise at your location, green by day", 240, 316);
-  lcd.drawString("the cycle starts from HOME or any page in it; a touch pauses it for 2 minutes", 240, 332);
-  lcd.drawString("RADAR / APRS / SAT / MESH switch the mode: its connection opens,", 240, 348);
-  lcd.drawString("the previous mode's closes (unless its BACKGROUND setting is on)", 240, 362);
-  lcd.drawString("pictures (SSTV) keep their own colours", 240, 380);
-  uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, "BACK", false);
+  lcd.drawString(tr("AUTO NIGHT: red from sunset to sunrise at your location, green by day"), 240, 316);
+  lcd.drawString(tr("the cycle starts from HOME or any page in it; a touch pauses it for 2 minutes"), 240, 332);
+  lcd.drawString(tr("RADAR / APRS / SAT / MESH switch the mode: its connection opens,"), 240, 348);
+  lcd.drawString(tr("the previous mode's closes (unless its BACKGROUND setting is on)"), 240, 362);
+  lcd.drawString(tr("pictures (SSTV) keep their own colours"), 240, 380);
+  uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, tr("BACK"), false);
 }
 
 static void themeTap(int x, int y) {

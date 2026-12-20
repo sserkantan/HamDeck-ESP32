@@ -298,6 +298,8 @@ The C6 firmware travels inside the firmware of the display board. After you load
 
 The SETTINGS > **DISPLAY** tile opens this page; its title is SCREEN & LED.
 
+**Interface language (version 5.60):** the **ENGLISH / TÜRKÇE** button in the top right corner switches the screen language; the choice is kept. In Turkish most menus, buttons, setting rows and notes are translated; the web panel, the keyboard, data from the network and part of the detail lines stay in English.
+
 <table><tr>
 <td align="center"><img src="img/manual/screen-led.png" width="240" alt="Screen and LED settings"><br>SCREEN & LED</td>
 </tr></table>

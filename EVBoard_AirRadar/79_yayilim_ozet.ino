@@ -136,9 +136,9 @@ static void moonHm(uint32_t t, char* out, size_t cap) {
 
 // PROPAGATION kutusunun alt yazısı
 static void moonTileHint(char* out, size_t cap) {
-  if (!moonClockOk()) { snprintf(out, cap, "phase, rise and set"); return; }
+  if (!moonClockOk()) { snprintf(out, cap, tr("phase, rise and set")); return; }
   moonCompute((double)time(nullptr), homeLat, homeLon);
-  snprintf(out, cap, "%.0f%% lit, %s", moonR.illum * 100.0, moonR.el > 0 ? "above horizon" : "below horizon");
+  snprintf(out, cap, tr("%.0f%% lit, %s"), moonR.illum * 100.0, moonR.el > 0 ? tr("above horizon") : tr("below horizon"));
 }
 
 // ---------- MOON / EME sayfası ----------
@@ -151,10 +151,10 @@ static void drawMoonBody() {
   if (!moonClockOk()) {
     lcd.setTextSize(2);
     lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
-    lcd.drawString("CLOCK NOT SET", 240, 180);
+    lcd.drawString(tr("CLOCK NOT SET"), 240, 180);
     lcd.setTextSize(1);
     lcd.setTextColor(greenDim, TFT_BLACK);
-    lcd.drawString("the Moon is calculated from the time: connect WiFi or a GPS", 240, 210);
+    lcd.drawString(tr("the Moon is calculated from the time: connect WiFi or a GPS"), 240, 210);
     return;
   }
   const uint32_t unix = (uint32_t)time(nullptr);
@@ -164,20 +164,20 @@ static void drawMoonBody() {
   lcd.setTextDatum(top_left);
   lcd.setTextSize(2);
   lcd.setTextColor(greenBright, TFT_BLACK);
-  lcd.drawString(moonPhaseName(m.elong), 200, 62);
+  lcd.drawString(tr(moonPhaseName(m.elong)), 200, 62);
   lcd.setTextColor(TFT_WHITE, TFT_BLACK);
-  snprintf(buf, sizeof(buf), "%.0f%% lit", m.illum * 100.0);
+  snprintf(buf, sizeof(buf), tr("%.0f%% lit"), m.illum * 100.0);
   lcd.drawString(buf, 200, 92);
   lcd.setTextSize(1);
   lcd.setTextColor(green, TFT_BLACK);
-  snprintf(buf, sizeof(buf), "age %.1f days of 29.5", m.ageDays);
+  snprintf(buf, sizeof(buf), tr("age %.1f days of 29.5"), m.ageDays);
   lcd.drawString(buf, 200, 122);
   const double toFull = moonNorm(180.0 - m.elong) / 360.0 * 29.530588, toNew = moonNorm(360.0 - m.elong) / 360.0 * 29.530588;
-  snprintf(buf, sizeof(buf), "full moon in %.1f days", toFull);
+  snprintf(buf, sizeof(buf), tr("full moon in %.1f days"), toFull);
   lcd.drawString(buf, 200, 138);
-  snprintf(buf, sizeof(buf), "new moon in %.1f days", toNew);
+  snprintf(buf, sizeof(buf), tr("new moon in %.1f days"), toNew);
   lcd.drawString(buf, 200, 154);
-  snprintf(buf, sizeof(buf), "distance %.0f km (%s)", m.distKm, m.distKm < 370000 ? "near perigee" : m.distKm > 400000 ? "near apogee" : "average");
+  snprintf(buf, sizeof(buf), tr("distance %.0f km (%s)"), m.distKm, m.distKm < 370000 ? tr("near perigee") : m.distKm > 400000 ? tr("near apogee") : tr("average"));
   lcd.drawString(buf, 200, 170);
   // Gökyüzündeki yeri
   lcd.drawFastHLine(20, 206, 440, greenDim);
@@ -191,34 +191,34 @@ static void drawMoonBody() {
   uint32_t rise = 0, set = 0;
   moonRiseSet(unix, homeLat, homeLon, rise, set);
   moonHm(rise, a, sizeof(a)); moonHm(set, b, sizeof(b));
-  if (up) { lcd.setTextColor(TFT_YELLOW, TFT_BLACK); snprintf(buf, sizeof(buf), "ABOVE THE HORIZON, sets %s", b); }
-  else    { lcd.setTextColor(green, TFT_BLACK);      snprintf(buf, sizeof(buf), "below the horizon, rises %s", a); }
+  if (up) { lcd.setTextColor(TFT_YELLOW, TFT_BLACK); snprintf(buf, sizeof(buf), tr("ABOVE THE HORIZON, sets %s"), b); }
+  else    { lcd.setTextColor(green, TFT_BLACK);      snprintf(buf, sizeof(buf), tr("below the horizon, rises %s"), a); }
   lcd.drawString(buf, 240, 252);
   lcd.setTextSize(1);
   lcd.setTextColor(greenDim, TFT_BLACK);
-  snprintf(buf, sizeof(buf), "next rise %s   next set %s   (local time, at %s)", a, b, homeName);
+  snprintf(buf, sizeof(buf), tr("next rise %s   next set %s   (local time, at %s)"), a, b, homeName);
   lcd.drawString(buf, 240, 278);
   // EME
   lcd.drawFastHLine(20, 296, 440, greenDim);
   lcd.setTextColor(green, TFT_BLACK);
-  lcd.drawString("EME (moonbounce) path loss, both ways:", 240, 304);
+  lcd.drawString(tr("EME (moonbounce) path loss, both ways:"), 240, 304);
   lcd.setTextSize(2);
   lcd.setTextColor(TFT_WHITE, TFT_BLACK);
   snprintf(buf, sizeof(buf), "144: %.1f  432: %.1f dB", moonEmeLossDb(144.1, m.distKm), moonEmeLossDb(432.1, m.distKm));
   lcd.drawString(buf, 240, 320);
   lcd.setTextSize(1);
   lcd.setTextColor(greenDim, TFT_BLACK);
-  snprintf(buf, sizeof(buf), "%.1f dB more than at perigee (356 500 km); apogee adds up to 2.3 dB", 40.0 * log10(m.distKm / 356500.0));
+  snprintf(buf, sizeof(buf), tr("%.1f dB more than at perigee (356 500 km); apogee adds up to 2.3 dB"), 40.0 * log10(m.distKm / 356500.0));
   lcd.drawString(buf, 240, 346);
-  lcd.drawString(up ? "EME needs the Moon above the horizon at both stations" : "no EME from here until the Moon rises", 240, 360);
-  lcd.drawString("calculated on the device, about 0.3 degrees accurate: not for aiming a dish", 240, 378);
+  lcd.drawString(up ? tr("EME needs the Moon above the horizon at both stations") : tr("no EME from here until the Moon rises"), 240, 360);
+  lcd.drawString(tr("calculated on the device, about 0.3 degrees accurate: not for aiming a dish"), 240, 378);
 }
 
 static void drawMoon() {
-  uiTitle("MOON / EME");
+  uiTitle(tr("MOON / EME"));
   drawMoonBody();
   moonDrawMs = millis();
-  uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, "BACK", false);
+  uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, tr("BACK"), false);
 }
 
 static void moonTap(int x, int y) {
@@ -282,7 +282,7 @@ static int propInfoRowFor(int sel, float v) {
 
 static void drawPropInfo() {
   char buf[48];
-  uiTitle(PI_TITLE[propInfoSel]);
+  uiTitle(tr(PI_TITLE[propInfoSel]));
   const float v = propInfoValue(propInfoSel);
   const int cur = propInfoRowFor(propInfoSel, v);
   lcd.setTextDatum(top_center);
@@ -316,8 +316,8 @@ static void drawPropInfo() {
   lcd.setTextDatum(top_center);
   lcd.setTextSize(1);
   lcd.setTextColor(greenDim, TFT_BLACK);
-  lcd.drawString(cur >= 0 ? "the yellow row is the value now - a guide, not a forecast" : "no value yet: open INDICES with WiFi connected", 240, 386);
-  uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, "BACK", false);
+  lcd.drawString(cur >= 0 ? tr("the yellow row is the value now - a guide, not a forecast") : tr("no value yet: open INDICES with WiFi connected"), 240, 386);
+  uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, tr("BACK"), false);
 }
 
 static void propInfoTap(int x, int y) {
@@ -341,6 +341,7 @@ const int PA_X0 = 12, PA_W = 224, PA_DX = 232, PA_Y0 = 46, PA_H = 112, PA_DY = 1
 static uint32_t propAllDrawMs = 0, propAllSig = 0;
 
 static void propAllPanel(int i, const char* title) {
+  title = tr(title);   // v5.60: language
   const int x = PA_X0 + (i % 2) * PA_DX, y = PA_Y0 + (i / 2) * PA_DY;
   lcd.fillRect(x, y, PA_W, PA_H, TFT_BLACK);
   lcd.drawRoundRect(x, y, PA_W, PA_H, 6, greenDim);
@@ -371,11 +372,11 @@ static void drawPropAllBody() {
     lcd.drawString(buf, x + 8, y + 22);
     lcd.setTextSize(2);
     lcd.setTextColor(isnan(kp) ? greenDim : propKpColor(kp), TFT_BLACK);
-    if (isnan(kp)) snprintf(buf, sizeof(buf), "Kp --"); else snprintf(buf, sizeof(buf), "Kp %.1f %s", kp, propKpWord(kp));
+    if (isnan(kp)) snprintf(buf, sizeof(buf), "Kp --"); else snprintf(buf, sizeof(buf), "Kp %.1f %s", kp, tr(propKpWord(kp)));
     lcd.drawString(buf, x + 8, y + 54);
     lcd.setTextSize(1);
     lcd.setTextColor(green, TFT_BLACK);
-    if (isnan(propWind)) snprintf(buf, sizeof(buf), propBusy ? "downloading..." : "no data yet");
+    if (isnan(propWind)) snprintf(buf, sizeof(buf), propBusy ? tr("downloading...") : tr("no data yet"));
     else snprintf(buf, sizeof(buf), "wind %.0f km/s  Bz %+.0f  Bt %.0f nT", propWind, isnan(propBz) ? 0.0f : propBz, isnan(propBt) ? 0.0f : propBt);
     lcd.drawString(buf, x + 8, y + 82);
     char xr[40];                                        // dördüncü satır: X-ışını uyarısı > güneye dönük Bz > X-ışını bilgisi (v5.38)
@@ -385,7 +386,7 @@ static void drawPropAllBody() {
       lcd.drawString(xr, x + 8, y + 96);
     } else if (!isnan(propBz) && propBz <= -5.0f) {
       lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
-      lcd.drawString("Bz south: Kp may rise", x + 8, y + 96);
+      lcd.drawString(tr("Bz south: Kp may rise"), x + 8, y + 96);
     } else if (xl == 1) {
       lcd.setTextColor(greenDim, TFT_BLACK);
       lcd.drawString(xr, x + 8, y + 96);
@@ -395,9 +396,9 @@ static void drawPropAllBody() {
   {
     const int x = PA_X0 + PA_DX, y = PA_Y0;
     const bool day = propAllIsDay();
-    snprintf(buf, sizeof(buf), "HF BANDS NOW (%s)", day ? "day" : "night");
+    snprintf(buf, sizeof(buf), tr("HF BANDS NOW (%s)"), day ? "day" : "night");
     propAllPanel(1, buf);
-    if (isnan(propSfi) || isnan(kp)) { lcd.setTextColor(greenDim, TFT_BLACK); lcd.drawString("needs SFI and Kp", x + 8, y + 50); }
+    if (isnan(propSfi) || isnan(kp)) { lcd.setTextColor(greenDim, TFT_BLACK); lcd.drawString(tr("needs SFI and Kp"), x + 8, y + 50); }
     else {
       HfBandCond bands[8];
       hamComputeHfBands(propSfi, kp, propBz, bands);
@@ -413,7 +414,7 @@ static void drawPropAllBody() {
         snprintf(buf, sizeof(buf), "%.2s", bands[i].band);
         lcd.drawString(buf, bx + 24, by + 13);
         lcd.setTextSize(1);
-        lcd.drawString(r == HAM_BAND_GOOD ? "GOOD" : r == HAM_BAND_FAIR ? "FAIR" : "POOR", bx + 24, by + 28);
+        lcd.drawString(r == HAM_BAND_GOOD ? tr("GOOD") : r == HAM_BAND_FAIR ? tr("FAIR") : tr("POOR"), bx + 24, by + 28);
       }
     }
   }
@@ -426,12 +427,12 @@ static void drawPropAllBody() {
       lcd.setTextDatum(top_left);
       lcd.setTextSize(2);
       lcd.setTextColor(lvl == 2 ? uiRgb(255, 90, 90) : lvl == 1 ? (uint16_t)TFT_YELLOW : green, TFT_BLACK);
-      snprintf(buf, sizeof(buf), "%s %s", VHF_BAND_NAME[b], vhfState != VHF_ONLINE && vhfCount == 0 ? "--" : lvl == 2 ? "OPEN" : lvl == 1 ? "ACTIVE" : "QUIET");
+      snprintf(buf, sizeof(buf), "%s %s", VHF_BAND_NAME[b], vhfState != VHF_ONLINE && vhfCount == 0 ? "--" : lvl == 2 ? tr("OPEN") : lvl == 1 ? tr("ACTIVE") : tr("QUIET"));
       lcd.drawString(buf, x + 8, y + 22 + b * 24);
     }
     const float ti = vhfTropoNow();
     lcd.setTextSize(1);
-    if (ti < 0) { lcd.setTextColor(greenDim, TFT_BLACK); snprintf(buf, sizeof(buf), "tropo index: --"); }
+    if (ti < 0) { lcd.setTextColor(greenDim, TFT_BLACK); snprintf(buf, sizeof(buf), tr("tropo index: --")); }
     else { lcd.setTextColor(vhfTropoColor(ti), TFT_BLACK); snprintf(buf, sizeof(buf), "tropo index %.1f %s", ti, vhfTropoWord(ti)); }
     lcd.drawString(buf, x + 8, y + 74);
     const int an = vhfAprsRecent();
@@ -454,8 +455,8 @@ static void drawPropAllBody() {
     lcd.setTextSize(2);
     const bool nearNow = openRecentNear();
     lcd.setTextColor(nearNow ? (uint16_t)TFT_YELLOW : recent ? greenBright : green, TFT_BLACK);
-    if (openCount == 0 && openHttp == 0 && !openBusy && recent == 0) snprintf(buf, sizeof(buf), "none reported");
-    else snprintf(buf, sizeof(buf), "%d recent", recent);
+    if (openCount == 0 && openHttp == 0 && !openBusy && recent == 0) snprintf(buf, sizeof(buf), tr("none reported"));
+    else snprintf(buf, sizeof(buf), tr("%d recent"), recent);
     lcd.drawString(buf, x + 8, y + 22);
     lcd.setTextSize(1);
     lcd.setTextColor(green, TFT_BLACK);
@@ -464,8 +465,8 @@ static void drawPropAllBody() {
       lcd.drawString(buf, x + 8, y + 50);
       snprintf(buf, sizeof(buf), "%.15s, paths up to %u km", openEvts[nearest].kind, (unsigned)openEvts[nearest].maxKm);
       lcd.drawString(buf, x + 8, y + 66);
-    } else lcd.drawString(openBusy ? "downloading..." : "no opening in the last hours", x + 8, y + 50);
-    if (nearNow) { lcd.setTextColor(TFT_YELLOW, TFT_BLACK); lcd.drawString("OPENING NEAR YOU", x + 8, y + 90); }
+    } else lcd.drawString(openBusy ? tr("downloading...") : tr("no opening in the last hours"), x + 8, y + 50);
+    if (nearNow) { lcd.setTextColor(TFT_YELLOW, TFT_BLACK); lcd.drawString(tr("OPENING NEAR YOU"), x + 8, y + 90); }
   }
   // 4: aurora
   {
@@ -475,20 +476,20 @@ static void drawPropAllBody() {
     lcd.setTextSize(2);
     const int lvl = auroraLevel;
     lcd.setTextColor(lvl == 2 ? uiRgb(255, 90, 90) : lvl == 1 ? (uint16_t)TFT_YELLOW : lvl == 0 ? green : greenDim, TFT_BLACK);
-    lcd.drawString(lvl == 2 ? "MAY BE VISIBLE" : lvl == 1 ? "VHF POSSIBLE" : lvl == 0 ? "NOT HERE" : "--", x + 8, y + 22);
+    lcd.drawString(lvl == 2 ? tr("MAY BE VISIBLE") : lvl == 1 ? tr("VHF POSSIBLE") : lvl == 0 ? tr("NOT HERE") : "--", x + 8, y + 22);
     lcd.setTextSize(1);
     lcd.setTextColor(green, TFT_BLACK);
-    if (isnan(auroraKp)) snprintf(buf, sizeof(buf), auroraBusy ? "downloading..." : "no data yet");
-    else snprintf(buf, sizeof(buf), "Kp now %.1f, oval edge at %.0f deg", auroraKp, auroraEdge(auroraKp));
+    if (isnan(auroraKp)) snprintf(buf, sizeof(buf), auroraBusy ? tr("downloading...") : tr("no data yet"));
+    else snprintf(buf, sizeof(buf), tr("Kp now %.1f, oval edge at %.0f deg"), auroraKp, auroraEdge(auroraKp));
     lcd.drawString(buf, x + 8, y + 50);
-    snprintf(buf, sizeof(buf), "you are at %.0f deg geomagnetic", fabsf(auroraGeomagLat(homeLat, homeLon)));
+    snprintf(buf, sizeof(buf), tr("you are at %.0f deg geomagnetic"), fabsf(auroraGeomagLat(homeLat, homeLon)));
     lcd.drawString(buf, x + 8, y + 66);
   }
   // 5: Ay
   {
     const int x = PA_X0 + PA_DX, y = PA_Y0 + 2 * PA_DY;
     propAllPanel(5, "MOON / EME");
-    if (!moonClockOk()) { lcd.setTextColor(greenDim, TFT_BLACK); lcd.drawString("clock not set", x + 8, y + 50); }
+    if (!moonClockOk()) { lcd.setTextColor(greenDim, TFT_BLACK); lcd.drawString(tr("clock not set"), x + 8, y + 50); }
     else {
       moonCompute((double)time(nullptr), homeLat, homeLon);
       const MoonNow m = moonR;
@@ -503,7 +504,7 @@ static void drawPropAllBody() {
       lcd.drawString(buf, x + 88, y + 50);
       lcd.setTextSize(1);
       lcd.setTextColor(green, TFT_BLACK);
-      snprintf(buf, sizeof(buf), "AZ %03.0f  %s", m.az, m.el > 0 ? "above horizon" : "below horizon");
+      snprintf(buf, sizeof(buf), "AZ %03.0f  %s", m.az, m.el > 0 ? tr("above horizon") : tr("below horizon"));
       lcd.drawString(buf, x + 88, y + 76);
       snprintf(buf, sizeof(buf), "%.0f km", m.distKm);
       lcd.drawString(buf, x + 88, y + 90);
@@ -523,11 +524,11 @@ static uint32_t propAllSignature() {
 }
 
 static void drawPropAll() {
-  uiTitle("PROPAGATION: ALL VIEW");
+  uiTitle(tr("PROPAGATION: ALL VIEW"));
   drawPropAllBody();
   propAllSig = propAllSignature();
   propAllDrawMs = millis();
-  uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, "BACK", false);
+  uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, tr("BACK"), false);
 }
 
 static void propAllTap(int x, int y) {

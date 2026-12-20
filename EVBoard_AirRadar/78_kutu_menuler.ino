@@ -132,6 +132,7 @@ static void tileBox(int i, int y0, int icon, const char* name, const char* hint,
   lcd.setTextDatum(middle_center);
   lcd.setTextSize(2);
   lcd.setTextColor(c, TFT_BLACK);
+  if (lcd.textWidth(name) > HAM_W - 4) lcd.setTextSize(1);
   lcd.drawString(name, x + HAM_W / 2, y + 72);
   lcd.setTextSize(1);
   lcd.setTextColor(hintCol, TFT_BLACK);
@@ -148,24 +149,24 @@ const int PM_ITEMS = 7;                                 // 5.49: yedi kutu. IONO
 
 static void drawPropMenu() {
   char h[32];
-  uiTitle("PROPAGATION");
+  uiTitle(tr("PROPAGATION"));
   const float kp = propKpCount > 0 ? propKp[propKpCount - 1] : NAN;
-  if (!isnan(propSfi) && !isnan(kp)) snprintf(h, sizeof(h), "SFI %.0f  Kp %.1f", propSfi, kp); else snprintf(h, sizeof(h), "SFI, Kp, HF bands");
-  tileBox(0, HAM_Y0, TI_ALL, "ALL VIEW", "everything on one page", green, false);
+  if (!isnan(propSfi) && !isnan(kp)) snprintf(h, sizeof(h), "SFI %.0f  Kp %.1f", propSfi, kp); else snprintf(h, sizeof(h), tr("SFI, Kp, HF bands"));
+  tileBox(0, HAM_Y0, TI_ALL, tr("ALL VIEW"), tr("everything on one page"), green, false);
   { char xr[112];                                       // X-ışını patlaması (M5 ve üstü, son bir saat): kutu sarı
-    if (propXrayLine(xr, sizeof(xr)) >= 3) { snprintf(h, sizeof(h), "X-RAY %s: HF fade-out", propXrNow); tileBox(1, HAM_Y0, TI_SUN, "HF INDICES", h, TFT_YELLOW, true); }
-    else tileBox(1, HAM_Y0, TI_SUN, "HF INDICES", h, green, false); }
-  tileBox(2, HAM_Y0, TI_WAVE, "BEACONS", "NCDXF / IARU beacons", green, false);
+    if (propXrayLine(xr, sizeof(xr)) >= 3) { snprintf(h, sizeof(h), "X-RAY %s: HF fade-out", propXrNow); tileBox(1, HAM_Y0, TI_SUN, tr("HF INDICES"), h, TFT_YELLOW, true); }
+    else tileBox(1, HAM_Y0, TI_SUN, tr("HF INDICES"), h, green, false); }
+  tileBox(2, HAM_Y0, TI_WAVE, tr("BEACONS"), tr("NCDXF / IARU beacons"), green, false);
   const bool openNow = openRecentNear();
-  tileBox(3, HAM_Y0, TI_OPEN, "OPENINGS", openNow ? "opening near you" : "VHF / UHF, APRS paths", openNow ? (uint16_t)TFT_YELLOW : green, openNow);
+  tileBox(3, HAM_Y0, TI_OPEN, tr("OPENINGS"), openNow ? tr("opening near you") : tr("VHF / UHF, APRS paths"), openNow ? (uint16_t)TFT_YELLOW : green, openNow);
   const int lv = vhfLevel[0] > vhfLevel[1] ? vhfLevel[0] : vhfLevel[1];
-  if (lv > 0) snprintf(h, sizeof(h), "%s %s", vhfLevel[0] >= vhfLevel[1] ? "6 m" : "2 m", lv == 2 ? "OPEN" : "active"); else snprintf(h, sizeof(h), "6 m / 2 m, tropo");
-  tileBox(4, HAM_Y0, TI_VHF, "VHF DX", h, lv > 0 ? (uint16_t)TFT_YELLOW : green, lv == 2);
-  tileBox(5, HAM_Y0, TI_AURORA, "AURORA", "oval and Kp now", green, false);
+  if (lv > 0) snprintf(h, sizeof(h), "%s %s", vhfLevel[0] >= vhfLevel[1] ? "6 m" : "2 m", lv == 2 ? tr("OPEN") : tr("active")); else snprintf(h, sizeof(h), tr("6 m / 2 m, tropo"));
+  tileBox(4, HAM_Y0, TI_VHF, tr("VHF DX"), h, lv > 0 ? (uint16_t)TFT_YELLOW : green, lv == 2);
+  tileBox(5, HAM_Y0, TI_AURORA, tr("AURORA"), tr("oval and Kp now"), green, false);
   moonTileHint(h, sizeof(h));                           // (79_yayilim_ozet.ino)
-  tileBox(6, HAM_Y0, TI_MOON, "MOON / EME", h, green, false);
+  tileBox(6, HAM_Y0, TI_MOON, tr("MOON / EME"), h, green, false);
   for (int i = PM_ITEMS; i < 9; i++) tileBox(i, HAM_Y0, -1, "", "", green, false);
-  uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, "BACK", false);
+  uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, tr("BACK"), false);
 }
 
 static void propMenuTap(int x, int y) {
@@ -189,7 +190,7 @@ const int DXMENU_ITEMS = 4;
 static void drawDxMenu() {
   static const char* const NAMES[DXMENU_ITEMS] = {"DX CLUSTER", "POTA", "LOGBOOK", "PREFIX"};
   static const char* const HINT[DXMENU_ITEMS] = {"live DX, RBN, watch", "parks on the air now", "your contacts, ADIF", "callsign to country"};
-  uiTitle("DX & LOG");
+  uiTitle(tr("DX & LOG"));
   for (int i = 0; i < 9; i++) {
     const int x = hamTileX(i), y = hamTileY(i);
     if (i >= DXMENU_ITEMS) { lcd.drawRoundRect(x, y, HAM_W, HAM_H, 8, greenDim); continue; }   // boş kutu
@@ -202,12 +203,12 @@ static void drawDxMenu() {
     lcd.setTextDatum(middle_center);
     lcd.setTextSize(2);
     lcd.setTextColor(greenBright, TFT_BLACK);
-    lcd.drawString(NAMES[i], cx, y + 72);
+    lcd.drawString(tr(NAMES[i]), cx, y + 72);
     lcd.setTextSize(1);
     lcd.setTextColor(green, TFT_BLACK);
-    lcd.drawString(HINT[i], cx, y + 94);
+    lcd.drawString(tr(HINT[i]), cx, y + 94);
   }
-  uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, "BACK", false);
+  uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, tr("BACK"), false);
 }
 
 static void dxMenuTap(int x, int y) {
@@ -227,33 +228,33 @@ static void drawCommonTile(int i) {
   char h[32];
   switch (i) {
     case 0:
-      if (WiFi.status() == WL_CONNECTED) { snprintf(h, sizeof(h), "%.22s", WiFi.SSID().c_str()); tileBox(i, HAM_Y0, TI_WIFI, "WIFI", h, green, false); }
-      else tileBox(i, HAM_Y0, TI_WIFI, "WIFI", "not connected", TFT_YELLOW, false);
+      if (WiFi.status() == WL_CONNECTED) { snprintf(h, sizeof(h), "%.22s", WiFi.SSID().c_str()); tileBox(i, HAM_Y0, TI_WIFI, tr("WIFI"), h, green, false); }
+      else tileBox(i, HAM_Y0, TI_WIFI, tr("WIFI"), tr("not connected"), TFT_YELLOW, false);
       break;
-    case 1: snprintf(h, sizeof(h), "%.22s", homeName); tileBox(i, HAM_Y0, TI_PIN, "LOCATION", h, green, false); break;
+    case 1: snprintf(h, sizeof(h), "%.22s", homeName); tileBox(i, HAM_Y0, TI_PIN, tr("LOCATION"), h, green, false); break;
     case 2: {                                             // 5.56: CALLSIGN kutusu ACCOUNTS oldu (59_hesaplar.ino)
       const bool allSet = accTileHint(h, sizeof(h));
-      tileBox(i, HAM_Y0, TI_CALL, "ACCOUNTS", h, allSet ? green : (uint16_t)TFT_YELLOW, false);
+      tileBox(i, HAM_Y0, TI_CALL, tr("ACCOUNTS"), h, allSet ? green : (uint16_t)TFT_YELLOW, false);
       break;
     }
-    case 3: tileBox(i, HAM_Y0, TI_UNITS, "UNITS", unitPreset() >= 0 ? UNIT_PRESET_NAME[unitPreset()] : "custom", green, false); break;
+    case 3: tileBox(i, HAM_Y0, TI_UNITS, tr("UNITS"), unitPreset() >= 0 ? UNIT_PRESET_NAME[unitPreset()] : tr("custom"), green, false); break;
     case 4: {
       const int idx = tzPresetIndex();
       if (idx >= 0) snprintf(h, sizeof(h), "%.22s", TZ_PRESETS[idx].label); else snprintf(h, sizeof(h), "%.14s", tzInfo);
-      tileBox(i, HAM_Y0, TI_TZ, "TIME ZONE", h, green, false);
+      tileBox(i, HAM_Y0, TI_TZ, tr("TIME ZONE"), h, green, false);
       break;
     }
     case 5:
-      if (SLEEP_MIN[sleepIdx] == 0) snprintf(h, sizeof(h), "screen always on"); else snprintf(h, sizeof(h), "screen off: %d min", (int)SLEEP_MIN[sleepIdx]);
-      tileBox(i, HAM_Y0, TI_SCREEN, "DISPLAY", h, green, false);
+      if (SLEEP_MIN[sleepIdx] == 0) snprintf(h, sizeof(h), tr("screen always on")); else snprintf(h, sizeof(h), tr("screen off: %d min"), (int)SLEEP_MIN[sleepIdx]);
+      tileBox(i, HAM_Y0, TI_SCREEN, tr("DISPLAY"), h, green, false);
       break;
     case 6:
-      if (sndVol == 0) tileBox(i, HAM_Y0, TI_SOUND, "SOUND", "muted", TFT_YELLOW, false);
-      else { snprintf(h, sizeof(h), "volume %d of 6", (int)sndVol); tileBox(i, HAM_Y0, TI_SOUND, "SOUND", h, green, false); }
+      if (sndVol == 0) tileBox(i, HAM_Y0, TI_SOUND, tr("SOUND"), tr("muted"), TFT_YELLOW, false);
+      else { snprintf(h, sizeof(h), tr("volume %d of 6"), (int)sndVol); tileBox(i, HAM_Y0, TI_SOUND, tr("SOUND"), h, green, false); }
       break;
     case 7: {                                             // 5.53: yardımcı kart (58_yardimci_kart.ino); sekizinci kutu
       const bool up = hkTileHint(h, sizeof(h));
-      tileBox(i, HAM_Y0, TI_WAVE, "C6 BOARD", h, up ? greenBright : green, false);
+      tileBox(i, HAM_Y0, TI_WAVE, tr("C6 BOARD"), h, up ? greenBright : green, false);
       break;
     }
     default: tileBox(i, HAM_Y0, -1, "", "", green, false); break;                  // boş kutu
@@ -283,21 +284,21 @@ static void drawMenuTiles() {
   for (int i = 0; i < n; i++) {
     if (ids[i] == MI_BACK) continue;
     switch (ids[i]) {
-      case MI_HOME:     tileBox(t, MT_Y0, TI_HOME, "HOME", "all modes", green, false); break;
-      case MI_SETTINGS: snprintf(h, sizeof(h), "%s settings", appMode == MODE_APRS ? "APRS" : appMode == MODE_DMR ? "DMR" : appMode == MODE_SAT ? "satellite" : appMode == MODE_MESH ? "MESH" : "radar");
-                        tileBox(t, MT_Y0, TI_GEAR, "SETTINGS", h, green, false); break;
-      case MI_MESSAGES: { const int u = msgUnread(); if (u > 0) snprintf(h, sizeof(h), "%d new", u); else snprintf(h, sizeof(h), "inbox and sent");
-                        tileBox(t, MT_Y0, TI_MAIL, "MESSAGES", h, u > 0 ? (uint16_t)TFT_YELLOW : green, u > 0); break; }
-      case MI_AFSK:     tileBox(t, MT_Y0, TI_WAVE, "RF DECODER", "AFSK from the radio", green, false); break;
-      case MI_RFLINKS:  { int farN, lg; rfLinksStats(farN, lg); aprsNetTileHint(h, sizeof(h)); tileBox(t, MT_Y0, TI_LINK, "NETWORK", h, farN ? (uint16_t)TFT_YELLOW : green, false); break; }
-      case MI_PACKETS:  tileBox(t, MT_Y0, TI_LIST, "PACKET LOG", "what the mesh sends", green, false); break;
-      case MI_XTRA:     xtTileHint(h, sizeof(h)); tileBox(t, MT_Y0, TI_VHF, "GLIDERS", h, green, false); break;
-      default:          tileBox(t, MT_Y0, TI_CLOUD, "AIRPORT WX", "METAR and TAF", green, false); break;
+      case MI_HOME:     tileBox(t, MT_Y0, TI_HOME, tr("HOME"), tr("all modes"), green, false); break;
+      case MI_SETTINGS: snprintf(h, sizeof(h), tr("%s settings"), appMode == MODE_APRS ? "APRS" : appMode == MODE_DMR ? "DMR" : appMode == MODE_SAT ? tr("satellite") : appMode == MODE_MESH ? "MESH" : "radar");
+                        tileBox(t, MT_Y0, TI_GEAR, tr("SETTINGS"), h, green, false); break;
+      case MI_MESSAGES: { const int u = msgUnread(); if (u > 0) snprintf(h, sizeof(h), tr("%d new"), u); else snprintf(h, sizeof(h), tr("inbox and sent"));
+                        tileBox(t, MT_Y0, TI_MAIL, tr("MESSAGES"), h, u > 0 ? (uint16_t)TFT_YELLOW : green, u > 0); break; }
+      case MI_AFSK:     tileBox(t, MT_Y0, TI_WAVE, tr("RF DECODER"), tr("AFSK from the radio"), green, false); break;
+      case MI_RFLINKS:  { int farN, lg; rfLinksStats(farN, lg); aprsNetTileHint(h, sizeof(h)); tileBox(t, MT_Y0, TI_LINK, tr("NETWORK"), h, farN ? (uint16_t)TFT_YELLOW : green, false); break; }
+      case MI_PACKETS:  tileBox(t, MT_Y0, TI_LIST, tr("PACKET LOG"), tr("what the mesh sends"), green, false); break;
+      case MI_XTRA:     xtTileHint(h, sizeof(h)); tileBox(t, MT_Y0, TI_VHF, tr("GLIDERS"), h, green, false); break;
+      default:          tileBox(t, MT_Y0, TI_CLOUD, tr("AIRPORT WX"), tr("METAR and TAF"), green, false); break;
     }
     t++;
   }
   for (; t < 6; t++) tileBox(t, MT_Y0, -1, "", "", green, false);
-  uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, "BACK", false);
+  uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, tr("BACK"), false);
 }
 
 // Dokunulan öğenin menuItems() listesindeki sırası (yoksa -1)

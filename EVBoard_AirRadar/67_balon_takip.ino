@@ -789,7 +789,7 @@ static bool stStatusText(char* out, size_t n) {
   if (!stOn || !stSerial[0]) return false;
   const int k = stFind();
   if (k < 0 || !stHaveLive) {
-    snprintf(out, n, "%s: waiting for a position", stSerial);
+    snprintf(out, n, tr("%s: waiting for a position"), stSerial);
     return true;
   }
   const SondeRec& s = sondes[k];
@@ -1218,12 +1218,12 @@ static void stDrawRadar() {
   if (burst) {
     radarCanvas.setTextColor(C_WHITE, C_BLACK);
     radarCanvas.setTextDatum(bottom_center);            // (çarpının üstünde: balonun etiketi sağında durur)
-    radarCanvas.drawString("BURST", bx, by - 6);
+    radarCanvas.drawString(tr("BURST"), bx, by - 6);
   }
   if (est) {
     radarCanvas.setTextColor(C_YELLOW, C_BLACK);
     radarCanvas.setTextDatum(top_center);               // (nişanın altında)
-    radarCanvas.drawString(stPhase == STP_LANDED ? "DOWN?" : "LANDING", ex, ey + 13);
+    radarCanvas.drawString(stPhase == STP_LANDED ? tr("DOWN?") : tr("LANDING"), ex, ey + 13);
   }
   const bool shp = spFor(stSerial);                     // SondeHub'ın tahmini: beyaz noktalı yol, iniş yerinde beyaz kare ve "SH"
   const bool shIn = shp && sp->xe * sp->xe + sp->yn * sp->yn <= r2;
@@ -1231,7 +1231,7 @@ static void stDrawRadar() {
   if (shIn) {
     radarCanvas.setTextColor(C_WHITE, C_BLACK);
     radarCanvas.setTextDatum(bottom_center);
-    radarCanvas.drawString("SH", sx, sy - 8);
+    radarCanvas.drawString(tr("SH"), sx, sy - 8);
   }
   radarCanvas.setTextDatum(top_left);
   if (shp) {
@@ -1301,6 +1301,7 @@ static void stOpenTracked() {
 }
 
 static void stRow(int row, const char* label, const char* value, uint16_t color) {
+  label = tr(label);   // v5.60: language
   const int y = 96 + row * 25;
   lcd.setTextDatum(top_left);
   lcd.setTextSize(2);
@@ -1315,7 +1316,7 @@ static void drawSondeQr() {
   char buf[96], url[64];
   const int sel = stIndexOf(stPage);
   lcd.fillRect(15, 60, 450, 336, TFT_BLACK);
-  if (sel < 0) { uiCenterText("no longer in the list", 180, green); return; }
+  if (sel < 0) { uiCenterText(tr("no longer in the list"), 180, green); return; }
   const SondeRec& s = sondes[sel];
   float la = s.lat, lo = s.lon, drift;
   uint32_t eta;
@@ -1330,18 +1331,18 @@ static void drawSondeQr() {
   else stQr = 1;
   snprintf(url, sizeof(url), "https://maps.google.com/?q=%.5f,%.5f", la, lo);
   lcd.setTextDatum(top_center);
-  if (!qrMake(url)) { uiCenterText("address too long for the code", 180, green); return; }
+  if (!qrMake(url)) { uiCenterText(tr("address too long for the code"), 180, green); return; }
   qrDraw(129, 64, 6);
   lcd.setTextSize(2);
   lcd.setTextColor(stQr == 2 ? (uint16_t)TFT_YELLOW : (uint16_t)TFT_WHITE, TFT_BLACK);
-  lcd.drawString(stQr == 3 ? "SONDEHUB'S PREDICTION" : stQr == 2 ? "LANDING ESTIMATE" : "LAST HEARD POSITION", 240, 296);
+  lcd.drawString(stQr == 3 ? tr("SONDEHUB'S PREDICTION") : stQr == 2 ? tr("LANDING ESTIMATE") : tr("LAST HEARD POSITION"), 240, 296);
   snprintf(buf, sizeof(buf), "%.5f / %.5f", la, lo);
   lcd.drawString(buf, 240, 318);
   lcd.setTextSize(1);
   lcd.setTextColor(greenDim, TFT_BLACK);
-  lcd.drawString("scan with your phone's camera: the map opens at this point", 240, 346);
-  lcd.drawString(est && shp ? "tap the code: last position / estimate here / SondeHub's prediction" : est ? "tap the code to switch between the last position and the estimate" :
-                 shp ? "tap the code to switch between the last position and SondeHub's prediction" : "(no landing estimate: the balloon is not coming down)", 240, 360);
+  lcd.drawString(tr("scan with your phone's camera: the map opens at this point"), 240, 346);
+  lcd.drawString(est && shp ? tr("tap the code: last position / estimate here / SondeHub's prediction") : est ? tr("tap the code to switch between the last position and the estimate") :
+                 shp ? tr("tap the code to switch between the last position and SondeHub's prediction") : tr("(no landing estimate: the balloon is not coming down)"), 240, 360);
   lcd.drawString(url, 240, 378);
 }
 
@@ -1357,18 +1358,18 @@ static void drawSondeGraph() {
   lcd.setTextDatum(top_left);
   lcd.setTextSize(2);
   lcd.setTextColor(greenBright, TFT_BLACK);
-  lcd.drawString("FLIGHT PROFILE", 20, 64);
+  lcd.drawString(tr("FLIGHT PROFILE"), 20, 64);
   lcd.setTextDatum(top_right);
   lcd.setTextSize(1);
   lcd.setTextColor(greenDim, TFT_BLACK);
-  lcd.drawString("tap the graph: AIR PROFILE", 460, 68);
+  lcd.drawString(tr("tap the graph: AIR PROFILE"), 460, 68);
   lcd.setTextDatum(top_left);
   if (stHist == nullptr || stHistN == 0 || stPage[0] == 0 || strcmp(stPage, stHistSerial) != 0) {
-    uiCenterText("no flight record for this balloon", 170, green);
+    uiCenterText(tr("no flight record for this balloon"), 170, green);
     lcd.setTextDatum(top_center);
     lcd.setTextSize(1);
     lcd.setTextColor(greenDim, TFT_BLACK);
-    lcd.drawString("the record is kept while TRACK follows this balloon", 240, 200);
+    lcd.drawString(tr("the record is kept while TRACK follows this balloon"), 240, 200);
     return;
   }
   const StPt& first = stHist[0];
@@ -1402,7 +1403,7 @@ static void drawSondeGraph() {
   }
   lcd.setTextDatum(top_right);
   lcd.setTextColor(greenDim, TFT_BLACK);
-  lcd.drawString(unitAlt ? "km" : "kft", STG_X - 5, STG_Y - 16);
+  lcd.drawString(unitAlt ? tr("km") : tr("kft"), STG_X - 5, STG_Y - 16);
   static const int TICK_MIN[6] = {5, 10, 15, 30, 60, 120};
   uint32_t tick = 240UL * 60UL;
   for (int i = 0; i < 6; i++) if (span / (float)(TICK_MIN[i] * 60) <= 6.0f) { tick = (uint32_t)TICK_MIN[i] * 60UL; break; }
@@ -1470,7 +1471,7 @@ static void drawSondeGraph() {
     lcd.drawLine(x - 4, y + 4, x + 4, y - 4, TFT_WHITE);
     lcd.setTextColor(TFT_WHITE, TFT_BLACK);
     lcd.setTextDatum(x > STG_X + STG_W - 60 ? middle_right : middle_left);
-    lcd.drawString("BURST", x > STG_X + STG_W - 60 ? x - 8 : x + 8, y + 12);
+    lcd.drawString(tr("BURST"), x > STG_X + STG_W - 60 ? x - 8 : x + 8, y + 12);
   }
   // özet satırları
   lcd.setTextDatum(top_center);
@@ -1478,7 +1479,7 @@ static void drawSondeGraph() {
   lcd.setTextColor(TFT_WHITE, TFT_BLACK);
   fmtAltitude(a, sizeof(a), (int)lroundf(maxM / 0.3048f));
   if (stBurst) snprintf(buf, sizeof(buf), "BURST %s at %02d:%02d UTC", a, (int)((stTopUnix / 3600UL) % 24UL), (int)((stTopUnix / 60UL) % 60UL));
-  else         snprintf(buf, sizeof(buf), "HIGHEST SEEN %s", a);
+  else         snprintf(buf, sizeof(buf), tr("HIGHEST SEEN %s"), a);
   lcd.drawString(buf, 240, 306);
   lcd.setTextSize(1);
   lcd.setTextColor(green, TFT_BLACK);
@@ -1488,9 +1489,9 @@ static void drawSondeGraph() {
     const float now = k >= 0 ? sondes[k].velV : NAN;
     if (!isnan(stSinkSl) && !isnan(now) && !isnan(climb) && stBurst) snprintf(buf, sizeof(buf), "up %.1f m/s on average; down %.1f m/s now, %.1f m/s near the ground", climb, -now, stSinkSl);
     else if (!isnan(stSinkSl) && !isnan(now))                        snprintf(buf, sizeof(buf), "down %.1f m/s now, about %.1f m/s near the ground", -now, stSinkSl);
-    else                                                             snprintf(buf, sizeof(buf), "coming down");
+    else                                                             snprintf(buf, sizeof(buf), tr("coming down"));
   } else if (!isnan(climb) && climb > 0.0f) snprintf(buf, sizeof(buf), "climbing %.1f m/s on average since %02d:%02d UTC", climb, (int)((first.unix / 3600UL) % 24UL), (int)((first.unix / 60UL) % 60UL));
-  else snprintf(buf, sizeof(buf), "followed since %02d:%02d UTC", (int)((first.unix / 3600UL) % 24UL), (int)((first.unix / 60UL) % 60UL));
+  else snprintf(buf, sizeof(buf), tr("followed since %02d:%02d UTC"), (int)((first.unix / 3600UL) % 24UL), (int)((first.unix / 60UL) % 60UL));
   lcd.drawString(buf, 240, 327);
   int best = -1, lo = -1, hi = -1, layers = 0;          // rüzgâr profili: en güçlü katman, ölçülen aralık
   float bestV = -1.0f;
@@ -1513,7 +1514,7 @@ static void drawSondeGraph() {
     if (falling) snprintf(buf, sizeof(buf), "winds recorded from %s to %s: known for %d%% of the way down", a, b, stEstCover);
     else         snprintf(buf, sizeof(buf), "winds recorded from %s to %s (%d layers of 500 m)", a, b, layers);
     lcd.drawString(buf, 240, 351);
-  } else lcd.drawString("no wind recorded yet", 240, 339);
+  } else lcd.drawString(tr("no wind recorded yet"), 240, 339);
   if (shp) {                                            // SondeHub'ın tahmini (beyaz noktalar)
     lcd.setTextColor(TFT_WHITE, TFT_BLACK);
     if (!isnan(sp->burstAltM) && sp->burstUnix != 0) {
@@ -1536,11 +1537,11 @@ static void drawSondeAir() {
   lcd.setTextDatum(top_left);
   lcd.setTextSize(2);
   lcd.setTextColor(greenBright, TFT_BLACK);
-  lcd.drawString("AIR PROFILE", 20, 64);
+  lcd.drawString(tr("AIR PROFILE"), 20, 64);
   lcd.setTextDatum(top_right);
   lcd.setTextSize(1);
   lcd.setTextColor(greenDim, TFT_BLACK);
-  lcd.drawString("tap the graph: FLIGHT PROFILE", 460, 68);
+  lcd.drawString(tr("tap the graph: FLIGHT PROFILE"), 460, 68);
   int lo = -1, hi = -1, layers = 0;
   const bool mine = stAir != nullptr && stPage[0] != 0 && !strcmp(stPage, stHistSerial);
   if (mine) {
@@ -1552,12 +1553,12 @@ static void drawSondeAir() {
     }
   }
   if (layers < 2) {
-    uiCenterText("no air readings below 6000 m yet", 170, green);
+    uiCenterText(tr("no air readings below 6000 m yet"), 170, green);
     lcd.setTextDatum(top_center);
     lcd.setTextSize(1);
     lcd.setTextColor(greenDim, TFT_BLACK);
-    lcd.drawString("temperature and humidity are recorded while TRACK follows this balloon,", 240, 200);
-    lcd.drawString("below 6000 m, on its way up or down; not every sonde sends them", 240, 214);
+    lcd.drawString(tr("temperature and humidity are recorded while TRACK follows this balloon,"), 240, 200);
+    lcd.drawString(tr("below 6000 m, on its way up or down; not every sonde sends them"), 240, 214);
     return;
   }
   // eksenler: yükseklik (ortak), solda sıcaklık / çiy noktası, sağda M
@@ -1679,13 +1680,13 @@ static void drawSondeAir() {
   const int sel = stIndexOf(stPage);
   if (sel >= 0 && (!isnan(sondes[sel].battV) || sondes[sel].sats >= 0)) {
     buf[0] = 0;
-    if (!isnan(sondes[sel].battV)) snprintf(buf + strlen(buf), sizeof(buf) - strlen(buf), "battery %.1f V", sondes[sel].battV);
+    if (!isnan(sondes[sel].battV)) snprintf(buf + strlen(buf), sizeof(buf) - strlen(buf), tr("battery %.1f V"), sondes[sel].battV);
     if (sondes[sel].sats >= 0)     snprintf(buf + strlen(buf), sizeof(buf) - strlen(buf), "%s%d GPS satellites", buf[0] ? ", " : "", (int)sondes[sel].sats);
     lcd.drawString(buf, 240, 348);
   }
   lcd.setTextColor(greenDim, TFT_BLACK);
-  lcd.drawString("a single sounding at the balloon's place; affected bands are not worked out", 240, 364);
-  lcd.drawString("left: temperature (yellow), dew point (blue); right: M (white), duct (red)", 240, 378);
+  lcd.drawString(tr("a single sounding at the balloon's place; affected bands are not worked out"), 240, 364);
+  lcd.drawString(tr("left: temperature (yellow), dew point (blue); right: M (white), duct (red)"), 240, 378);
 }
 
 static void drawSondeTrackBody() {
@@ -1698,7 +1699,7 @@ static void drawSondeTrackBody() {
   lcd.fillRect(15, 60, 450, 336, TFT_BLACK);
   const int sel = stIndexOf(stPage);
   if (sel < 0) {
-    uiCenterText("no longer in the list", 180, green);
+    uiCenterText(tr("no longer in the list"), 180, green);
     return;
   }
   const SondeRec& s = sondes[sel];
@@ -1708,15 +1709,15 @@ static void drawSondeTrackBody() {
   const int phase = mine ? stPhase : (!isnan(s.velV) && s.velV < -1.0f ? STP_DESCENT : !isnan(s.velV) && s.velV > 1.0f ? STP_ASCENT : STP_UNKNOWN);
   lcd.setTextDatum(top_left);
   lcd.setTextSize(2);
-  if (phase == STP_LANDED || age > 300)   { snprintf(buf, sizeof(buf), "LAST HEARD %lu min ago", (unsigned long)(age / 60)); lcd.setTextColor(TFT_WHITE, TFT_BLACK); }
-  else if (phase == STP_DESCENT)          { snprintf(buf, sizeof(buf), "DESCENDING"); lcd.setTextColor(TFT_YELLOW, TFT_BLACK); }
-  else if (phase == STP_ASCENT)           { snprintf(buf, sizeof(buf), "ASCENDING"); lcd.setTextColor(greenBright, TFT_BLACK); }
-  else                                    { snprintf(buf, sizeof(buf), "IN FLIGHT"); lcd.setTextColor(greenBright, TFT_BLACK); }
+  if (phase == STP_LANDED || age > 300)   { snprintf(buf, sizeof(buf), tr("LAST HEARD %lu min ago"), (unsigned long)(age / 60)); lcd.setTextColor(TFT_WHITE, TFT_BLACK); }
+  else if (phase == STP_DESCENT)          { snprintf(buf, sizeof(buf), tr("DESCENDING")); lcd.setTextColor(TFT_YELLOW, TFT_BLACK); }
+  else if (phase == STP_ASCENT)           { snprintf(buf, sizeof(buf), tr("ASCENDING")); lcd.setTextColor(greenBright, TFT_BLACK); }
+  else                                    { snprintf(buf, sizeof(buf), tr("IN FLIGHT")); lcd.setTextColor(greenBright, TFT_BLACK); }
   lcd.drawString(buf, 20, 64);
   lcd.setTextSize(1);
   lcd.setTextColor(greenDim, TFT_BLACK);
-  if (!isnan(s.freqMHz)) snprintf(buf, sizeof(buf), "%s %s  %.3f MHz", s.amateur ? "amateur balloon" : "radiosonde", s.type, s.freqMHz);
-  else                   snprintf(buf, sizeof(buf), "%s %s", s.amateur ? "amateur balloon" : "radiosonde", s.type);
+  if (!isnan(s.freqMHz)) snprintf(buf, sizeof(buf), "%s %s  %.3f MHz", s.amateur ? tr("amateur balloon") : tr("radiosonde"), s.type, s.freqMHz);
+  else                   snprintf(buf, sizeof(buf), "%s %s", s.amateur ? tr("amateur balloon") : tr("radiosonde"), s.type);
   lcd.setTextDatum(top_right);
   lcd.drawString(buf, 460, 68);
   if (s.altM != NO_VALUE) {
@@ -1747,8 +1748,8 @@ static void drawSondeTrackBody() {
   const time_t tt = (time_t)s.unix;
   struct tm tmv;
   gmtime_r(&tt, &tmv);
-  if (age < 120) snprintf(buf, sizeof(buf), "%lu s ago (%02d:%02d:%02d UTC)", (unsigned long)age, tmv.tm_hour, tmv.tm_min, tmv.tm_sec);
-  else           snprintf(buf, sizeof(buf), "%lu min ago (%02d:%02d UTC)", (unsigned long)(age / 60), tmv.tm_hour, tmv.tm_min);
+  if (age < 120) snprintf(buf, sizeof(buf), tr("%lu s ago (%02d:%02d:%02d UTC)"), (unsigned long)age, tmv.tm_hour, tmv.tm_min, tmv.tm_sec);
+  else           snprintf(buf, sizeof(buf), tr("%lu min ago (%02d:%02d UTC)"), (unsigned long)(age / 60), tmv.tm_hour, tmv.tm_min);
   stRow(6, "HEARD", buf, age > 300 ? (uint16_t)TFT_YELLOW : (uint16_t)TFT_WHITE);
   // iniş tahmini: izlenen balonda kendi ölçtüğü (ve SondeHub tahminindeki model) rüzgârlarla, diğerlerinde rüzgâr sabit
   // sayılarak (kaba); altında, istendiyse, SondeHub'ın kendi tahmini
@@ -1813,7 +1814,7 @@ static void drawSondeTrackBody() {
   } else {
     lcd.setTextSize(1);
     lcd.setTextColor(greenDim, TFT_BLACK);
-    lcd.drawString("a landing estimate appears once the balloon is coming down", 240, 300);
+    lcd.drawString(tr("a landing estimate appears once the balloon is coming down"), 240, 300);
   }
   // SondeHub tahmini için ipucu satırı (alana dokununca tek istek; aynı balon için en çok 5 dakikada bir)
   lcd.setTextSize(1);
@@ -1821,11 +1822,11 @@ static void drawSondeTrackBody() {
   {
     uint16_t hc = greenDim;
     const uint32_t since = spAsked && unix >= spAskedUnix ? unix - spAskedUnix : SP_MIN_GAP_S;
-    if (spBusy && spAsked)                         snprintf(buf, sizeof(buf), "asking SondeHub for its prediction...");
+    if (spBusy && spAsked)                         snprintf(buf, sizeof(buf), tr("asking SondeHub for its prediction..."));
     else if (spAsked && spHttp != 0 && spHttp != 1) { snprintf(buf, sizeof(buf), "SondeHub's prediction: error %d - tap here to try again in a minute", spHttp); hc = TFT_YELLOW; }
-    else if (spAsked && spHttp == 1 && !spMine)    snprintf(buf, sizeof(buf), "SondeHub has no prediction for this balloon");
+    else if (spAsked && spHttp == 1 && !spMine)    snprintf(buf, sizeof(buf), tr("SondeHub has no prediction for this balloon"));
     else if (spAsked && since < SP_MIN_GAP_S)      snprintf(buf, sizeof(buf), "SondeHub was asked %lu min ago; tap here to ask again in %lu min", (unsigned long)(since / 60), (unsigned long)((SP_MIN_GAP_S - since + 59) / 60));
-    else if (spMine)                               snprintf(buf, sizeof(buf), "tap here to ask SondeHub for a newer prediction");
+    else if (spMine)                               snprintf(buf, sizeof(buf), tr("tap here to ask SondeHub for a newer prediction"));
     else                                           snprintf(buf, sizeof(buf), "tap here to ask SondeHub for its own prediction (one request)");
     lcd.setTextColor(hc, TFT_BLACK);
     lcd.drawString(buf, 240, 352);
@@ -1834,32 +1835,32 @@ static void drawSondeTrackBody() {
   uint16_t color = green;
   if (!mine && stOn)                     snprintf(buf, sizeof(buf), "TRACK is following %s - press TRACK to follow this one instead", stSerial);
   else if (!stOn && stFails >= ST_MAX_FAILS) { snprintf(buf, sizeof(buf), "live stream failed %d times (error %d): TRACK switched off", stFails, stHttp); color = TFT_YELLOW; }
-  else if (!stOn)                        snprintf(buf, sizeof(buf), "TRACK is off: this is the position from the last UPDATE");
-  else if (appMode == MODE_DMR)          { snprintf(buf, sizeof(buf), "live stream paused in DMR mode"); color = TFT_YELLOW; }
+  else if (!stOn)                        snprintf(buf, sizeof(buf), tr("TRACK is off: this is the position from the last UPDATE"));
+  else if (appMode == MODE_DMR)          { snprintf(buf, sizeof(buf), tr("live stream paused in DMR mode")); color = TFT_YELLOW; }
   else if (stState == ST_ONLINE && stSubscribed) snprintf(buf, sizeof(buf), "live from SondeHub: %lu position%s received", (unsigned long)stFrames, stFrames == 1 ? "" : "s");
-  else if (stState == ST_ONLINE)         snprintf(buf, sizeof(buf), "live stream: connected, subscribing...");
-  else if (stHttp != 0)                  { snprintf(buf, sizeof(buf), "live stream: error %d, trying again in a minute", stHttp); color = TFT_YELLOW; }
-  else                                   snprintf(buf, sizeof(buf), "live stream: connecting to SondeHub...");
+  else if (stState == ST_ONLINE)         snprintf(buf, sizeof(buf), tr("live stream: connected, subscribing..."));
+  else if (stHttp != 0)                  { snprintf(buf, sizeof(buf), tr("live stream: error %d, trying again in a minute"), stHttp); color = TFT_YELLOW; }
+  else                                   snprintf(buf, sizeof(buf), tr("live stream: connecting to SondeHub..."));
   lcd.setTextColor(color, TFT_BLACK);
   lcd.drawString(buf, 240, 366);
   lcd.setTextColor(greenDim, TFT_BLACK);
-  lcd.drawString("sound: at burst, landing estimate within 100 km, and when its signal stops", 240, 380);
+  lcd.drawString(tr("sound: at burst, landing estimate within 100 km, and when its signal stops"), 240, 380);
 }
 
 static void drawSondeTrack() {
   const int sel = stIndexOf(stPage);
   const bool have = sel >= 0;
-  uiTitle(have ? sondes[sel].serial : "BALLOON");
+  uiTitle(have ? sondes[sel].serial : tr("BALLOON"));
   lcd.setTextDatum(top_center);
   lcd.setTextSize(1);
   lcd.setTextColor(greenDim, TFT_BLACK);
-  lcd.drawString("Source: SondeHub, sondehub.org (CC BY-SA 2.0) - live only while TRACK is on", 240, 48);
+  lcd.drawString(tr("Source: SondeHub, sondehub.org (CC BY-SA 2.0) - live only while TRACK is on"), 240, 48);
   drawSondeTrackBody();
   const bool mine = have && stOn && !strcmp(stPage, stSerial);
-  uiButton(STB_BACK_X, SATB_Y, STB_BACK_W, SATB_H, "BACK", false);
-  uiButton(STB_TRACK_X, SATB_Y, STB_TRACK_W, SATB_H, mine ? "TRACK ON" : "TRACK OFF", mine);
-  uiButton(STB_GRAPH_X, SATB_Y, STB_GRAPH_W, SATB_H, "GRAPH", stGraph);
-  uiButton(STB_QR_X, SATB_Y, STB_QR_W, SATB_H, "MAP QR", stQr != 0);
+  uiButton(STB_BACK_X, SATB_Y, STB_BACK_W, SATB_H, tr("BACK"), false);
+  uiButton(STB_TRACK_X, SATB_Y, STB_TRACK_W, SATB_H, mine ? tr("TRACK ON") : tr("TRACK OFF"), mine);
+  uiButton(STB_GRAPH_X, SATB_Y, STB_GRAPH_W, SATB_H, tr("GRAPH"), stGraph);
+  uiButton(STB_QR_X, SATB_Y, STB_QR_W, SATB_H, tr("MAP QR"), stQr != 0);
 }
 
 static void sondeTrackTap(int x, int y) {

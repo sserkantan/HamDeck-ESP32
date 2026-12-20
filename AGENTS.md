@@ -9,7 +9,7 @@ Bir sürüm çıkarırken bu dosyayı da güncelle: dosya haritası, kurallar ve
 - **Ne:** HamDeck ESP32 (eski adı EVBoard AirRadar), ESP32-S3-LCD-EV-Board için Arduino yazılımı. Modlar: uçak radarı (ADS-B), APRS, MESH (Meshtastic, MQTT üzerinden), uydular, DMR dinleme, HAM RADIO araçları, GPS.
 - **Sahibi:** Sabri Serkan Tan, TA6SST. Türkçe yazar, çoğu zaman telefondan. Cevaplar kısa, sonuç başta olmalı.
 - **Donanım:** ESP32-S3 N16R16 (16 MB flaş, PSRAM), SUB2 480×480 ekran (GC9503, FT5x06 dokunmatik). SUB3 800×480 desteği kodda var ama hiçbir kartta denenmedi. Ses: ES8311 (çıkış), ES7210 (mikrofon). GPS: NMEA, IO19, yalnızca alış.
-- **Dil:** cihaz ekranındaki bütün yazılar İngilizce; kod yorumları, belgeler ve commit iletileri Türkçe.
+- **Dil:** cihaz ekranındaki yazılar kodda İngilizce yazılır; kullanıcı Türkçe'yi seçebilir (5.60, `82_dil.ino`). Ekrana çizilen yeni SABİT metin `tr("...")` ile sarılır ve karşılığı `dil/tr.txt`'ye eklenir, sonra `python3 scripts/dil_uret.py` (kurallar `82_dil.ino` başında: aynı % belirteçleri, eş sesliler, iki baytlık harfler, `tr` adlı yerel değişken yok). Ağdan / kullanıcıdan gelen metin sarılmaz. Kod yorumları, belgeler ve commit iletileri Türkçe.
 - **Lisans:** GPL-3.0-or-later. `src/ambe/` GPL-2.0-or-later (patent uyarısı README'de).
 - **Sürüm:** `EVBoard_AirRadar.ino` içinde `FW_VERSION`. Sürüm geçmişi `CHANGELOG.md`.
 
@@ -49,6 +49,7 @@ EVBoard_AirRadar/
 ├── 78_kutu_menuler.ino    kutulu menüler: PROPAGATION (SCR_PROP_MENU), DX & LOG (SCR_DX_MENU), SETTINGS, mod menüleri; tileBox / tileIcon / tileAt
 ├── 79_yayilim_ozet.ino    yayılım özeti ALL VIEW (SCR_PROP_ALL), Ay / EME (çevrimdışı hesap), gösterge açıklama kartları
 ├── 80_web.ino             web paneli (WEB_PAGE, HTTP sunucusu, /api/...), Web OTA
+├── 82_dil.ino             arayüz dili (5.60): tr(), langLoad, langNext; tablo src/dil_tr.h (üretilir: dil/tr.txt + scripts/dil_uret.py)
 └── src/
     ├── ambe/              DMR AMBE+2 ses çözücü (mbelib-neo uyarlaması), dmr_ambe.cpp bağlayıcı
     ├── audio_dsp.h        8→16 kHz FIR, DMR tekrar tamponu
@@ -172,7 +173,7 @@ Bunlar proje sahibinin kararlarıdır; gerekçesini bilmesen de uy.
 - **Çekirdek sürümü uyarısı:** 5.29.1'e kadarki yerel ESP derlemeleri çekirdek **4.0.0** (esp-idf 6.1.1) ile yapıldı; depo ve CI **3.3.13** kullanır. Yerel derleme yalnızca sözdizimi / uyarı denetimidir; ölçüt CI'dır. Yeni ortamda `arduino-cli` + `sketch.yaml` profili tercih edilir.
 - **Depodaki derleme:** `arduino-cli compile --profile sub2 EVBoard_AirRadar` (SUB3 için `--profile sub3 --build-property "compiler.cpp.extra_flags=-DFORCE_SUBBOARD=3"`). Kart paketi `esp32:esp32 3.3.13`, LovyanGFX 1.3.1, ArduinoJson 7.4.3; bölümleme `app3M_fat9M_16MB`, PSRAM OPI.
 - **GitHub Actions** (`build.yml`) her gönderimde iki profili derler ve `scripts/validate_repeaters.py` çalıştırır. Gönderimden sonra sonucuna bak.
-- **Simülasyon:** davranış testleri (2145 denetim: dokunma akışları, kayıt dosyaları, çözücüler, ağ servislerinin taklitleri, web paneli) depoda değil, Claude'un çalışma ortamındadır. Simülasyonu olmayan bir yardımcı, değiştirdiği yeri en azından derlemeli ve neyi çalıştırıp sınamadığını açıkça yazmalıdır.
+- **Simülasyon:** davranış testleri (2159 denetim: dokunma akışları, kayıt dosyaları, çözücüler, ağ servislerinin taklitleri, web paneli) depoda değil, Claude'un çalışma ortamındadır. Simülasyonu olmayan bir yardımcı, değiştirdiği yeri en azından derlemeli ve neyi çalıştırıp sınamadığını açıkça yazmalıdır.
 - **Web sayfası:** `WEB_PAGE` içindeki JavaScript değişirse `node --check` ile sözdizimini denetle.
 - **Dürüst raporlama:** "derlendi", "simülasyonda geçti" ve "kartta denendi" ayrı şeylerdir. Hangisi yapıldıysa onu yaz. Yapmadığın bir doğrulamayı yapılmış gibi yazma.
 
@@ -186,7 +187,9 @@ Bunlar proje sahibinin kararlarıdır; gerekçesini bilmesen de uy.
 6. Commit iletisi Türkçe, başında sürüm.
 7. **Her yeni özelliğin sonunda projeyi zip olarak kullanıcıya ver** (kullanıcı isteği, 2026-12-13): `git archive --format=zip --prefix=HamDeck-ESP32-vX.Y.Z/ HEAD` ile `HamDeck-ESP32-vX.Y.Z.zip`. Simülatör dosyaları depoda değildir; değiştiyse ayrıca gönder.
 
-## 8. Şu anki durum (5.59.6)
+## 8. Şu anki durum (5.60.0)
+- **5.60.0 arayüz dili (kullanıcı, 2026-12-20: "programa İngilizce/Türkçe dil seçimi de ekleyelim"; "ekran kapanma never, asla olacak"; "defterde find var"; "her değişiklik sonrası karta yüklemek için GitHub çıktısını ver").** Simülasyon 2159 / 0 (14'ü yeni), gerçek derleyiciyle derlendi (RAM 90 368); **kartta denenmedi.** Dil düğmesi SCREEN & LED sayfasının sağ üstünde (alt satır eski testlerin dokunduğu yerde kaldı), NVS `lang`. `TrFont` (ana dosya başı) Font0'a 12 Türkçe harf ekler. Yardımcı çizim işlevleri etiketi kendi içinde çevirir. Türkçe'de İngilizce kalanlar: web paneli, klavye, veri tabloları, çoğul ekli biçimler ve snprintf satırlarında yaklaşık 550 metin. Simülatörde `LGFX_EVBoard::textHook` çizilen metni yakalar (taşma, harf ortasından kesilme). **Kural: kullanıcı her değişiklikten sonra karta yüklemek için GitHub derleme çıktısını istiyor; değişiklik dala gönderilir ve Actions çıktısının bağlantısı verilir.**
+- **Kod incelemesi bulguları (2026-12-20, uygulanmadı):** `70_vhfdx.ino` `vhfDirty` yalnızca VHF DX sayfası açıkken sıfırlanıyor (sayfa kapalıyken her turda `vhfRecompute`); `altService` her turda uzaklık hesabı; `msgUnread()` 16 yerden tarama; hiç `startWrite/endWrite` yok; `settingsDirty` hiç true olmuyor (ölü kod); soketlerde bayt bayt okuma. Ayrıntı `work/YOL_HARITASI.md`.
 - **Kullanıcı bildirdi (2026-12-19 00:02):** C6 güncellemesinin geri dönüş yolu ve ACCOUNTS sayfası (5.56.0) kartta çalışıyor. (Geri dönüşü nasıl denediğini yazmadı.)
 - **5.59.6 toplu okuma.** 5.59.5 kart (dört sınama): W (I2S yazma) 17-31 takılma, R (parça arası) 9-22 takılma, 45-243 ms; T (esp_timer, öncelik 22) 0; L (ana döngü) 0-1. Sonuç: çekirdek 0 durmuyor, öncelik 2'deki ses görevi aç kalıyor. Neden: `hkRxPump` `Serial2.read()` ile bayt bayt okuyordu (her bayt: sürücü kilidi + halka tampon çağrısı; 35 kB/s'de öncelik 3'teki okuma görevi çekirdeği dolduruyor; R'deki uzun "boşluk" da tek bir pompa çağrısının süresiydi). Çözüm: `Serial2.read(chunk, n)` ile 512'lik öbekler (çekirdek kaynağı: `uartReadBytes`, tek çağrı). **Kartta denendi (2026-12-19 00:01):** kullanıcı "ses gayet temizdi"; iki sınama: kayıp 0, kesinti 0, taşma 0, W / R / T yok, L 0-1 (49 ms), boşluk 39 ms, I2S yazma 32-34 ms, en düşük kuyruk 80-90 ms. 5.59.3'teki "boşluk 175-210 ms" sorusu da kapandı: o, tek bir okuma turunun süresiydi. İç RAM 90.272 (bütçe 92.000): `audEv` / `audDiag` / sonda zamanlayıcı ve `chunk[512]` sonuç doğrulanınca gözden geçirilecek (chunk PSRAM'e alınabilir).
 - **Kural (5.59.6):** yüksek hızlı seri port bayt bayt okunmaz; `read(buf, n)` ile öbek okunur. Ses yolundaki görevlerin öncelik sırası: okuma 3, ses 2; üstteki görev hafif kalmalı.

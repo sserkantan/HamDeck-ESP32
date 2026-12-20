@@ -253,23 +253,23 @@ static void fcTempStr(float c, char* out, size_t cap) {
 // PROPAGATION kutusunun alt yazısı; fırtınada true
 static bool fcTileHint(char* out, size_t cap) {
   if (!fcLoaded) fcLoad();
-  if (fcStormNow(nullptr)) { snprintf(out, cap, "THUNDERSTORM NEAR"); return true; }
-  if (fcFetchedUnix == 0) { snprintf(out, cap, "forecast, storm alert"); return false; }
+  if (fcStormNow(nullptr)) { snprintf(out, cap, tr("THUNDERSTORM NEAR")); return true; }
+  if (fcFetchedUnix == 0) { snprintf(out, cap, tr("forecast, storm alert")); return false; }
   char t[12];
   fcTempStr(fcCur[0], t, sizeof(t));
-  snprintf(out, cap, "%s, %s", t, fcCodeName(fcCode));
+  snprintf(out, cap, "%s, %s", t, tr(fcCodeName(fcCode)));
   return false;
 }
 
 // HOME durum satırına eklenen hava (yoksa boş); fırtınada true
 static bool fcHomeText(char* out, size_t cap) {
   out[0] = 0;
-  if (fcStormNow(nullptr)) { snprintf(out, cap, "THUNDERSTORM NEAR"); return true; }
+  if (fcStormNow(nullptr)) { snprintf(out, cap, tr("THUNDERSTORM NEAR")); return true; }
   const uint32_t unix = (uint32_t)time(nullptr);
   if (fcFetchedUnix == 0 || unix - fcFetchedUnix > FC_STALE_S) return false;
   char t[12];
   fcTempStr(fcCur[0], t, sizeof(t));
-  snprintf(out, cap, "%s %s", t, fcCodeName(fcCode));
+  snprintf(out, cap, "%s %s", t, tr(fcCodeName(fcCode)));
   return false;
 }
 
@@ -283,16 +283,16 @@ static void fcClockLine() {
   const uint32_t unix = (uint32_t)time(nullptr);
   if (fcStormNow(&mins)) {
     // 5.51.1: fırtına başladıktan sonra anten ya da kablo sökmek önerilmez (yıldırım kablodan gelebilir); önceden uyarı ayrı
-    if (mins <= 0) snprintf(buf, sizeof(buf), "THUNDERSTORM FORECAST NOW - do not touch the antenna or its cables");
-    else snprintf(buf, sizeof(buf), "THUNDERSTORM FORECAST IN ABOUT %d MIN - do not touch antenna cables in a storm", mins);
+    if (mins <= 0) snprintf(buf, sizeof(buf), tr("THUNDERSTORM FORECAST NOW - do not touch the antenna or its cables"));
+    else snprintf(buf, sizeof(buf), tr("THUNDERSTORM FORECAST IN ABOUT %d MIN - do not touch antenna cables in a storm"), mins);
     lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
   } else if (fcFetchedUnix != 0 && unix - fcFetchedUnix <= FC_STALE_S) {
     fcTempStr(fcCur[0], t, sizeof(t));
-    snprintf(buf, sizeof(buf), "WEATHER %s %s, wind %d %s %s, humidity %d%%  (tap for forecast)", t, fcCodeName(fcCode),
+    snprintf(buf, sizeof(buf), tr("WEATHER %s %s, wind %d %s %s, humidity %d%%  (tap for forecast)"), t, tr(fcCodeName(fcCode)),
              isnan(fcCur[4]) ? 0 : fcWind(fcCur[4]), fcWindUnit(), isnan(fcCur[5]) ? "" : compass16(fcCur[5]), isnan(fcCur[2]) ? 0 : (int)lroundf(fcCur[2]));
     lcd.setTextColor(green, TFT_BLACK);
   } else {
-    snprintf(buf, sizeof(buf), "dark: night - yellow dot: sun overhead - cross: your location");
+    snprintf(buf, sizeof(buf), tr("dark: night - yellow dot: sun overhead - cross: your location"));
     lcd.setTextColor(greenDim, TFT_BLACK);
   }
   lcd.drawString(buf, 240, FC_CLOCK_Y + FC_CLOCK_H / 2);
@@ -426,9 +426,9 @@ static void drawForecastBody() {
     lcd.setTextDatum(middle_center);
     lcd.setTextSize(2);
     lcd.setTextColor(fcHttp != 0 ? (uint16_t)TFT_YELLOW : green, TFT_BLACK);
-    if (WiFi.status() != WL_CONNECTED) snprintf(buf, sizeof(buf), "NO WIFI");
-    else if (fcHttp != 0) snprintf(buf, sizeof(buf), "DOWNLOAD FAILED (%d)", fcHttp);
-    else snprintf(buf, sizeof(buf), "LOADING FORECAST...");
+    if (WiFi.status() != WL_CONNECTED) snprintf(buf, sizeof(buf), tr("NO WIFI"));
+    else if (fcHttp != 0) snprintf(buf, sizeof(buf), tr("DOWNLOAD FAILED (%d)"), fcHttp);
+    else snprintf(buf, sizeof(buf), tr("LOADING FORECAST..."));
     lcd.drawString(buf, 240, 200);
     lcd.setTextSize(1);
     lcd.setTextColor(greenDim, TFT_BLACK);
@@ -443,7 +443,7 @@ static void drawForecastBody() {
     lcd.setTextDatum(middle_center);
     lcd.setTextSize(2);
     lcd.setTextColor(TFT_BLACK, TFT_YELLOW);
-    if (mins <= 0) snprintf(buf, sizeof(buf), "%s NOW", fcStormHail() ? "STORM + HAIL" : "THUNDERSTORM");
+    if (mins <= 0) snprintf(buf, sizeof(buf), tr("%s NOW"), fcStormHail() ? "STORM + HAIL" : "THUNDERSTORM");
     else snprintf(buf, sizeof(buf), "%s IN ~%d MIN", fcStormHail() ? "STORM + HAIL" : "THUNDERSTORM", mins);
     lcd.drawString(buf, 240, 61);
     y0 = 80;
@@ -457,24 +457,24 @@ static void drawForecastBody() {
   lcd.drawString(t, 112, y0 + 6);
   lcd.setTextSize(2);
   lcd.setTextColor(fcIsStorm(fcCode) ? (uint16_t)TFT_YELLOW : greenBright, TFT_BLACK);
-  lcd.drawString(fcCodeName(fcCode), 112, y0 + 44);
+  lcd.drawString(tr(fcCodeName(fcCode)), 112, y0 + 44);
   lcd.setTextSize(1);
   lcd.setTextColor(green, TFT_BLACK);
   fcTempStr(fcCur[1], t, sizeof(t));
-  snprintf(buf, sizeof(buf), "feels like %s", t);
+  snprintf(buf, sizeof(buf), tr("feels like %s"), t);
   lcd.drawString(buf, 300, y0 + 6);
-  snprintf(buf, sizeof(buf), "humidity %d%%", isnan(fcCur[2]) ? 0 : (int)lroundf(fcCur[2]));
+  snprintf(buf, sizeof(buf), tr("humidity %d%%"), isnan(fcCur[2]) ? 0 : (int)lroundf(fcCur[2]));
   lcd.drawString(buf, 300, y0 + 20);
-  snprintf(buf, sizeof(buf), "pressure %d hPa", isnan(fcCur[3]) ? 0 : (int)lroundf(fcCur[3]));
+  snprintf(buf, sizeof(buf), tr("pressure %d hPa"), isnan(fcCur[3]) ? 0 : (int)lroundf(fcCur[3]));
   lcd.drawString(buf, 300, y0 + 34);
-  snprintf(buf, sizeof(buf), "wind %d %s %s", isnan(fcCur[4]) ? 0 : fcWind(fcCur[4]), fcWindUnit(), isnan(fcCur[5]) ? "" : compass16(fcCur[5]));
+  snprintf(buf, sizeof(buf), tr("wind %d %s %s"), isnan(fcCur[4]) ? 0 : fcWind(fcCur[4]), fcWindUnit(), isnan(fcCur[5]) ? "" : compass16(fcCur[5]));
   lcd.drawString(buf, 300, y0 + 48);
-  if (!isnan(fcCur[6])) { snprintf(buf, sizeof(buf), "gusts %d %s", fcWind(fcCur[6]), fcWindUnit()); lcd.drawString(buf, 300, y0 + 62); }
+  if (!isnan(fcCur[6])) { snprintf(buf, sizeof(buf), tr("gusts %d %s"), fcWind(fcCur[6]), fcWindUnit()); lcd.drawString(buf, 300, y0 + 62); }
   // Önümüzdeki saatler: 3 saat arayla 8 sütun
   int y = y0 + 86;
   lcd.drawFastHLine(12, y - 6, 456, greenDark);
   lcd.setTextColor(greenDim, TFT_BLACK);
-  lcd.drawString("NEXT HOURS (local time, rain chance)", 14, y);
+  lcd.drawString(tr("NEXT HOURS (local time, rain chance)"), 14, y);
   y += 14;
   int col = 0;
   for (int i = 1; i < fcHn && col < 8; i += 3) {
@@ -501,8 +501,9 @@ static void drawForecastBody() {
   lcd.drawFastHLine(12, y - 6, 456, greenDark);
   lcd.setTextDatum(top_left);
   lcd.setTextColor(greenDim, TFT_BLACK);
-  lcd.drawString("DAYS", 14, y);
+  lcd.drawString(tr("DAYS"), 14, y);
   static const char* const WD[7] = {"SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"};
+  static const char* const WD_TR[7] = {"PAZ", "PZT", "SAL", "ÇAR", "PER", "CUM", "CMT"};   // not through tr(): SUN and SAT mean other things elsewhere
   y += 14;
   const int rowH = fcStormNow(nullptr) ? 28 : 32;
   for (int i = 0; i < fcDn; i++) {
@@ -512,14 +513,14 @@ static void drawForecastBody() {
     localtime_r(&tt, &lt);
     lcd.setTextSize(2);
     lcd.setTextColor(greenBright, TFT_BLACK);
-    if (i == 0) snprintf(buf, sizeof(buf), "TODAY"); else snprintf(buf, sizeof(buf), "%s %d", WD[lt.tm_wday % 7], lt.tm_mday);
+    if (i == 0) snprintf(buf, sizeof(buf), tr("TODAY")); else snprintf(buf, sizeof(buf), "%s %d", (uiLang == LANG_TR ? WD_TR : WD)[lt.tm_wday % 7], lt.tm_mday);
     lcd.drawString(buf, 14, ry + 4);
     fcIcon(fcDcode[i], 150, ry + 12, 11, true);
     lcd.setTextSize(1);
     lcd.setTextColor(fcIsStorm(fcDcode[i]) ? (uint16_t)TFT_YELLOW : green, TFT_BLACK);
-    lcd.drawString(fcCodeName(fcDcode[i]), 172, ry + 3);
+    lcd.drawString(tr(fcCodeName(fcDcode[i])), 172, ry + 3);
     lcd.setTextColor(greenDim, TFT_BLACK);
-    snprintf(buf, sizeof(buf), "wind up to %d %s", fcWind((float)fcDwind[i]), fcWindUnit());
+    snprintf(buf, sizeof(buf), tr("wind up to %d %s"), fcWind((float)fcDwind[i]), fcWindUnit());
     lcd.drawString(buf, 172, ry + 15);
     lcd.setTextSize(2);
     lcd.setTextColor(TFT_WHITE, TFT_BLACK);
@@ -544,11 +545,11 @@ static void drawForecastBody() {
 
 static void drawForecast() {
   if (!fcLoaded) fcLoad();
-  uiTitle("WEATHER");
+  uiTitle(tr("WEATHER"));
   drawForecastBody();
   static const char* const AL[3] = {"STORM ALERT: OFF", "STORM ALERT: SOUND", "STORM ALERT: SILENT"};
-  uiButton(SP3_BACK_X, SATB_Y, SP3_W, SATB_H, "BACK", false);
-  uiButton(FC_ALERT_X, SATB_Y, FC_ALERT_W, SATB_H, AL[fcAlert % 3], fcAlert != FCA_OFF);
+  uiButton(SP3_BACK_X, SATB_Y, SP3_W, SATB_H, tr("BACK"), false);
+  uiButton(FC_ALERT_X, SATB_Y, FC_ALERT_W, SATB_H, tr(AL[fcAlert % 3]), fcAlert != FCA_OFF);
 }
 
 // Saniyede bir: dakikada bir yenile (yaş ve fırtınanın kalan süresi)

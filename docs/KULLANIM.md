@@ -298,6 +298,8 @@ C6 yazılımı ekran kartının yazılımının içinde taşınır. Ekran kartı
 
 SETTINGS > **DISPLAY** kutusu bu sayfayı açar; sayfanın başlığı SCREEN & LED'dir.
 
+**Arayüz dili (sürüm 5.60):** sayfanın sağ üst köşesindeki **ENGLISH / TÜRKÇE** düğmesi ekran dilini değiştirir; seçim kalıcıdır. Türkçe seçiliyken menüler, düğmeler, ayar satırları ve açıklamaların çoğu Türkçe yazar; web paneli, klavye, ağdan gelen veriler ve ayrıntı satırlarının bir bölümü İngilizce kalır. Bu kılavuz ekran adlarını İngilizce verir; Türkçe arayüzde aynı yerde Türkçe karşılığı durur (BACK = GERİ, SETTINGS = AYARLAR, UPDATE = YENİLE).
+
 <table><tr>
 <td align="center"><img src="img/manual/screen-led.png" width="240" alt="Ekran ve LED ayarları"><br>SCREEN & LED</td>
 </tr></table>

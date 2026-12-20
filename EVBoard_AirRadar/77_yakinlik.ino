@@ -169,9 +169,9 @@ static bool pxMapNote(char* out, size_t cap) {
 // NETWORK kutusunun alt yazısı; etkin uyarı varken true
 static bool pxTileHint(char* out, size_t cap) {
   if (!pxLoaded) pxLoad();
-  if (pxAlert == PXA_OFF) snprintf(out, cap, "alert off");
-  else if (pxNoteOn && pxLogN) snprintf(out, cap, "%s near", pxLog[0].call);
-  else snprintf(out, cap, "within %.0f km, %s", PX_RAD_KM[pxRadIdx], pxAlert == PXA_SOUND ? "sound" : "silent");
+  if (pxAlert == PXA_OFF) snprintf(out, cap, tr("alert off"));
+  else if (pxNoteOn && pxLogN) snprintf(out, cap, tr("%s near"), pxLog[0].call);
+  else snprintf(out, cap, tr("within %.0f km, %s"), PX_RAD_KM[pxRadIdx], pxAlert == PXA_SOUND ? "sound" : "silent");
   return pxNoteOn;
 }
 
@@ -191,12 +191,12 @@ static void pxService(uint32_t now) {
 static void drawProxRows() {
   char v[40];
   snprintf(v, sizeof(v), "%.0f km", PX_RAD_KM[pxRadIdx]);
-  drawValueRow(PXR_RADIUS, "RADIUS", v);
-  snprintf(v, sizeof(v), "%u min", (unsigned)PX_GAP_MIN[pxGapIdx]);
-  drawValueRow(PXR_REPEAT, "REPEAT AFTER", v);
-  drawValueRow(PXR_MOVING, "MOVING ONLY", pxMovingOnly ? "ON (5 km/h +)" : "OFF");
+  drawValueRow(PXR_RADIUS, tr("RADIUS"), v);
+  snprintf(v, sizeof(v), tr("%u min"), (unsigned)PX_GAP_MIN[pxGapIdx]);
+  drawValueRow(PXR_REPEAT, tr("REPEAT AFTER"), v);
+  drawValueRow(PXR_MOVING, tr("MOVING ONLY"), pxMovingOnly ? tr("ON (5 km/h +)") : tr("OFF"));
   static const char* const AL[3] = {"OFF", "SOUND", "SILENT"};
-  drawValueRow(PXR_ALERT, "ALERT", AL[pxAlert % 3]);
+  drawValueRow(PXR_ALERT, tr("ALERT"), tr(AL[pxAlert % 3]));
 }
 
 static void drawProxList() {
@@ -205,14 +205,14 @@ static void drawProxList() {
   lcd.setTextSize(1);
   lcd.setTextDatum(top_center);
   lcd.setTextColor(greenDim, TFT_BLACK);
-  lcd.drawString("A sound when a station comes within the radius of your location.", 240, SET_Y0 + PXR_ROWS * SET_DY + 2);
-  lcd.drawString("Fixed stations already inside are not counted. Your own call sign never is.", 240, SET_Y0 + PXR_ROWS * SET_DY + 14);
+  lcd.drawString(tr("A sound when a station comes within the radius of your location."), 240, SET_Y0 + PXR_ROWS * SET_DY + 2);
+  lcd.drawString(tr("Fixed stations already inside are not counted. Your own call sign never is."), 240, SET_Y0 + PXR_ROWS * SET_DY + 14);
   lcd.setTextDatum(top_left);
   lcd.setTextColor(green, TFT_BLACK);
-  lcd.drawString(pxAlert == PXA_OFF ? "RECENT (alert off: nothing is watched)" : "RECENT", 20, PX_LIST_Y - 13);
+  lcd.drawString(pxAlert == PXA_OFF ? tr("RECENT (alert off: nothing is watched)") : tr("RECENT"), 20, PX_LIST_Y - 13);
   if (pxLogN == 0) {
     lcd.setTextColor(greenDim, TFT_BLACK);
-    lcd.drawString(appMode != MODE_APRS && !bgAprs ? "Outside APRS mode only with APRS SETTINGS > STAY CONNECTED on." : "No station has come near yet.", 20, PX_LIST_Y + 4);
+    lcd.drawString(appMode != MODE_APRS && !bgAprs ? tr("Outside APRS mode only with APRS SETTINGS > STAY CONNECTED on.") : tr("No station has come near yet."), 20, PX_LIST_Y + 4);
   }
   for (int r = 0; r < pxLogN; r++) {
     const int y = PX_LIST_Y + r * PX_LIST_DY;
@@ -235,10 +235,10 @@ static void drawProxList() {
 
 static void drawProx() {
   if (!pxLoaded) pxLoad();
-  uiTitle("PROXIMITY ALERT");
+  uiTitle(tr("PROXIMITY ALERT"));
   drawProxRows();
   drawProxList();
-  uiButton(SET_BACK_X, SATB_Y, SET_BACK_W, SATB_H, "BACK", false);
+  uiButton(SET_BACK_X, SATB_Y, SET_BACK_W, SATB_H, tr("BACK"), false);
 }
 
 // Saniyede bir: yeni uyarı olduysa ya da yarım dakikada bir (yaşlar ilerlesin)

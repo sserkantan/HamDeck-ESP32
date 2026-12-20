@@ -219,7 +219,7 @@ static void sstvStartImage(int mode, uint32_t t0, bool forced) {
   for (int x = 0; x < SSTV_W; x++) sstvCr[x] = sstvCb[x] = 128;
   memset(sstvImg, 0, sizeof(uint16_t) * SSTV_W * SSTV_H);
   sstvState = SST_IMAGE;
-  snprintf(sstvNote, sizeof(sstvNote), forced ? "%s (forced)" : "%s", m.name);
+  snprintf(sstvNote, sizeof(sstvNote), forced ? tr("%s (forced)") : "%s", m.name);
   if (screen == SCR_HAM_SSTV) lcd.fillRect(SSTV_X, SSTV_Y, SSTV_W, SSTV_H, TFT_BLACK);
   Serial.printf("SSTV: %s basladi (%s, slant %+.1f%%)\n", m.name, forced ? "zorla" : "VIS", sstvSlantSteps * 0.2f);
 }
@@ -302,7 +302,7 @@ static void sstvService(uint32_t now) {
   if (head - ref > (uint32_t)(SSTV_RING - 32000) && (int32_t)(head - ref) > 0) {   // geride kaldı: baştan
     sstvPos = head;
     sstvBlockStart = head;
-    if (sstvState != SST_HUNT && sstvState != SST_DONE) { snprintf(sstvNote, sizeof(sstvNote), "too slow: picture lost"); sstvState = SST_HUNT; drawSstvStatus(); }
+    if (sstvState != SST_HUNT && sstvState != SST_DONE) { snprintf(sstvNote, sizeof(sstvNote), tr("too slow: picture lost")); sstvState = SST_HUNT; drawSstvStatus(); }
   }
   if (sstvState == SST_HUNT || sstvState == SST_DONE) {
     const uint32_t lim = head - sstvPos > 16000 ? sstvPos + 16000 : head;
@@ -315,7 +315,7 @@ static void sstvService(uint32_t now) {
     if (sstvLine >= m.lines) {                          // bitti
       sstvState = SST_DONE;
       sstvDoneMs = now;
-      snprintf(sstvNote, sizeof(sstvNote), "%s done", m.name);
+      snprintf(sstvNote, sizeof(sstvNote), tr("%s done"), m.name);
       Serial.printf("SSTV: %s bitti, esz. %d / %d satir\n", m.name, sstvSyncHit, sstvSyncHit + sstvSyncMiss);
       sstvPos = (uint32_t)sstvLineStart;
       sstvBlockStart = sstvPos;
@@ -365,32 +365,32 @@ static void drawSstvRxControls() {
   lcd.setTextDatum(middle_center);
   lcd.setTextSize(1);
   lcd.setTextColor(green, sstvRxModeSel >= 0 ? greenDark : (uint16_t)TFT_BLACK);
-  lcd.drawString("MODE", SRX_LX + SRX_RW / 2, SRX_MODE_Y + 18);
+  lcd.drawString(tr("MODE"), SRX_LX + SRX_RW / 2, SRX_MODE_Y + 18);
   lcd.setTextSize(2);
   lcd.setTextColor(sstvRxModeSel >= 0 ? (uint16_t)TFT_YELLOW : greenBright, sstvRxModeSel >= 0 ? greenDark : (uint16_t)TFT_BLACK);
-  lcd.drawString(sstvRxModeSel >= 0 ? SSTV_SHORT[sstvRxModeSel] : "AUTO", SRX_LX + SRX_RW / 2, SRX_MODE_Y + 44);
+  lcd.drawString(sstvRxModeSel >= 0 ? SSTV_SHORT[sstvRxModeSel] : tr("AUTO"), SRX_LX + SRX_RW / 2, SRX_MODE_Y + 44);
 
   const bool forcedNow = sstvState == SST_IMAGE;
   lcd.fillRect(SRX_LX, SRX_FORCE_Y, SRX_RW, SRX_FORCE_H, forcedNow ? greenDark : (uint16_t)TFT_BLACK);
   lcd.drawRect(SRX_LX, SRX_FORCE_Y, SRX_RW, SRX_FORCE_H, greenBright);
   lcd.setTextSize(2);
   lcd.setTextColor(greenBright, forcedNow ? greenDark : (uint16_t)TFT_BLACK);
-  lcd.drawString("FORCE", SRX_LX + SRX_RW / 2, SRX_FORCE_Y + 22);
+  lcd.drawString(tr("FORCE"), SRX_LX + SRX_RW / 2, SRX_FORCE_Y + 22);
   lcd.setTextSize(1);
   lcd.setTextColor(green, forcedNow ? greenDark : (uint16_t)TFT_BLACK);
-  lcd.drawString("START", SRX_LX + SRX_RW / 2, SRX_FORCE_Y + 46);
+  lcd.drawString(tr("START"), SRX_LX + SRX_RW / 2, SRX_FORCE_Y + 46);
 
   // Sağ şerit: SL+ / eğiklik göstergesi / SL- (+-0.2% adımlarla)
-  uiButton(SRX_RX, SRX_SLP_Y, SRX_RW, SRX_SL_H, "SL+", false);
+  uiButton(SRX_RX, SRX_SLP_Y, SRX_RW, SRX_SL_H, tr("SL+"), false);
   lcd.fillRect(SRX_RX, SRX_SLP_Y + SRX_SL_H + 2, SRX_RW, 32, TFT_BLACK);
   lcd.setTextDatum(middle_center);
   lcd.setTextSize(1);
   lcd.setTextColor(greenDim, TFT_BLACK);
-  lcd.drawString("SLANT", SRX_RX + SRX_RW / 2, SRX_SLP_Y + SRX_SL_H + 10);
+  lcd.drawString(tr("SLANT"), SRX_RX + SRX_RW / 2, SRX_SLP_Y + SRX_SL_H + 10);
   snprintf(buf, sizeof(buf), "%+.1f%%", sstvSlantSteps * 0.2f);
   lcd.setTextColor(sstvSlantSteps != 0 ? (uint16_t)TFT_YELLOW : green, TFT_BLACK);
   lcd.drawString(buf, SRX_RX + SRX_RW / 2, SRX_SLP_Y + SRX_SL_H + 24);
-  uiButton(SRX_RX, SRX_SLM_Y, SRX_RW, SRX_SL_H, "SL-", false);
+  uiButton(SRX_RX, SRX_SLM_Y, SRX_RW, SRX_SL_H, tr("SL-"), false);
 }
 
 static void drawSstvStatus() {
@@ -400,11 +400,11 @@ static void drawSstvStatus() {
   lcd.setTextDatum(top_center);
   lcd.setTextSize(2);
   if (!micReady)                    { lcd.setTextColor(uiRgb(255, 90, 90), TFT_BLACK); snprintf(buf, sizeof(buf), "%s", micStatus); }
-  else if (sstvState == SST_IMAGE)  { lcd.setTextColor(TFT_YELLOW, TFT_BLACK); snprintf(buf, sizeof(buf), "%s  line %d / %d", SSTV_MODE[sstvMode].name, sstvLine, SSTV_MODE[sstvMode].lines); }
+  else if (sstvState == SST_IMAGE)  { lcd.setTextColor(TFT_YELLOW, TFT_BLACK); snprintf(buf, sizeof(buf), tr("%s  line %d / %d"), SSTV_MODE[sstvMode].name, sstvLine, SSTV_MODE[sstvMode].lines); }
   else if (sstvState == SST_VIS)    { lcd.setTextColor(TFT_YELLOW, TFT_BLACK); snprintf(buf, sizeof(buf), "VIS CODE..."); }
-  else if (sstvNote[0])             { lcd.setTextColor(greenBright, TFT_BLACK); snprintf(buf, sizeof(buf), "%s - listening", sstvNote); }
+  else if (sstvNote[0])             { lcd.setTextColor(greenBright, TFT_BLACK); snprintf(buf, sizeof(buf), tr("%s - listening"), sstvNote); }
   else if (sstvRxModeSel >= 0)      { lcd.setTextColor(greenBright, TFT_BLACK); snprintf(buf, sizeof(buf), "MODE: %s (VIS or FORCE)", SSTV_MODE[sstvRxModeSel].name); }
-  else                              { lcd.setTextColor(greenBright, TFT_BLACK); snprintf(buf, sizeof(buf), "LISTENING FOR A PICTURE"); }
+  else                              { lcd.setTextColor(greenBright, TFT_BLACK); snprintf(buf, sizeof(buf), tr("LISTENING FOR A PICTURE")); }
   lcd.drawString(buf, 240, 350);
   // Frekans göstergesi: 1100 ... 2300 Hz; işaretler 1200 (eşzaman), 1500 (siyah), 1900 (öncü), 2300 (beyaz)
   const int x0 = 60, w = 360, y = 378;
@@ -419,7 +419,7 @@ static void drawSstvStatus() {
   lcd.setTextSize(1);
   lcd.setTextColor(greenDim, TFT_BLACK);
   lcd.setTextDatum(middle_right);
-  lcd.drawString(hz ? "1100" : "no tone", x0 - 4, y + 5);
+  lcd.drawString(hz ? "1100" : tr("no tone"), x0 - 4, y + 5);
   lcd.setTextDatum(middle_left);
   lcd.drawString("2300", x0 + w + 4, y + 5);
 }
@@ -433,7 +433,7 @@ static void drawHamSstv() {
     micGainIdx = prefs.getUChar("mgain", 2) % MIC_GAINS;
     prefs.end();
   }
-  uiTitle("SSTV");
+  uiTitle(tr("SSTV"));
   drawSstvTabs(0);
   if (sstvFreq == nullptr) sstvFreq = (uint16_t*)ps_malloc(sizeof(uint16_t) * SSTV_RING);
   if (sstvImg == nullptr) { sstvImg = (uint16_t*)ps_malloc(sizeof(uint16_t) * SSTV_W * SSTV_H); if (sstvImg) memset(sstvImg, 0, sizeof(uint16_t) * SSTV_W * SSTV_H); }
@@ -454,8 +454,8 @@ static void drawHamSstv() {
   char b[16];
   snprintf(b, sizeof(b), "GAIN %u dB", (unsigned)MIC_GAIN_DB[micGainIdx]);
   uiButton(SP3_BACK_X, SATB_Y, SP3_W, SATB_H, b, false);
-  uiButton(SP3_DOP_X, SATB_Y, SP3_W, SATB_H, "RESTART", false);
-  uiButton(SP3_ALARM_X, SATB_Y, SP3_W, SATB_H, "BACK", false);
+  uiButton(SP3_DOP_X, SATB_Y, SP3_W, SATB_H, tr("RESTART"), false);
+  uiButton(SP3_ALARM_X, SATB_Y, SP3_W, SATB_H, tr("BACK"), false);
 }
 
 static int sstvTabAt(int x, int y);
@@ -1112,7 +1112,7 @@ static void drawSstvTabs(int active) {
     lcd.fillRect(15, SSTV_TAB_Y, 450, SSTV_TAB_H, TFT_BLACK);
     const int mode = SSTV_TX_MODE[sstvTxModeIdx];
     if (sstvTxCountMs) snprintf(buf, sizeof(buf), "VOX / PTT: SENDING IN %d", (int)((sstvTxCountMs - millis() + 999) / 1000));
-    else if (sstvTxStage == 3) snprintf(buf, sizeof(buf), "SENDING CW ID (%s)...", cfgCall);
+    else if (sstvTxStage == 3) snprintf(buf, sizeof(buf), tr("SENDING CW ID (%s)..."), cfgCall);
     else {
       const int pct = sstvTxLineNow * 100 / SSTV_MODE[mode].lines;
       const int left = (int)(sstvTxSeconds(mode) - (millis() - sstvTxStartMs) / 1000.0f);
@@ -1124,7 +1124,7 @@ static void drawSstvTabs(int active) {
     lcd.drawString(buf, 240, SSTV_TAB_Y + SSTV_TAB_H / 2);
     return;
   }
-  for (int i = 0; i < 3; i++) uiButton(SSTV_TAB_X[i], SSTV_TAB_Y, SSTV_TAB_W, SSTV_TAB_H, T[i], i == active);
+  for (int i = 0; i < 3; i++) uiButton(SSTV_TAB_X[i], SSTV_TAB_Y, SSTV_TAB_W, SSTV_TAB_H, tr(T[i]), i == active);
 }
 
 static int sstvTabAt(int x, int y) {
@@ -1148,7 +1148,7 @@ static int sstvGalOrder(int k) { return sstvItemN - 1 - k; }
 
 static void drawSstvGal() {
   char buf[64];
-  uiTitle("SSTV");
+  uiTitle(tr("SSTV"));
   drawSstvTabs(1);
   sstvGalLoad();
   const int per = SG_COLS * SG_ROWS, pages = sstvItemN > 0 ? (sstvItemN + per - 1) / per : 1;
@@ -1157,7 +1157,7 @@ static void drawSstvGal() {
   uint16_t* th = (uint16_t*)ps_malloc(thBytes);
   lcd.setTextSize(1);
   lcd.setTextDatum(top_center);
-  if (sstvItemN == 0) uiCenterText("no pictures yet", 200, greenDim);
+  if (sstvItemN == 0) uiCenterText(tr("no pictures yet"), 200, greenDim);
   for (int k = 0; k < per; k++) {
     const int n = sstvGalPage * per + k;
     if (n >= sstvItemN) break;
@@ -1188,10 +1188,10 @@ static void drawSstvGal() {
   }
   if (th) free(th);
   lcd.setTextColor(greenDim, TFT_BLACK);
-  snprintf(buf, sizeof(buf), "page %d/%d - green: received, yellow: to send", sstvGalPage + 1, pages);
+  snprintf(buf, sizeof(buf), tr("page %d/%d - green: received, yellow: to send"), sstvGalPage + 1, pages);
   lcd.drawString(buf, 240, 390);
   uiButton(SATB_PREV_X, SATB_Y, SATB_PN_W, SATB_H, "<", false);
-  uiButton(SET_BACK_X, SATB_Y, SET_BACK_W, SATB_H, "BACK", false);
+  uiButton(SET_BACK_X, SATB_Y, SET_BACK_W, SATB_H, tr("BACK"), false);
   uiButton(SATB_NEXT_X, SATB_Y, SATB_PN_W, SATB_H, ">", false);
 }
 
@@ -1226,7 +1226,7 @@ static void drawSstvView() {
       for (int x = 0; x < SSTV_W; x++) { const uint16_t v = sstvTxImg[y * SSTV_W + x]; line[x] = (uint16_t)((v >> 8) | (v << 8)); }
       lcd.pushImage(SSTV_X, 50 + y, SSTV_W, 1, line);
     }
-  } else uiCenterText("cannot read the picture", 170, greenDim);
+  } else uiCenterText(tr("cannot read the picture"), 170, greenDim);
   lcd.drawRect(SSTV_X - 1, 49, SSTV_W + 2, SSTV_H + 2, greenDim);
   sstvFmtTime(tm, sizeof(tm), it.unix);
   lcd.setTextDatum(top_center);
@@ -1240,10 +1240,10 @@ static void drawSstvView() {
   else snprintf(buf, sizeof(buf), "%s - %d lines - not sent yet", it.note, (int)it.rows);
   lcd.drawString(buf, 240, 338);
   lcd.setTextColor(greenDim, TFT_BLACK);
-  lcd.drawString(sstvDelMs && millis() - sstvDelMs < 5000 ? "tap DELETE again to erase this picture" : "SEND: open it on the SEND page", 240, 356);
-  uiButton(SP3_BACK_X, SATB_Y, SP3_W, SATB_H, "SEND", false);
-  uiButton(SP3_DOP_X, SATB_Y, SP3_W, SATB_H, sstvDelMs && millis() - sstvDelMs < 5000 ? "DELETE?" : "DELETE", false);
-  uiButton(SP3_ALARM_X, SATB_Y, SP3_W, SATB_H, "BACK", false);
+  lcd.drawString(sstvDelMs && millis() - sstvDelMs < 5000 ? tr("tap DELETE again to erase this picture") : tr("SEND: open it on the SEND page"), 240, 356);
+  uiButton(SP3_BACK_X, SATB_Y, SP3_W, SATB_H, tr("SEND"), false);
+  uiButton(SP3_DOP_X, SATB_Y, SP3_W, SATB_H, sstvDelMs && millis() - sstvDelMs < 5000 ? tr("DELETE?") : tr("DELETE"), false);
+  uiButton(SP3_ALARM_X, SATB_Y, SP3_W, SATB_H, tr("BACK"), false);
 }
 
 static void sstvViewTap(int x, int y) {
@@ -1271,6 +1271,7 @@ static const int SS_X[SS_BTN_N] = {10, 125, 222, 303, 386};
 static const int SS_W[SS_BTN_N] = {110, 92, 76, 78, 84};
 
 static void sstvCompactBtn(int x, int y, int w, int h, const char* label, bool active) {
+  label = tr(label);   // v5.60: language
   lcd.fillRect(x, y, w, h, active ? green : (uint16_t)TFT_BLACK);
   lcd.drawRect(x, y, w, h, greenBright);
   lcd.setTextDatum(middle_center);
@@ -1294,7 +1295,7 @@ static void drawSstvSendPreview() {
     lcd.setTextSize(1);
     lcd.setTextDatum(top_center);
     lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
-    lcd.drawString("REQUEST FROM THE WEB PANEL - tap START to send", 240, SSTV_Y + 3);
+    lcd.drawString(tr("REQUEST FROM THE WEB PANEL - tap START to send"), 240, SSTV_Y + 3);
   }
 }
 
@@ -1308,9 +1309,9 @@ static void drawSstvSendButtons() {
   sstvCompactBtn(SS_X[2], SS_ROW_Y, SS_W[2], SS_ROW_H, b, false);
   sstvCompactBtn(SS_X[3], SS_ROW_Y, SS_W[3], SS_ROW_H, sstvTxId ? "ID ON" : "ID OFF", sstvTxId != 0);
   sstvCompactBtn(SS_X[4], SS_ROW_Y, SS_W[4], SS_ROW_H, sstvTxCwId ? "CW ID ON" : "CW ID OFF", sstvTxCwId != 0);
-  uiButton(SP3_BACK_X, SATB_Y, SP3_W, SATB_H, sstvTxSel == -1 ? "CQ CARD" : sstvTxSel == -2 ? "TEST BARS" : "PICTURE", false);
-  uiButton(SP3_DOP_X, SATB_Y, SP3_W, SATB_H, busy ? "STOP" : "START", busy);
-  uiButton(SP3_ALARM_X, SATB_Y, SP3_W, SATB_H, "BACK", false);
+  uiButton(SP3_BACK_X, SATB_Y, SP3_W, SATB_H, sstvTxSel == -1 ? tr("CQ CARD") : sstvTxSel == -2 ? tr("TEST BARS") : tr("PICTURE"), false);
+  uiButton(SP3_DOP_X, SATB_Y, SP3_W, SATB_H, busy ? tr("STOP") : tr("START"), busy);
+  uiButton(SP3_ALARM_X, SATB_Y, SP3_W, SATB_H, tr("BACK"), false);
   lcd.fillRect(10, SS_ROW_Y + SS_ROW_H + 1, 460, 11, TFT_BLACK);
   lcd.setTextSize(1);
   lcd.setTextDatum(top_center);
@@ -1327,7 +1328,7 @@ static void drawSstvSendButtons() {
 }
 
 static void drawSstvSend() {
-  uiTitle("SSTV");
+  uiTitle(tr("SSTV"));
   sstvTxLoadSettings();
   drawSstvTabs(2);
   drawSstvSendPreview();
@@ -1338,8 +1339,8 @@ static void sstvSendTap(int x, int y) {
   const bool busy = sstvTxOn || sstvTxCountMs;
   if (inRect(x, y, SP3_DOP_X, SATB_Y, SP3_W, SATB_H)) {
     if (busy) { sstvTxStop(false); showScreen(SCR_SSTV_SEND); return; }
-    if (!cfgCall[0]) { uiCenterText("set your CALLSIGN in SETTINGS first", SSTV_Y + 120, uiRgb(255, 90, 90)); return; }
-    if (!sstvTxPrepare(true) || !sstvTxAudioStart()) { uiCenterText(audioStatus[0] ? audioStatus : "NO SOUND OUTPUT", SSTV_Y + 120, uiRgb(255, 90, 90)); return; }
+    if (!cfgCall[0]) { uiCenterText(tr("set your CALLSIGN in SETTINGS first"), SSTV_Y + 120, uiRgb(255, 90, 90)); return; }
+    if (!sstvTxPrepare(true) || !sstvTxAudioStart()) { uiCenterText(audioStatus[0] ? audioStatus : tr("NO SOUND OUTPUT"), SSTV_Y + 120, uiRgb(255, 90, 90)); return; }
     const uint32_t cnt = millis() + 3000;
     sstvTxCountMs = cnt ? cnt : 1;                       // 3 saniye: telsize ve VOX'a hazırlık
     sstvOn = false;                                      // (kendi sesimizi çözmeyelim)

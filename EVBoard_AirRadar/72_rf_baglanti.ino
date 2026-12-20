@@ -183,8 +183,8 @@ static int rfLinksStats(int& farN, int& longest) {
 static bool rfLinksTileHint(char* out, size_t cap) {
   int farN, longest;
   const int n = rfLinksStats(farN, longest);
-  if (n == 0) snprintf(out, cap, "who hears whom, APRS");
-  else snprintf(out, cap, "%d links, max %u km", n, (unsigned)rfl[longest].km);
+  if (n == 0) snprintf(out, cap, tr("who hears whom, APRS"));
+  else snprintf(out, cap, tr("%d links, max %u km"), n, (unsigned)rfl[longest].km);
   return farN > 0;
 }
 
@@ -217,7 +217,7 @@ static void rfLinksDrawMap() {
   aprsFrame.setTextSize(1);
   aprsFrame.setTextDatum(middle_left);
   aprsFrame.setTextColor(TFT_WHITE, TFT_BLACK);
-  aprsFrame.drawString("km", 16, 427);
+  aprsFrame.drawString(tr("km"), 16, 427);
   for (int i = 0; i < 6; i++) {
     aprsFrame.fillRect(34 + i * 27, 422, 6, 10, rfLinkColor(KM[i]));
     aprsFrame.drawString(LB[i], 42 + i * 27, 427);
@@ -243,14 +243,14 @@ static void drawRfLinksBody() {
   if (total == 0) {
     lcd.setTextSize(2);
     lcd.setTextColor(greenDim, TFT_BLACK);
-    lcd.drawString(aprsState == APRS_ONLINE ? "LISTENING..." : WiFi.status() == WL_CONNECTED ? "CONNECTING TO APRS-IS..." : "NEEDS WIFI", 240, 150);
+    lcd.drawString(aprsState == APRS_ONLINE ? tr("LISTENING...") : WiFi.status() == WL_CONNECTED ? tr("CONNECTING TO APRS-IS...") : tr("NEEDS WIFI"), 240, 150);
     lcd.setTextSize(1);
     lcd.setTextColor(green, TFT_BLACK);
-    lcd.drawString("Every APRS packet names the stations that relayed it. From that this page", 240, 196);
-    lcd.drawString("works out who heard whom directly by radio, and how far apart they are.", 240, 210);
-    lcd.drawString("Links appear here as packets arrive (a station must have sent its position).", 240, 232);
+    lcd.drawString(tr("Every APRS packet names the stations that relayed it. From that this page"), 240, 196);
+    lcd.drawString(tr("works out who heard whom directly by radio, and how far apart they are."), 240, 210);
+    lcd.drawString(tr("Links appear here as packets arrive (a station must have sent its position)."), 240, 232);
     lcd.setTextColor(greenDim, TFT_BLACK);
-    lcd.drawString("Normal local links are green. Long yellow, orange or red links: a VHF opening.", 240, 262);
+    lcd.drawString(tr("Normal local links are green. Long yellow, orange or red links: a VHF opening."), 240, 262);
   } else {
     lcd.setTextColor(green, TFT_BLACK);
     if (rflFilter[0]) snprintf(buf, sizeof(buf), "%s: %d links in the last 60 minutes (of %d in the area)", rflFilter, rflShown, total);
@@ -261,8 +261,8 @@ static void drawRfLinksBody() {
     lcd.drawString(buf, 240, 60);
     lcd.setTextDatum(top_left);
     lcd.setTextColor(greenDim, TFT_BLACK);
-    if (rflFilter[0]) lcd.drawString("                 STATION    LOCATOR  BEARING     km   AGO   PKTS  xPHG", 20, 78);
-    else              lcd.drawString("SENT BY      HEARD BY       LOCATOR  BEARING     km   AGO   PKTS  xPHG", 20, 78);
+    if (rflFilter[0]) lcd.drawString(tr("                 STATION    LOCATOR  BEARING     km   AGO   PKTS  xPHG"), 20, 78);
+    else              lcd.drawString(tr("SENT BY      HEARD BY       LOCATOR  BEARING     km   AGO   PKTS  xPHG"), 20, 78);
     for (int r = 0; r < RFL_ROWS; r++) {
       const int k = rflPage * RFL_ROWS + r;
       if (k >= rflShown) break;
@@ -302,7 +302,7 @@ static void drawRfLinksBody() {
   }
   lcd.setTextDatum(top_center);
   lcd.setTextColor(greenDim, TFT_BLACK);
-  if (total) lcd.drawString(rflFilter[0] ? "tap a row: that station  -  bearing is from the selected station" : "tap a call sign: only that station  -  bearing is from the hearing station", 240, 386);
+  if (total) lcd.drawString(rflFilter[0] ? tr("tap a row: that station  -  bearing is from the selected station") : tr("tap a call sign: only that station  -  bearing is from the hearing station"), 240, 386);
   else {
     snprintf(buf, sizeof(buf), "area: about %d km around your APRS map (zoom the map out for more)", aprsFilterKm > 0 ? aprsFilterKm : aprsViewRadiusKm());
     lcd.drawString(buf, 240, 386);
@@ -312,18 +312,18 @@ static void drawRfLinksBody() {
 static void drawRfLinksButtons() {
   char b[16];
   const int pages = rflShown > 0 ? (rflShown + RFL_ROWS - 1) / RFL_ROWS : 1;
-  uiButton(SP3_BACK_X, SATB_Y, SP3_W, SATB_H, "BACK", false);
+  uiButton(SP3_BACK_X, SATB_Y, SP3_W, SATB_H, tr("BACK"), false);
   if (rflFilter[0]) snprintf(b, sizeof(b), "ALL");
   else if (pages > 1) snprintf(b, sizeof(b), "NEXT %d/%d", rflPage + 1, pages);
   else b[0] = 0;
   lcd.fillRect(SP3_DOP_X, SATB_Y, SP3_W, SATB_H, TFT_BLACK);
   if (b[0]) uiButton(SP3_DOP_X, SATB_Y, SP3_W, SATB_H, b, false);
-  uiButton(SP3_ALARM_X, SATB_Y, SP3_W, SATB_H, "ON MAP", false);
+  uiButton(SP3_ALARM_X, SATB_Y, SP3_W, SATB_H, tr("ON MAP"), false);
 }
 
 static void drawRfLinks() {
   char t[32];
-  if (rflFilter[0]) snprintf(t, sizeof(t), "%s RF LINKS", rflFilter); else snprintf(t, sizeof(t), "APRS RF LINKS");
+  if (rflFilter[0]) snprintf(t, sizeof(t), "%s RF LINKS", rflFilter); else snprintf(t, sizeof(t), tr("APRS RF LINKS"));
   uiTitle(t);
   drawRfLinksBody();
   drawRfLinksButtons();

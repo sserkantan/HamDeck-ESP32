@@ -303,7 +303,7 @@ static void openWhere(int idx, char* out, size_t n) {
     snprintf(pn, sizeof(pn), "%s", TR_PROV_NAME[ev.prov]);
     for (char* c = pn + 1; *c; c++) *c = (char)tolower((unsigned char)*c);
     snprintf(out, n, "near %s (%s)", pn, ev.sq);
-  } else snprintf(out, n, "square %s", ev.sq);
+  } else snprintf(out, n, tr("square %s"), ev.sq);
 }
 
 // Ayrıntı sayfasındaki "FROM ..." / "TO ..." satırı. Yer, istasyonun kendi APRS işaretinden öğrenilir (openPosTab[] ya da
@@ -317,8 +317,8 @@ static bool openStationLine(const char* name, bool sender, char* out, size_t n) 
   const int ci = openPosFind(name);
   const int si = ci < 0 && stations != nullptr ? aprsFindStation(name) : -1;
   if (ci < 0 && (si < 0 || (stations[si].lat == 0.0f && stations[si].lon == 0.0f))) {
-    if (aprsState == APRS_ONLINE && openBudHas(name)) snprintf(out, n, "%s: waiting for its APRS beacon", head);
-    else                                              snprintf(out, n, "%s: position not known to this device", head);
+    if (aprsState == APRS_ONLINE && openBudHas(name)) snprintf(out, n, tr("%s: waiting for its APRS beacon"), head);
+    else                                              snprintf(out, n, tr("%s: position not known to this device"), head);
     return false;
   }
   const double la = ci >= 0 ? openPosTab[ci].lat : stations[si].lat, lo = ci >= 0 ? openPosTab[ci].lon : stations[si].lon;
@@ -346,12 +346,12 @@ static bool openStationLine(const char* name, bool sender, char* out, size_t n) 
 // ----- Liste (HAM RADIO > PROPAGATION > OPENINGS) -----
 static void drawHamOpen() {
   char buf[96], age[24], wh[40];
-  uiTitle("VHF / UHF OPENINGS");
+  uiTitle(tr("VHF / UHF OPENINGS"));
   lcd.setTextDatum(top_center);
   lcd.setTextSize(1);
   lcd.setTextColor(greenDim, TFT_BLACK);
-  lcd.drawString("Long direct APRS paths (144.800) beyond each igate's usual range", 240, 46);
-  lcd.drawString("Source: APRS-Agent by TA3HX, aprsagent.com - type is its automated guess", 240, 58);
+  lcd.drawString(tr("Long direct APRS paths (144.800) beyond each igate's usual range"), 240, 46);
+  lcd.drawString(tr("Source: APRS-Agent by TA3HX, aprsagent.com - type is its automated guess"), 240, 58);
   openBuildList();
   const int pages = openPages();
   if (openPage >= pages) openPage = pages - 1;
@@ -360,7 +360,7 @@ static void drawHamOpen() {
   if (openCount == 0) {
     lcd.setTextSize(2);
     lcd.setTextColor(green, TFT_BLACK);
-    lcd.drawString(openFetchedUnix ? "no openings reported recently" : "", 240, 180);
+    lcd.drawString(openFetchedUnix ? tr("no openings reported recently") : "", 240, 180);
   }
   for (int r = 0; r < OPEN_ROWS; r++) {
     const int k = openPage * OPEN_ROWS + r, y = OPEN_Y0 + r * OPEN_ROW_H;
@@ -396,7 +396,7 @@ static void drawHamOpen() {
     lcd.setTextColor(greenDim, TFT_BLACK);
     lcd.drawString(buf, 20, y + 41);
     lcd.setTextDatum(top_right);
-    lcd.drawString("details >", 460, y + 41);
+    lcd.drawString(tr("details >"), 460, y + 41);
     lcd.drawFastHLine(18, y + OPEN_ROW_H - 3, 444, greenDark);
   }
   lcd.setTextDatum(top_center);
@@ -407,10 +407,10 @@ static void drawHamOpen() {
     lcd.drawString(buf, 240, 358);
   }
   color = green;
-  if (openBusy)                    snprintf(buf, sizeof(buf), "APRS-Agent: downloading...");
+  if (openBusy)                    snprintf(buf, sizeof(buf), tr("APRS-Agent: downloading..."));
   else if (openFetchedUnix == 0) {
-    if (openHttp != 0)             { snprintf(buf, sizeof(buf), "APRS-Agent: no data (error %d)", openHttp); color = TFT_YELLOW; }
-    else                           snprintf(buf, sizeof(buf), WiFi.status() == WL_CONNECTED ? "APRS-Agent: waiting" : "APRS-Agent: needs WiFi");
+    if (openHttp != 0)             { snprintf(buf, sizeof(buf), tr("APRS-Agent: no data (error %d)"), openHttp); color = TFT_YELLOW; }
+    else                           snprintf(buf, sizeof(buf), WiFi.status() == WL_CONNECTED ? tr("APRS-Agent: waiting") : tr("APRS-Agent: needs WiFi"));
   } else {
     openAge(openFetchedUnix, age, sizeof(age));
     if (openHttp != 0)             { snprintf(buf, sizeof(buf), "grid %s - last try failed (error %d) - list from %s", openGrids, openHttp, age); color = TFT_YELLOW; }
@@ -419,15 +419,15 @@ static void drawHamOpen() {
   lcd.setTextColor(color, TFT_BLACK);
   lcd.drawString(buf, 240, 372);
   lcd.setTextColor(greenDim, TFT_BLACK);
-  if (openAlert) snprintf(buf, sizeof(buf), "ALERT: sound for a new opening within %s (quiet hours apply)", openAlert == 3 ? "the grid" : openAlert == 1 ? "300 km" : "1000 km");
-  else snprintf(buf, sizeof(buf), "ALERT: off - checked only while this page is open");
+  if (openAlert) snprintf(buf, sizeof(buf), tr("ALERT: sound for a new opening within %s (quiet hours apply)"), openAlert == 3 ? "the grid" : openAlert == 1 ? "300 km" : "1000 km");
+  else snprintf(buf, sizeof(buf), tr("ALERT: off - checked only while this page is open"));
   lcd.drawString(buf, 240, 386);
-  uiButton(OPB_BACK_X, SATB_Y, OPB_BACK_W, SATB_H, "BACK", false);
-  snprintf(buf, sizeof(buf), "PAGE %d/%d", openPage + 1, pages);
+  uiButton(OPB_BACK_X, SATB_Y, OPB_BACK_W, SATB_H, tr("BACK"), false);
+  snprintf(buf, sizeof(buf), tr("PAGE %d/%d"), openPage + 1, pages);
   uiButton(OPB_PAGE_X, SATB_Y, OPB_PAGE_W, SATB_H, buf, false);
-  snprintf(buf, sizeof(buf), "ALERT %s", OPEN_ALERT_NAME[openAlert]);
+  snprintf(buf, sizeof(buf), tr("ALERT %s"), OPEN_ALERT_NAME[openAlert]);
   uiButton(OPB_ALERT_X, SATB_Y, OPB_ALERT_W, SATB_H, buf, false);
-  uiButton(OPB_UPD_X, SATB_Y, OPB_UPD_W, SATB_H, "UPDATE", openBusy);
+  uiButton(OPB_UPD_X, SATB_Y, OPB_UPD_W, SATB_H, tr("UPDATE"), openBusy);
 }
 
 static void openTap(int x, int y) {
@@ -470,18 +470,18 @@ static void drawOpenDetail() {
   openDetDrawMs = millis();
   openPosDirty = false;
   openDetAprsShown = (int)aprsState;
-  uiTitle("OPENING");
+  uiTitle(tr("OPENING"));
   openBuildList();
   const int idx = openSelIndex(), pos = openSelPos();
   lcd.setTextDatum(top_center);
   lcd.setTextSize(1);
   lcd.setTextColor(greenDim, TFT_BLACK);
-  lcd.drawString("Source: APRS-Agent by TA3HX, aprsagent.com - type is its automated guess", 240, 46);
+  lcd.drawString(tr("Source: APRS-Agent by TA3HX, aprsagent.com - type is its automated guess"), 240, 46);
   if (idx < 0) {
     lcd.setTextSize(2);
     lcd.setTextColor(green, TFT_BLACK);
-    lcd.drawString("no longer in the list", 240, 180);
-    uiButton(SP3_BACK_X, SATB_Y, SP3_W, SATB_H, "BACK", false);
+    lcd.drawString(tr("no longer in the list"), 240, 180);
+    uiButton(SP3_BACK_X, SATB_Y, SP3_W, SATB_H, tr("BACK"), false);
     return;
   }
   const OpenEvt& ev = openEvts[idx];
@@ -532,24 +532,24 @@ static void drawOpenDetail() {
   lcd.setTextSize(1);
   lcd.setTextColor(greenDim, TFT_BLACK);
   (void)known;
-  lcd.drawString("sender > igate that heard it directly. Places come from the stations' own", 240, 334);
-  lcd.drawString("APRS beacons, asked for on APRS-IS; a fixed station sends one in 10-30 min.", 240, 346);
+  lcd.drawString(tr("sender > igate that heard it directly. Places come from the stations' own"), 240, 334);
+  lcd.drawString(tr("APRS beacons, asked for on APRS-IS; a fixed station sends one in 10-30 min."), 240, 346);
   uint16_t color = green;                               // APRS-IS durumu: yerler yalnızca bağlıyken öğrenilir
   openDetAprsShown = (int)aprsState;
   if (aprsState == APRS_ONLINE && openBudSent[0])  snprintf(buf, sizeof(buf), "APRS-IS connected: listening for %d station%s of the openings", openBudCount(), openBudCount() == 1 ? "" : "s");
-  else if (aprsState == APRS_ONLINE)               snprintf(buf, sizeof(buf), "APRS-IS connected");
+  else if (aprsState == APRS_ONLINE)               snprintf(buf, sizeof(buf), tr("APRS-IS connected"));
   else if (!cfgCall[0])                            { snprintf(buf, sizeof(buf), "places need APRS-IS: set your callsign (HOME > SETTINGS)"); color = TFT_YELLOW; }
-  else if (WiFi.status() != WL_CONNECTED)          { snprintf(buf, sizeof(buf), "places need APRS-IS: no WiFi"); color = TFT_YELLOW; }
-  else                                             snprintf(buf, sizeof(buf), "APRS-IS: connecting...");
+  else if (WiFi.status() != WL_CONNECTED)          { snprintf(buf, sizeof(buf), tr("places need APRS-IS: no WiFi")); color = TFT_YELLOW; }
+  else                                             snprintf(buf, sizeof(buf), tr("APRS-IS: connecting..."));
   lcd.setTextColor(color, TFT_BLACK);
   lcd.drawString(buf, 240, 362);
   if (pos >= 0) snprintf(buf, sizeof(buf), "opening %d of %d", pos + 1, openShownN);
   else          snprintf(buf, sizeof(buf), "an older report of a path that is in the list");
   lcd.setTextColor(greenDim, TFT_BLACK);
   lcd.drawString(buf, 240, 378);
-  uiButton(SP3_BACK_X, SATB_Y, SP3_W, SATB_H, "BACK", false);
-  uiButton(SP3_DOP_X, SATB_Y, SP3_W, SATB_H, "PREV", false);
-  uiButton(SP3_ALARM_X, SATB_Y, SP3_W, SATB_H, "NEXT", false);
+  uiButton(SP3_BACK_X, SATB_Y, SP3_W, SATB_H, tr("BACK"), false);
+  uiButton(SP3_DOP_X, SATB_Y, SP3_W, SATB_H, tr("PREV"), false);
+  uiButton(SP3_ALARM_X, SATB_Y, SP3_W, SATB_H, tr("NEXT"), false);
 }
 
 // Yeni liste geldiğinde (openService): seçili açılım hâlâ varsa sayfayı yeniler, yoksa listeye döner

@@ -247,7 +247,7 @@ static void drawAprsRfStatus() {
   lcd.setTextDatum(top_center);
   lcd.setTextSize(1);
   lcd.setTextColor(green, TFT_BLACK);
-  snprintf(buf, sizeof(buf), "packets decoded: %lu    damaged (checksum failed): %lu", (unsigned long)afskGood, (unsigned long)afskBad);
+  snprintf(buf, sizeof(buf), tr("packets decoded: %lu    damaged (checksum failed): %lu"), (unsigned long)afskGood, (unsigned long)afskBad);
   lcd.drawString(buf, 240, 85);
 }
 
@@ -258,10 +258,10 @@ static void drawAprsRfList() {
   if (afskRowN == 0) {
     lcd.setTextDatum(top_center);
     lcd.setTextColor(greenDim, TFT_BLACK);
-    lcd.drawString(micReady ? "hold the radio's speaker near the microphone, tuned to 144.800 MHz" : micStatus, 240, 150);
-    lcd.drawString("1200 baud AFSK APRS packets appear here - no internet needed", 240, 168);
-    lcd.drawString("receive only: nothing is transmitted or sent to APRS-IS", 240, 186);
-    lcd.drawString("if the bar turns yellow the sound is too loud: lower the volume or GAIN", 240, 216);
+    lcd.drawString(micReady ? tr("hold the radio's speaker near the microphone, tuned to 144.800 MHz") : micStatus, 240, 150);
+    lcd.drawString(tr("1200 baud AFSK APRS packets appear here - no internet needed"), 240, 168);
+    lcd.drawString(tr("receive only: nothing is transmitted or sent to APRS-IS"), 240, 186);
+    lcd.drawString(tr("if the bar turns yellow the sound is too loud: lower the volume or GAIN"), 240, 216);
     return;
   }
   const uint32_t unix = (uint32_t)time(nullptr);
@@ -279,7 +279,7 @@ static void drawAprsRfList() {
     lcd.setTextSize(1);
     lcd.setTextDatum(top_right);
     lcd.setTextColor(TFT_WHITE, TFT_BLACK);
-    if (r.km >= 0) snprintf(buf, sizeof(buf), "%d km   %s ago", (int)r.km, age); else snprintf(buf, sizeof(buf), "%s ago", age);
+    if (r.km >= 0) snprintf(buf, sizeof(buf), tr("%d km   %s ago"), (int)r.km, age); else snprintf(buf, sizeof(buf), tr("%s ago"), age);
     lcd.drawString(buf, 460, y + 4);
     lcd.setTextDatum(top_left);
     lcd.setTextColor(greenDim, TFT_BLACK);
@@ -304,20 +304,20 @@ static void drawAprsRf() {
   }
   if (afskSl == nullptr) afskSl = (AfskSlicer*)ps_malloc(sizeof(AfskSlicer) * AFSK_SLICERS);
   if (afskQ == nullptr) afskQ = (AfskFrame*)ps_malloc(sizeof(AfskFrame) * 4);
-  uiTitle("APRS RF DECODER");
+  uiTitle(tr("APRS RF DECODER"));
   lcd.setTextDatum(top_center);
   lcd.setTextSize(1);
   lcd.setTextColor(greenDim, TFT_BLACK);
-  lcd.drawString("1200 baud AFSK from the microphone (144.800 MHz FM)", 240, 50);
+  lcd.drawString(tr("1200 baud AFSK from the microphone (144.800 MHz FM)"), 240, 50);
   if (!afskOn) { afskDspReset = true; afskOn = afskSl != nullptr && afskQ != nullptr; }
   if (micInit() && !micOn) micStart();
   afskShownGood = 0xFFFFFFFF;
   drawAprsRfStatus();
   drawAprsRfList();
-  uiButton(SP3_BACK_X, SATB_Y, SP3_W, SATB_H, "BACK", false);
+  uiButton(SP3_BACK_X, SATB_Y, SP3_W, SATB_H, tr("BACK"), false);
   snprintf(buf, sizeof(buf), "GAIN %u dB", (unsigned)MIC_GAIN_DB[micGainIdx]);
   uiButton(SP3_DOP_X, SATB_Y, SP3_W, SATB_H, buf, false);
-  uiButton(SP3_ALARM_X, SATB_Y, SP3_W, SATB_H, "CLEAR", false);
+  uiButton(SP3_ALARM_X, SATB_Y, SP3_W, SATB_H, tr("CLEAR"), false);
 }
 
 static void aprsRfTap(int x, int y) {

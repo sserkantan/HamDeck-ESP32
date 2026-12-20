@@ -228,6 +228,7 @@ static bool hkUpdBusy() {
 }
 
 static void hkUpdFail(const char* why) {
+  why = tr(why);   // v5.60: language
   hkUpd = HU_FAIL;
   snprintf(hkUpdMsg, sizeof(hkUpdMsg), "%s", why);
   Serial.printf("Yardimci kart: C6 guncellemesi BASARISIZ (%s), %lu / %lu bayt gitmisti; C6'da eski yazilim yerinde\n", why, (unsigned long)hkUpdOff, (unsigned long)hkFwSize);
@@ -291,12 +292,12 @@ static void hkUpdAfterHello(uint32_t now) {
   if (hkUpd != HU_REBOOT && hkUpd != HU_END) return;    // (HU_END: BİTİR'in yanıtı kayboldu ama C6 yeniden başlayıp tanıştı)
   if (!strcmp(hkFw, hkFwVer)) {
     hkUpd = HU_DONE;
-    snprintf(hkUpdMsg, sizeof(hkUpdMsg), "C6 now runs %s", hkFw);
+    snprintf(hkUpdMsg, sizeof(hkUpdMsg), tr("C6 now runs %s"), hkFw);
     Serial.printf("Yardimci kart: C6 guncellendi, yeni yazilim %s (%lu ms, %lu yineleme)\n", hkFw, (unsigned long)(now - hkUpdStartMs), (unsigned long)hkUpdRepeats);
     if (screen == SCR_HELPER) drawHelper();
   } else {
     char why[56];
-    snprintf(why, sizeof(why), "C6 came back with %s", hkFw);
+    snprintf(why, sizeof(why), tr("C6 came back with %s"), hkFw);
     hkUpdFail(why);
   }
 }
@@ -497,12 +498,12 @@ static void hkService(uint32_t now) {
 // SETTINGS kutusunun alt yazısı. true: bağlı (kutu parlak)
 static bool hkTileHint(char* out, size_t n) {
   if (!hkLoaded) hkLoad();
-  if (!hkOn)                        snprintf(out, n, "off");
-  else if (hkUpdBusy())             snprintf(out, n, "updating the C6...");
+  if (!hkOn)                        snprintf(out, n, tr("off"));
+  else if (hkUpdBusy())             snprintf(out, n, tr("updating the C6..."));
   else if (hkFwDiffers())           snprintf(out, n, "fw %s, update ready", hkFw);
   else if (hkState == HK_ONLINE)    snprintf(out, n, "online, fw %s", hkFw);
-  else if (hkState == HK_MISMATCH)  snprintf(out, n, "protocol mismatch");
-  else                              snprintf(out, n, "searching...");
+  else if (hkState == HK_MISMATCH)  snprintf(out, n, tr("protocol mismatch"));
+  else                              snprintf(out, n, tr("searching..."));
   return hkOn && hkState == HK_ONLINE;
 }
 
@@ -511,6 +512,7 @@ static void drawHelperBody() {
   char buf[64];
   hkDrawMs = millis();
   auto row = [&](int idx, const char* k, const char* val, uint16_t vc) {
+    k = tr(k); val = tr(val);   // v5.60: language
     const int y = 52 + idx * 28;
     lcd.fillRect(16, y, 448, 25, TFT_BLACK);
     lcd.drawFastHLine(16, y + 25, 448, greenDark);
@@ -524,13 +526,13 @@ static void drawHelperBody() {
   };
   const bool on = hkState == HK_ONLINE;
   if (!hkOn)                       row(0, "LINK", "OFF", greenDim);
-  else if (on)                     { snprintf(buf, sizeof(buf), "ONLINE for %lu s", (unsigned long)((millis() - hkOnlineMs) / 1000)); row(0, "LINK", buf, greenBright); }
-  else if (hkState == HK_MISMATCH) { snprintf(buf, sizeof(buf), "PROTOCOL MISMATCH (here %u, C6 %u)", (unsigned)lk::PROTO_VERSION, (unsigned)hkPeerProto); row(0, "LINK", buf, uiRgb(255, 80, 80)); }
+  else if (on)                     { snprintf(buf, sizeof(buf), tr("ONLINE for %lu s"), (unsigned long)((millis() - hkOnlineMs) / 1000)); row(0, tr("LINK"), buf, greenBright); }
+  else if (hkState == HK_MISMATCH) { snprintf(buf, sizeof(buf), tr("PROTOCOL MISMATCH (here %u, C6 %u)"), (unsigned)lk::PROTO_VERSION, (unsigned)hkPeerProto); row(0, tr("LINK"), buf, uiRgb(255, 80, 80)); }
   else                             row(0, "LINK", "SEARCHING - no answer from the C6", TFT_YELLOW);
   row(1, "BOARD", on && hkBoard[0] ? hkBoard : "-", TFT_WHITE);
   if (on) snprintf(buf, sizeof(buf), "%s  (protocol %u)", hkFw, (unsigned)hkPeerProto); else snprintf(buf, sizeof(buf), "-");
   row(2, "C6 FIRMWARE", buf, TFT_WHITE);
-  if (on && hkModules == 0) snprintf(buf, sizeof(buf), "none yet");
+  if (on && hkModules == 0) snprintf(buf, sizeof(buf), tr("none yet"));
   else if (on) snprintf(buf, sizeof(buf), "%s%s%s%s", (hkModules & (1 << lk::M_RADIO)) ? "RADIO " : "", (hkModules & (1 << lk::M_GPS)) ? "GPS " : "", (hkModules & (1 << lk::M_MEASURE)) ? "MEASURE " : "", (hkModules & (1 << lk::M_SENSORS)) ? "SENSORS" : "");
   else snprintf(buf, sizeof(buf), "-");
   row(3, "MODULES", buf, TFT_WHITE);
@@ -543,20 +545,20 @@ static void drawHelperBody() {
   if (on && (hkModules & (1 << lk::M_GPS))) {
     if (hkGpsLockedNow()) snprintf(buf, sizeof(buf), "C6 IO10, %lu baud, %lu sentences", (unsigned long)hkGpsBaud, (unsigned long)hkGpsGood);
     else if (hkGpsBaudNow()) snprintf(buf, sizeof(buf), "C6 IO10: no sentences yet (trying %lu baud)", (unsigned long)hkGpsBaud);
-    else snprintf(buf, sizeof(buf), "receiver goes to C6 IO10");
+    else snprintf(buf, sizeof(buf), tr("receiver goes to C6 IO10"));
     row(8, "GPS", buf, hkGpsLockedNow() ? greenBright : green);
   } else row(8, "NOTE", hkOn ? "GPS input on the S3 is off while the link is on" : "turning the link on takes IO19 from the GPS input", green);
   // güncelleme satırı
   if (hkUpd == HU_BEGIN)        row(9, "C6 UPDATE", "asking the C6...", TFT_YELLOW);
-  else if (hkUpd == HU_DATA || hkUpd == HU_END) { snprintf(buf, sizeof(buf), "sending %d%%   %lu / %lu KB", hkUpdPct < 0 ? 0 : hkUpdPct, (unsigned long)(hkUpdOff / 1024), (unsigned long)((hkFwSize + 1023) / 1024)); row(9, "C6 UPDATE", buf, TFT_YELLOW); }
+  else if (hkUpd == HU_DATA || hkUpd == HU_END) { snprintf(buf, sizeof(buf), tr("sending %d%%   %lu / %lu KB"), hkUpdPct < 0 ? 0 : hkUpdPct, (unsigned long)(hkUpdOff / 1024), (unsigned long)((hkFwSize + 1023) / 1024)); row(9, tr("C6 UPDATE"), buf, TFT_YELLOW); }
   else if (hkUpd == HU_REBOOT)  row(9, "C6 UPDATE", "written and verified; the C6 is restarting...", TFT_YELLOW);
-  else if (hkUpd == HU_DONE)    { snprintf(buf, sizeof(buf), "DONE: %s", hkUpdMsg); row(9, "C6 UPDATE", buf, greenBright); }
-  else if (hkUpd == HU_FAIL)    { snprintf(buf, sizeof(buf), "FAILED: %s", hkUpdMsg); row(9, "C6 UPDATE", buf, uiRgb(255, 80, 80)); }
+  else if (hkUpd == HU_DONE)    { snprintf(buf, sizeof(buf), tr("DONE: %s"), hkUpdMsg); row(9, tr("C6 UPDATE"), buf, greenBright); }
+  else if (hkUpd == HU_FAIL)    { snprintf(buf, sizeof(buf), tr("FAILED: %s"), hkUpdMsg); row(9, tr("C6 UPDATE"), buf, uiRgb(255, 80, 80)); }
   else if (!hkFwPresent())      row(9, "C6 UPDATE", "no C6 firmware inside this build", greenDim);
-  else if (!on)                 { snprintf(buf, sizeof(buf), "%s is inside this build (%lu KB)", hkFwVer, (unsigned long)((hkFwSize + 1023) / 1024)); row(9, "C6 UPDATE", buf, greenDim); }
-  else if (!(hkFeatures & lk::FEAT_UPDATE)) { snprintf(buf, sizeof(buf), "C6 has %s: load %s once over its USB", hkFw, hkFwVer); row(9, "C6 UPDATE", buf, TFT_YELLOW); }
-  else if (hkFwDiffers())       { snprintf(buf, sizeof(buf), "C6 has %s, this build carries %s", hkFw, hkFwVer); row(9, "C6 UPDATE", buf, TFT_YELLOW); }
-  else                          { snprintf(buf, sizeof(buf), "up to date (%s)", hkFwVer); row(9, "C6 UPDATE", buf, TFT_WHITE); }
+  else if (!on)                 { snprintf(buf, sizeof(buf), tr("%s is inside this build (%lu KB)"), hkFwVer, (unsigned long)((hkFwSize + 1023) / 1024)); row(9, tr("C6 UPDATE"), buf, greenDim); }
+  else if (!(hkFeatures & lk::FEAT_UPDATE)) { snprintf(buf, sizeof(buf), tr("C6 has %s: load %s once over its USB"), hkFw, hkFwVer); row(9, tr("C6 UPDATE"), buf, TFT_YELLOW); }
+  else if (hkFwDiffers())       { snprintf(buf, sizeof(buf), tr("C6 has %s, this build carries %s"), hkFw, hkFwVer); row(9, tr("C6 UPDATE"), buf, TFT_YELLOW); }
+  else                          { snprintf(buf, sizeof(buf), tr("up to date (%s)"), hkFwVer); row(9, tr("C6 UPDATE"), buf, TFT_WHITE); }
   if (hkUpdBusy() && hkUpd != HU_BEGIN) {                // ilerleme çubuğu
     const int w = hkUpd == HU_DATA ? (int)((uint64_t)hkUpdOff * 448 / (hkFwSize ? hkFwSize : 1)) : 448;
     lcd.fillRect(16, 52 + 10 * 28 + 4, w, 6, TFT_YELLOW);
@@ -577,14 +579,14 @@ static const char* hkUpdLabel(bool* hot) {
 
 static void drawHelper() {
   if (!hkLoaded) hkLoad();
-  uiTitle("C6 BOARD");
+  uiTitle(tr("C6 BOARD"));
   drawHelperBody();
   bool hot = false;
   const char* lab = hkUpdLabel(&hot);
-  uiButton(HKB_BACK_X, MB_Y, HKB_BACK_W, MB_H, "BACK", false);
+  uiButton(HKB_BACK_X, MB_Y, HKB_BACK_W, MB_H, tr("BACK"), false);
   uiButton(HKB_UPD_X, MB_Y, HKB_UPD_W, MB_H, lab, hot);
-  uiButton(HKB_TEST_X, MB_Y, HKB_TEST_W, MB_H, "TEST", false);
-  uiButton(HKB_ONOFF_X, MB_Y, HKB_ONOFF_W, MB_H, hkOn ? "LINK ON" : "LINK OFF", hkOn);
+  uiButton(HKB_TEST_X, MB_Y, HKB_TEST_W, MB_H, tr("TEST"), false);
+  uiButton(HKB_ONOFF_X, MB_Y, HKB_ONOFF_W, MB_H, hkOn ? tr("LINK ON") : tr("LINK OFF"), hkOn);
 }
 
 static void helperTap(int x, int y) {

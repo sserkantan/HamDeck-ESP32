@@ -30,6 +30,9 @@ jobs:
       - name: Validate Code/yayinlar.csv
         run: python3 scripts/validate_yayinlar.py
 
+      - name: Validate dil/tr.txt and check that src/dil_tr.h is up to date
+        run: python3 scripts/dil_uret.py --check
+
       - name: Check the embedded C6 firmware header (size, SHA-256, image header)
         run: python3 scripts/c6_embed.py --check
 

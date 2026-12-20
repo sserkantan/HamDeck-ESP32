@@ -856,35 +856,35 @@ static void drawWebStatus() {
 
 static void drawWeb() {
   char buf[48];
-  uiTitle("WEB SETUP");
+  uiTitle(tr("WEB SETUP"));
   if (!webOn) {
-    uiCenterText("WiFi is not connected.", 200, TFT_YELLOW);
-    uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, "BACK", false);
+    uiCenterText(tr("WiFi is not connected."), 200, TFT_YELLOW);
+    uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, tr("BACK"), false);
     return;
   }
   lcd.setTextDatum(top_center);
   lcd.setTextSize(1);
   lcd.setTextColor(green, TFT_BLACK);
-  lcd.drawString("on a phone or computer on the same WiFi network, open", 240, 58);
+  lcd.drawString(tr("on a phone or computer on the same WiFi network, open"), 240, 58);
   lcd.setTextSize(3);
   lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
   snprintf(buf, sizeof(buf), "http://%s", WiFi.localIP().toString().c_str());
   lcd.drawString(buf, 240, 76);
   lcd.setTextSize(1);
   lcd.setTextColor(green, TFT_BLACK);
-  lcd.drawString("and type this PIN", 240, 118);
+  lcd.drawString(tr("and type this PIN"), 240, 118);
   lcd.setTextSize(6);
   lcd.setTextColor(greenBright, TFT_BLACK);
   lcd.drawString(webPin, 240, 138);
   drawWebStatus();
   lcd.setTextSize(1);
   lcd.setTextColor(greenDim, TFT_BLACK);
-  lcd.drawString("quick texts, DMR groups, repeaters CSV, timezone, sound, backup v2", 240, 280);
-  lcd.drawString("logbook ADIF, SSTV gallery, system diagnostics & OTA firmware update", 240, 296);
-  lcd.drawString("passwords are never shown, cannot be changed there, are not in backup", 240, 312);
-  lcd.drawString("tap ARM OTA before flashing firmware (auto-disarms after 120 s)", 240, 328);
-  lcd.drawString("plain HTTP, for your own network - stops when you leave this page", 240, 344);
-  uiButton(WEB_BACK_X, SET_BACK_Y, WEB_BACK_W, SET_BACK_H, "BACK", false);
+  lcd.drawString(tr("quick texts, DMR groups, repeaters CSV, timezone, sound, backup v2"), 240, 280);
+  lcd.drawString(tr("logbook ADIF, SSTV gallery, system diagnostics & OTA firmware update"), 240, 296);
+  lcd.drawString(tr("passwords are never shown, cannot be changed there, are not in backup"), 240, 312);
+  lcd.drawString(tr("tap ARM OTA before flashing firmware (auto-disarms after 120 s)"), 240, 328);
+  lcd.drawString(tr("plain HTTP, for your own network - stops when you leave this page"), 240, 344);
+  uiButton(WEB_BACK_X, SET_BACK_Y, WEB_BACK_W, SET_BACK_H, tr("BACK"), false);
   drawWebOtaButton();
 }
 
@@ -907,7 +907,7 @@ static void webHandleOta(WiFiClient& c, long want) {
     if (screen == SCR_WEB) drawWeb();
     return;
   }
-  showMessage("FIRMWARE UPDATE", "0 % - do not power off");
+  showMessage(tr("FIRMWARE UPDATE"), tr("0 % - do not power off"));
   uint8_t chunk[2048];
   size_t done = 0;
   int lastPct = 0;
@@ -933,7 +933,7 @@ static void webHandleOta(WiFiClient& c, long want) {
       lastPct = pct;
       char pmsg[32];
       snprintf(pmsg, sizeof(pmsg), "%d %% - do not power off", pct);
-      showMessage("FIRMWARE UPDATE", pmsg);
+      showMessage(tr("FIRMWARE UPDATE"), pmsg);
     }
     yield();
   }
@@ -941,7 +941,7 @@ static void webHandleOta(WiFiClient& c, long want) {
     webSend(c, 200, "application/json", "{\"ok\":true,\"reboot\":true}", 25, nullptr);
     c.flush();
     c.stop();
-    showMessage("UPDATE OK", "restarting...");
+    showMessage(tr("UPDATE OK"), tr("restarting..."));
     delay(800);
     ESP.restart();
   }

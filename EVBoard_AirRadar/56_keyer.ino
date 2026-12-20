@@ -159,6 +159,7 @@ static void kySaveWpm() {
 
 // ---------- gönderim ----------
 static void kyStop(const char* note) {
+  note = (uiLang == LANG_TR && strcmp(note, "SENT") == 0) ? "GÖNDERİLDİ" : tr(note);   // v5.60: language (SENT is also the "sent messages" tab, which reads GİDEN)
   if (kyState == KY_IDLE) return;
   Serial.printf("Keyer: M%d durdu (%s), %lu ornek\n", (int)kySel + 1, note, (unsigned long)kySamples);
   kyState = KY_IDLE;
@@ -168,8 +169,8 @@ static void kyStop(const char* note) {
 
 static bool kyStartCw(int m) {
   kyGetText(m, kyPlay, sizeof(kyPlay));
-  if (!kyPlay[0]) { snprintf(kyNote, sizeof(kyNote), "M%d IS EMPTY", m + 1); return false; }
-  if (!sndBegin()) { snprintf(kyNote, sizeof(kyNote), "SOUND IS OFF (SETTINGS > SOUND)"); return false; }
+  if (!kyPlay[0]) { snprintf(kyNote, sizeof(kyNote), tr("M%d IS EMPTY"), m + 1); return false; }
+  if (!sndBegin()) { snprintf(kyNote, sizeof(kyNote), tr("SOUND IS OFF (SETTINGS > SOUND)")); return false; }
   kyPos = kySym = kySegLen = kySegAt = 0;
   kySegTone = kyGapNext = kyInPro = false;
   kySamples = 0;
@@ -182,10 +183,10 @@ static bool kyStartCw(int m) {
 }
 
 static bool kyStartVoice(int m) {
-  if (kyVoiceLen[m] == 0) { snprintf(kyNote, sizeof(kyNote), "M%d HAS NO RECORDING", m + 1); return false; }
-  if (kyUpMem >= 0 && kyUpBytes > 0) { snprintf(kyNote, sizeof(kyNote), "AN UPLOAD IS IN PROGRESS"); return false; }
+  if (kyVoiceLen[m] == 0) { snprintf(kyNote, sizeof(kyNote), tr("M%d HAS NO RECORDING"), m + 1); return false; }
+  if (kyUpMem >= 0 && kyUpBytes > 0) { snprintf(kyNote, sizeof(kyNote), tr("AN UPLOAD IS IN PROGRESS")); return false; }
   if (kyBuf == nullptr) kyBuf = (uint8_t*)ps_malloc(KY_VOICE_MAX);
-  if (kyBuf == nullptr) { snprintf(kyNote, sizeof(kyNote), "NO MEMORY"); return false; }
+  if (kyBuf == nullptr) { snprintf(kyNote, sizeof(kyNote), tr("NO MEMORY")); return false; }
   char p[20];
   kyPath(m, p, sizeof(p));
   size_t got = 0;
@@ -196,8 +197,8 @@ static bool kyStartVoice(int m) {
       if (f) { got = f.read(kyBuf, kyVoiceLen[m]); f.close(); }
     }
   }
-  if (got != kyVoiceLen[m] || got == 0) { snprintf(kyNote, sizeof(kyNote), "COULD NOT READ M%d", m + 1); return false; }
-  if (!sndBegin()) { snprintf(kyNote, sizeof(kyNote), "SOUND IS OFF (SETTINGS > SOUND)"); return false; }
+  if (got != kyVoiceLen[m] || got == 0) { snprintf(kyNote, sizeof(kyNote), tr("COULD NOT READ M%d"), m + 1); return false; }
+  if (!sndBegin()) { snprintf(kyNote, sizeof(kyNote), tr("SOUND IS OFF (SETTINGS > SOUND)")); return false; }
   kyVoiceN = (uint32_t)got;
   kyVoiceAt = 0;
   kySamples = 0;
@@ -313,44 +314,44 @@ static void drawKeyerRow(int m) {
       if (tl > 50) lcd.drawString(t + 50, KY_X + 46, y + 31);
     }
   } else {
-    if (kyVoiceLen[m]) snprintf(v, sizeof(v), "recording, %lu.%lu s", (unsigned long)(kyVoiceLen[m] / AUDIO_RATE), (unsigned long)(kyVoiceLen[m] % AUDIO_RATE * 10 / AUDIO_RATE));
-    else snprintf(v, sizeof(v), "empty - upload from the web panel");
+    if (kyVoiceLen[m]) snprintf(v, sizeof(v), tr("recording, %lu.%lu s"), (unsigned long)(kyVoiceLen[m] / AUDIO_RATE), (unsigned long)(kyVoiceLen[m] % AUDIO_RATE * 10 / AUDIO_RATE));
+    else snprintf(v, sizeof(v), tr("empty - upload from the web panel"));
     lcd.setTextColor(on ? (uint16_t)TFT_YELLOW : kyVoiceLen[m] ? greenBright : green, TFT_BLACK);
     if (kyVoiceLen[m]) lcd.setTextSize(2);
     lcd.drawString(v, KY_X + (kyVoiceLen[m] ? 42 : 46), y + KY_H / 2);
   }
-  if (kyView == 0) uiButton(KY_X + KY_W - KY_BTN_W, y, KY_BTN_W, KY_H, "EDIT", false);
-  else if (kyVoiceLen[m]) uiButton(KY_X + KY_W - KY_BTN_W, y, KY_BTN_W, KY_H, kyDelAsk == m ? "SURE" : "DEL", kyDelAsk == m);
+  if (kyView == 0) uiButton(KY_X + KY_W - KY_BTN_W, y, KY_BTN_W, KY_H, tr("EDIT"), false);
+  else if (kyVoiceLen[m]) uiButton(KY_X + KY_W - KY_BTN_W, y, KY_BTN_W, KY_H, kyDelAsk == m ? tr("SURE") : tr("DEL"), kyDelAsk == m);
 }
 
 static void drawKeyerStatus() {
   char s[80];
   lcd.fillRect(15, 340, 450, 56, TFT_BLACK);
-  if (kyState != KY_IDLE) snprintf(s, sizeof(s), "SENDING M%d - tap any memory to stop", (int)kySel + 1);
+  if (kyState != KY_IDLE) snprintf(s, sizeof(s), tr("SENDING M%d - tap any memory to stop"), (int)kySel + 1);
   else if (kyNote[0]) snprintf(s, sizeof(s), "%s", kyNote);
   else if (kyView == 0) snprintf(s, sizeof(s), "%d WPM, %d Hz - tap a memory to send", (int)kyWpm, (int)MORSE_HZ[morseToneIdx]);
-  else snprintf(s, sizeof(s), "tap a recording to send");
+  else snprintf(s, sizeof(s), tr("tap a recording to send"));
   lcd.setTextDatum(middle_center);
   lcd.setTextSize(2);
   lcd.setTextColor(kyState != KY_IDLE ? (uint16_t)TFT_YELLOW : greenBright, TFT_BLACK);
   lcd.drawString(s, 240, 358);
   lcd.setTextSize(1);
   lcd.setTextColor(green, TFT_BLACK);
-  lcd.drawString("output: speaker - the radio sends on VOX", 240, 380);
-  lcd.drawString("KEY / PTT lines and the paddle input come with the C6 board", 240, 392);
+  lcd.drawString(tr("output: speaker - the radio sends on VOX"), 240, 380);
+  lcd.drawString(tr("KEY / PTT lines and the paddle input come with the C6 board"), 240, 392);
 }
 
 static void drawKeyer() {
   if (!kyLoaded) kyLoad();
-  uiTitle("KEYER");
-  uiButton(KYT_CW_X, KYT_Y, KYT_W, KYT_H, "CW", kyView == 0);
-  uiButton(KYT_VOICE_X, KYT_Y, KYT_W, KYT_H, "VOICE", kyView == 1);
+  uiTitle(tr("KEYER"));
+  uiButton(KYT_CW_X, KYT_Y, KYT_W, KYT_H, tr("CW"), kyView == 0);
+  uiButton(KYT_VOICE_X, KYT_Y, KYT_W, KYT_H, tr("VOICE"), kyView == 1);
   for (int m = 0; m < KY_MEMS; m++) drawKeyerRow(m);
   drawKeyerStatus();
-  uiButton(KYB_BACK_X, MB_Y, KYB_W, MB_H, "BACK", false);
+  uiButton(KYB_BACK_X, MB_Y, KYB_W, MB_H, tr("BACK"), false);
   if (kyView == 0) {
-    uiButton(KYB_DN_X, MB_Y, KYB_W, MB_H, "WPM -", false);
-    uiButton(KYB_UP_X, MB_Y, KYB_W, MB_H, "WPM +", false);
+    uiButton(KYB_DN_X, MB_Y, KYB_W, MB_H, tr("WPM -"), false);
+    uiButton(KYB_UP_X, MB_Y, KYB_W, MB_H, tr("WPM +"), false);
   } else {
     lcd.fillRect(KYB_DN_X, MB_Y, 300, MB_H, TFT_BLACK);
   }
@@ -397,7 +398,7 @@ static void keyerTap(int x, int y) {
     }
     if (kyView == 1 && btn) {                            // DEL: ikinci dokunuşla siler
       if (kyVoiceLen[m] == 0) return;
-      if (kyDelAsk == m) { kyDeleteVoice(m); kyDelAsk = -1; snprintf(kyNote, sizeof(kyNote), "M%d RECORDING DELETED", m + 1); }
+      if (kyDelAsk == m) { kyDeleteVoice(m); kyDelAsk = -1; snprintf(kyNote, sizeof(kyNote), tr("M%d RECORDING DELETED"), m + 1); }
       else { kyDelAsk = (int8_t)m; kyDelAskMs = millis(); kyNote[0] = 0; }
       drawKeyer();
       return;
@@ -412,7 +413,7 @@ static void keyerTap(int x, int y) {
 static void keyerKeyboardDone(bool ok) {
   if (ok && kyEdit >= 0) {
     if (!kySetText(kyEdit, kbText)) { kbShowError("ONLY A-Z 0-9 / ? . , = AND [AR]"); return; }
-    snprintf(kyNote, sizeof(kyNote), kbText[0] ? "M%d SAVED" : "M%d: DEFAULT TEXT", (int)kyEdit + 1);
+    snprintf(kyNote, sizeof(kyNote), kbText[0] ? tr("M%d SAVED") : tr("M%d: DEFAULT TEXT"), (int)kyEdit + 1);
   }
   kyEdit = -1;
   showScreen(SCR_KEYER);

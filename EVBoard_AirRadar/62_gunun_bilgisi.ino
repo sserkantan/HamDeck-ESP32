@@ -108,6 +108,6 @@ static bool issDrawOnMap(int x0, int y0, uint32_t unix) {
   lcd.setTextSize(1);
   lcd.setTextColor(c, TFT_BLACK);
   lcd.setTextDatum(x > x0 + WORLD_W - 40 ? middle_right : middle_left);
-  lcd.drawString("ISS", x > x0 + WORLD_W - 40 ? x - 11 : x + 11, y - 7 < y0 + 4 ? y + 8 : y - 7);
+  lcd.drawString(tr("ISS"), x > x0 + WORLD_W - 40 ? x - 11 : x + 11, y - 7 < y0 + 4 ? y + 8 : y - 7);
   return true;
 }

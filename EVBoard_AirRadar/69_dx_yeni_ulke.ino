@@ -92,9 +92,9 @@ static bool dxnSpotLine(int st, const char* call, uint64_t hz, char* out, size_t
   const int calls = dxnCallCount(call);
   if (st == DXN_NEW_CTY)       snprintf(out, n, "NEW COUNTRY: no QSO with %.26s in your LOGBOOK", cty ? cty : "it");
   else if (st == DXN_NEW_BAND) snprintf(out, n, "NEW BAND: %.26s is in your LOGBOOK, but not on %s", cty ? cty : "it", band ? band : "this band");
-  else if (calls > 0)          snprintf(out, n, "%.12s is already in your LOGBOOK (%d QSO)", call, calls);
+  else if (calls > 0)          snprintf(out, n, tr("%.12s is already in your LOGBOOK (%d QSO)"), call, calls);
   else if (band)               snprintf(out, n, "%.26s on %s is already in your LOGBOOK", cty ? cty : "it", band);
-  else                         snprintf(out, n, "%.26s is already in your LOGBOOK", cty ? cty : "it");
+  else                         snprintf(out, n, tr("%.26s is already in your LOGBOOK"), cty ? cty : "it");
   return true;
 }
 

@@ -183,8 +183,8 @@ static bool ionoHasData() {
 
 // PROPAGATION kutusunun alt yazısı
 static void ionoTileHint(char* out, size_t cap) {
-  if (!ionoAllowed) { snprintf(out, cap, "not enabled yet"); return; }
-  if (!ionoHasData()) { snprintf(out, cap, "foF2, MUF, NVIS band"); return; }
+  if (!ionoAllowed) { snprintf(out, cap, tr("not enabled yet")); return; }
+  if (!ionoHasData()) { snprintf(out, cap, tr("foF2, MUF, NVIS band")); return; }
   bool edge = false;
   const int b = ionoNvisBest(ionoFof2, ionoMuf, ionoLufEst(), nullptr, &edge);
   if (b >= 0) snprintf(out, cap, "foF2 %.1f, NVIS %s m%s", ionoFof2, IONO_BAND[b], edge ? "?" : "");
@@ -199,30 +199,30 @@ static void drawIonoBody() {
   if (!ionoAllowed) {
     lcd.setTextSize(2);
     lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
-    lcd.drawString("NOT ENABLED IN THIS BUILD", 240, 120);
+    lcd.drawString(tr("NOT ENABLED IN THIS BUILD"), 240, 120);
     lcd.setTextSize(1);
     lcd.setTextColor(green, TFT_BLACK);
-    lcd.drawString("This page shows foF2 and MUF measured by ionosondes near you and the", 240, 160);
-    lcd.drawString("best band for short range (NVIS). The measurements belong to GIRO", 240, 174);
-    lcd.drawString("(CC BY-NC-SA 4.0) and are published in one file by prop.kc2g.com.", 240, 188);
+    lcd.drawString(tr("This page shows foF2 and MUF measured by ionosondes near you and the"), 240, 160);
+    lcd.drawString(tr("best band for short range (NVIS). The measurements belong to GIRO"), 240, 174);
+    lcd.drawString(tr("(CC BY-NC-SA 4.0) and are published in one file by prop.kc2g.com."), 240, 188);
     lcd.setTextColor(greenDim, TFT_BLACK);
-    lcd.drawString("This build was made with the data source switched off", 240, 212);
-    lcd.drawString("(KC2G_API_ALLOWED 0), so HamDeck does not connect to it.", 240, 226);
+    lcd.drawString(tr("This build was made with the data source switched off"), 240, 212);
+    lcd.drawString(tr("(KC2G_API_ALLOWED 0), so HamDeck does not connect to it."), 240, 226);
     return;
   }
   const uint32_t unix = (uint32_t)time(nullptr);
   if (ionoFetchedUnix == 0 || ionoN == 0) {
     lcd.setTextSize(2);
     lcd.setTextColor(ionoHttp != 0 || (ionoFetchedUnix != 0 && ionoN == 0) ? (uint16_t)TFT_YELLOW : green, TFT_BLACK);
-    if (WiFi.status() != WL_CONNECTED) snprintf(buf, sizeof(buf), "NO WIFI");
-    else if (ionoBusy) snprintf(buf, sizeof(buf), "LOADING IONOSONDES...");
-    else if (ionoHttp != 0) snprintf(buf, sizeof(buf), "DOWNLOAD FAILED (%d)", ionoHttp);
-    else if (ionoFetchedUnix != 0) snprintf(buf, sizeof(buf), "NO FRESH MEASUREMENT");
-    else snprintf(buf, sizeof(buf), "WAITING");
+    if (WiFi.status() != WL_CONNECTED) snprintf(buf, sizeof(buf), tr("NO WIFI"));
+    else if (ionoBusy) snprintf(buf, sizeof(buf), tr("LOADING IONOSONDES..."));
+    else if (ionoHttp != 0) snprintf(buf, sizeof(buf), tr("DOWNLOAD FAILED (%d)"), ionoHttp);
+    else if (ionoFetchedUnix != 0) snprintf(buf, sizeof(buf), tr("NO FRESH MEASUREMENT"));
+    else snprintf(buf, sizeof(buf), tr("WAITING"));
     lcd.drawString(buf, 240, 180);
     lcd.setTextSize(1);
     lcd.setTextColor(greenDim, TFT_BLACK);
-    if (ionoFetchedUnix != 0 && ionoN == 0 && ionoHttp == 0) lcd.drawString("no ionosonde has reported in the last three hours", 240, 210);
+    if (ionoFetchedUnix != 0 && ionoN == 0 && ionoHttp == 0) lcd.drawString(tr("no ionosonde has reported in the last three hours"), 240, 210);
     return;
   }
   const float luf = ionoLufEst();
@@ -232,8 +232,8 @@ static void drawIonoBody() {
   lcd.drawRect(245, 48, 215, 74, greenDim);
   lcd.setTextSize(1);
   lcd.setTextColor(greenDim, TFT_BLACK);
-  lcd.drawString("foF2 - CRITICAL FREQUENCY, MHz", 127, 53);
-  lcd.drawString("MUF FOR 3000 km PATHS, MHz", 352, 53);
+  lcd.drawString(tr("foF2 - CRITICAL FREQUENCY, MHz"), 127, 53);
+  lcd.drawString(tr("MUF FOR 3000 km PATHS, MHz"), 352, 53);
   lcd.setTextSize(5);
   lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
   snprintf(buf, sizeof(buf), "%.1f", ionoFof2);
@@ -257,7 +257,7 @@ static void drawIonoBody() {
   bool edge = false;
   const int best = ionoNvisBest(ionoFof2, ionoMuf, luf, &also, &edge);
   lcd.setTextSize(2);
-  if (best < 0) { snprintf(buf, sizeof(buf), "NVIS: NO BAND OPEN NOW"); lcd.setTextColor(uiRgb(255, 110, 110), TFT_BLACK); }
+  if (best < 0) { snprintf(buf, sizeof(buf), tr("NVIS: NO BAND OPEN NOW")); lcd.setTextColor(uiRgb(255, 110, 110), TFT_BLACK); }
   else if (edge) { snprintf(buf, sizeof(buf), "NVIS: %s m, MARGINAL", IONO_BAND[best]); lcd.setTextColor(TFT_YELLOW, TFT_BLACK); }
   else if (also >= 0) { snprintf(buf, sizeof(buf), "NVIS: %s m (ALSO %s m)", IONO_BAND[best], IONO_BAND[also]); lcd.setTextColor(greenBright, TFT_BLACK); }
   else { snprintf(buf, sizeof(buf), "NVIS: %s m", IONO_BAND[best]); lcd.setTextColor(greenBright, TFT_BLACK); }
@@ -289,12 +289,12 @@ static void drawIonoBody() {
   lcd.setTextDatum(top_center);
   lcd.setTextSize(1);
   lcd.setTextColor(greenDim, TFT_BLACK);
-  lcd.drawString("NVIS: short range, 0-400 km     DX: long paths only (foF2 to MUF)", 240, 229);
-  lcd.drawString("abs: below the LUF estimate (absorbed by day)     --: above the MUF", 240, 241);
+  lcd.drawString(tr("NVIS: short range, 0-400 km     DX: long paths only (foF2 to MUF)"), 240, 229);
+  lcd.drawString(tr("abs: below the LUF estimate (absorbed by day)     --: above the MUF"), 240, 241);
   // Yakındaki iyonosondalar
   lcd.setTextDatum(top_left);
   lcd.setTextColor(greenDim, TFT_BLACK);
-  lcd.drawString("IONOSONDE              DISTANCE     foF2    MUF    hmF2     AGE", 20, IONO_LIST_Y - 13);
+  lcd.drawString(tr("IONOSONDE              DISTANCE     foF2    MUF    hmF2     AGE"), 20, IONO_LIST_Y - 13);
   for (int r = 0; r < ionoN; r++) {
     const IonoStn& s = ionoStn[r];
     const int y = IONO_LIST_Y + r * IONO_LIST_DY;
@@ -312,11 +312,11 @@ static void drawIonoBody() {
   const int xl = propXrayLine(xr, sizeof(xr));
   lcd.setTextDatum(top_center);
   if (xl >= 2) { lcd.setTextColor(xl >= 3 ? uiRgb(255, 110, 110) : (uint16_t)TFT_YELLOW, TFT_BLACK); lcd.drawString(xr, 240, 366); }
-  else { lcd.setTextColor(greenDim, TFT_BLACK); lcd.drawString("MUF is for 3000 km paths; shorter paths have a lower limit. Not a forecast.", 240, 366); }
+  else { lcd.setTextColor(greenDim, TFT_BLACK); lcd.drawString(tr("MUF is for 3000 km paths; shorter paths have a lower limit. Not a forecast."), 240, 366); }
   // Kaynak
   const uint32_t ageMin = unix > ionoFetchedUnix ? (unix - ionoFetchedUnix) / 60 : 0;
   uint16_t color = green;
-  if (ionoBusy) snprintf(buf, sizeof(buf), "GIRO ionosondes via prop.kc2g.com: downloading...");
+  if (ionoBusy) snprintf(buf, sizeof(buf), tr("GIRO ionosondes via prop.kc2g.com: downloading..."));
   else if (ionoHttp != 0) { snprintf(buf, sizeof(buf), "GIRO (CC BY-NC-SA 4.0) via prop.kc2g.com - %lu min ago, last try failed (%d)", (unsigned long)ageMin, ionoHttp); color = TFT_YELLOW; }
   else { snprintf(buf, sizeof(buf), "Ionosonde data: GIRO (CC BY-NC-SA 4.0) via prop.kc2g.com - %lu min ago", (unsigned long)ageMin); if (ageMin > 90) color = TFT_YELLOW; }
   lcd.setTextColor(color, TFT_BLACK);
@@ -324,10 +324,10 @@ static void drawIonoBody() {
 }
 
 static void drawIono() {
-  uiTitle("IONOSONDE / NVIS");
+  uiTitle(tr("IONOSONDE / NVIS"));
   drawIonoBody();
-  if (ionoAllowed) uiButton(PRB_UPD_X, MB_Y, PRB_UPD_W, MB_H, "UPDATE", ionoBusy);
-  uiButton(PRB_BACK_X, MB_Y, PRB_BACK_W, MB_H, "BACK", false);
+  if (ionoAllowed) uiButton(PRB_UPD_X, MB_Y, PRB_UPD_W, MB_H, tr("UPDATE"), ionoBusy);
+  uiButton(PRB_BACK_X, MB_Y, PRB_BACK_W, MB_H, tr("BACK"), false);
 }
 
 // ---------- Ana döngü ----------

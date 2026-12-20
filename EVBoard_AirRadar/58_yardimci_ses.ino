@@ -36,6 +36,7 @@ static void htAskC6(uint32_t mode) {
 }
 
 static void htStop(const char* why) {
+  why = tr(why);   // v5.60: language
   if (htDir == HT_C6_TO_S3) htAskC6(0);
   if (htDir != HT_IDLE) {
     if (htDir == HT_C6_TO_S3) {
@@ -72,7 +73,7 @@ static void htStop(const char* why) {
 
 static void htStart(uint8_t dir, uint32_t now) {
   if (htDir != HT_IDLE) { htStop("stopped"); return; }   // çalışırken aynı düğme durdurur
-  if (!htCan()) { snprintf(htNote, sizeof(htNote), hkState != HK_ONLINE ? "the C6 is not linked" : hkUpdBusy() ? "busy: the C6 is being updated" : "this C6 firmware has no audio test"); if (screen == SCR_HELPER_TEST) drawHelperTest(); return; }
+  if (!htCan()) { snprintf(htNote, sizeof(htNote), hkState != HK_ONLINE ? tr("the C6 is not linked") : hkUpdBusy() ? tr("busy: the C6 is being updated") : tr("this C6 firmware has no audio test")); if (screen == SCR_HELPER_TEST) drawHelperTest(); return; }
   htStartMs = now;
   htEndMs = now + HT_SECONDS * 1000;
   htNote[0] = 0;
@@ -169,6 +170,7 @@ static void drawHelperTestBody() {
   htDrawMs = millis();
   char buf[64];
   auto row = [&](int idx, const char* key, const char* val, uint16_t color) {
+    key = tr(key); val = tr(val);   // v5.60: language
     const int y = 52 + idx * 30;
     lcd.fillRect(8, y, 464, 28, TFT_BLACK);
     lcd.drawFastHLine(16, y + 28, 448, greenDark);
@@ -181,8 +183,8 @@ static void drawHelperTestBody() {
     lcd.drawString(val, 464, y + 14);
   };
   const uint32_t now = millis();
-  if (htDir == HT_IDLE) snprintf(buf, sizeof(buf), "%s", htNote[0] ? htNote : htCan() ? "ready" : hkState != HK_ONLINE ? "the C6 is not linked" : "this C6 firmware has no audio test");
-  else snprintf(buf, sizeof(buf), "%s  %lu s left", htDir == HT_C6_TO_S3 ? "C6 > S3 running" : "S3 > C6 running", (unsigned long)(((int32_t)(htEndMs - now) + 999) / 1000));
+  if (htDir == HT_IDLE) snprintf(buf, sizeof(buf), "%s", htNote[0] ? htNote : htCan() ? tr("ready") : hkState != HK_ONLINE ? tr("the C6 is not linked") : tr("this C6 firmware has no audio test"));
+  else snprintf(buf, sizeof(buf), tr("%s  %lu s left"), htDir == HT_C6_TO_S3 ? "C6 > S3 running" : "S3 > C6 running", (unsigned long)(((int32_t)(htEndMs - now) + 999) / 1000));
   row(0, "STATE", buf, htDir != HT_IDLE ? (uint16_t)TFT_YELLOW : greenBright);
   row(1, "FORMAT", "16 kHz, 16 bit, 5 ms parts, 1000 Hz tone", green);
   // C6 > S3: bu kartın ölçtüğü
@@ -193,7 +195,7 @@ static void drawHelperTestBody() {
     row(2, "C6 > S3", buf, bad ? (uint16_t)TFT_YELLOW : greenBright);
     snprintf(buf, sizeof(buf), "longest gap %lu ms   buffer low %ld ms", (unsigned long)htRx.gapMaxMs, htRx.levelMin == 0x7FFFFFFF ? 0L : (long)(htRx.levelMin / 16));
     row(3, "", buf, TFT_WHITE);
-    snprintf(buf, sizeof(buf), "tone %lu Hz   peak %lu   speaker %s", (unsigned long)htRx.freq(), (unsigned long)htRx.peak, htPlay ? "on" : "off (SOUND is 0)");
+    snprintf(buf, sizeof(buf), "tone %lu Hz   peak %lu   speaker %s", (unsigned long)htRx.freq(), (unsigned long)htRx.peak, htPlay ? tr("on") : "off (SOUND is 0)");
     row(4, "", buf, TFT_WHITE);
   }
   // S3 > C6: C6'nın ölçtüğü
@@ -204,7 +206,7 @@ static void drawHelperTestBody() {
     row(5, "S3 > C6", buf, !htHaveC6 ? greenDim : bad ? (uint16_t)TFT_YELLOW : greenBright);
     snprintf(buf, sizeof(buf), "longest gap %lu ms   buffer low %lu ms", (unsigned long)htC6Gap, (unsigned long)(htC6Level / 16));
     row(6, "", buf, TFT_WHITE);
-    snprintf(buf, sizeof(buf), "tone %lu Hz   peak %lu   %s", (unsigned long)htC6Freq, (unsigned long)htC6Peak, htC6Done ? "final" : htHaveC6 ? "so far" : "waiting for the C6");
+    snprintf(buf, sizeof(buf), tr("tone %lu Hz   peak %lu   %s"), (unsigned long)htC6Freq, (unsigned long)htC6Peak, htC6Done ? tr("final") : htHaveC6 ? tr("so far") : tr("waiting for the C6"));
     row(7, "", buf, TFT_WHITE);
   }
   row(8, "READ IT", "lost / dropouts 0 and tone 1000 Hz = the link carries audio", green);
@@ -213,11 +215,11 @@ static void drawHelperTestBody() {
 }
 
 static void drawHelperTest() {
-  uiTitle("LINK AUDIO TEST");
+  uiTitle(tr("LINK AUDIO TEST"));
   drawHelperTestBody();
-  uiButton(HTB_BACK_X, MB_Y, HTB_BACK_W, MB_H, "BACK", false);
-  uiButton(HTB_RX_X, MB_Y, HTB_RX_W, MB_H, htDir == HT_C6_TO_S3 ? "STOP" : "C6 > S3", htDir == HT_C6_TO_S3);
-  uiButton(HTB_TX_X, MB_Y, HTB_TX_W, MB_H, htDir == HT_S3_TO_C6 ? "STOP" : "S3 > C6", htDir == HT_S3_TO_C6);
+  uiButton(HTB_BACK_X, MB_Y, HTB_BACK_W, MB_H, tr("BACK"), false);
+  uiButton(HTB_RX_X, MB_Y, HTB_RX_W, MB_H, htDir == HT_C6_TO_S3 ? tr("STOP") : "C6 > S3", htDir == HT_C6_TO_S3);
+  uiButton(HTB_TX_X, MB_Y, HTB_TX_W, MB_H, htDir == HT_S3_TO_C6 ? tr("STOP") : "S3 > C6", htDir == HT_S3_TO_C6);
 }
 
 static void helperTestTap(int x, int y) {

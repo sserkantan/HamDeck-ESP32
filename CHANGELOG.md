@@ -2,6 +2,15 @@
 
 Yeni sürümler üstte. Sürüm numarası cihazda HOME ekranının altında (ve HOME > SETTINGS > SYS INFO sayfasında) yazar.
 
+## 5.60.0
+Arayüz dili: İngilizce / Türkçe.
+- **Dil düğmesi:** HOME > SETTINGS > DISPLAY sayfasının sağ üst köşesinde (ENGLISH / TÜRKÇE). Seçim kalıcıdır; dokununca sayfa hemen yeni dilde çizilir. Varsayılan İngilizce'dir ve İngilizce ekranlar değişmedi.
+- **Türkçe harfler:** ç ğ ı İ ö ş ü ve büyükleri için yazı tipi eklendi (öbür harflerle aynı genişlikte).
+- **Çevrilenler:** menüler, kutular, düğmeler, başlıklar, ayar satırları, açıklama ve durum satırlarının çoğu (1423 metin). Sığmayan düğme / başlık / ayar yazısı kendiliğinden küçük boyda çizilir.
+- **Türkçe seçiliyken İngilizce kalanlar:** web paneli, klavye, ağdan gelen veriler (ülke, yer, röle, bant planı, DX yorumu) ve ayrıntı satırlarının bir bölümü. Sonraki sürümlerde sayfa sayfa tamamlanacak.
+- Çevirilerin kaynağı `dil/tr.txt`; `scripts/dil_uret.py` tabloyu üretir ve denetler (GitHub Actions her gönderimde çalıştırır).
+- Simülasyon: 2159 denetim geçti (14'ü yeni), iki koşu birebir aynı. Gerçek derleyiciyle derlendi (iç RAM 90 368 / 92 000). **Kartta denenmedi.**
+
 ## 5.59.6
 Hoparlördeki kesintilerin nedeni bulundu: bağlantı bayt bayt okunuyordu.
 - **Kartta ölçüldü (5.59.5):** dört sınamada I2S yazması ve ses parçası arası 45-243 ms'lik onlarca takılma gösterdi; yüksek öncelikli zamanlayıcı ve ana döngü hiç takılmadı. Yani çekirdek durmuyor, ses görevinin önüne başka bir görev geçiyor.

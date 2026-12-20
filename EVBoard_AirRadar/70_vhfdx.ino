@@ -547,27 +547,27 @@ static void drawVhfBody() {
     lcd.drawString(VHF_BAND_NAME[b], x + 10, 56);
     lcd.setTextDatum(top_right);
     lcd.setTextColor(col, TFT_BLACK);
-    lcd.drawString(vhfState != VHF_ONLINE && vhfCount == 0 ? "--" : lvl == 2 ? "OPEN" : lvl == 1 ? "ACTIVE" : "QUIET", x + 205, 56);
+    lcd.drawString(vhfState != VHF_ONLINE && vhfCount == 0 ? "--" : lvl == 2 ? tr("OPEN") : lvl == 1 ? tr("ACTIVE") : tr("QUIET"), x + 205, 56);
     lcd.setTextSize(1);
     lcd.setTextDatum(top_left);
     lcd.setTextColor(green, TFT_BLACK);
     snprintf(buf, sizeof(buf), "far (> %u km) in 15 min: %d", (unsigned)VHF_FAR_KM[b], vhfFarN[b]);
     lcd.drawString(buf, x + 10, 84);
     if (vhfFarN[b]) snprintf(buf, sizeof(buf), "longest %u km  %s", (unsigned)vhfFarMax[b], vhfPathGuess(b, vhfFarMax[b], false));
-    else snprintf(buf, sizeof(buf), "no long paths heard near you");
+    else snprintf(buf, sizeof(buf), tr("no long paths heard near you"));
     lcd.setTextColor(vhfFarN[b] ? (uint16_t)TFT_WHITE : greenDim, TFT_BLACK);
     lcd.drawString(buf, x + 10, 100);
     lcd.setTextColor(greenDim, TFT_BLACK);
-    lcd.drawString(b == 0 ? "Es season: May-Aug, also Dec" : "Es rare; tropo with high pressure", x + 10, 116);
+    lcd.drawString(b == 0 ? tr("Es season: May-Aug, also Dec") : tr("Es rare; tropo with high pressure"), x + 10, 116);
   }
   // Tropo göstergesi ve 72 saatlik çubuklar
   const float now = vhfTropoNow();
   lcd.setTextDatum(top_left);
   lcd.setTextSize(1);
   lcd.setTextColor(greenDim, TFT_BLACK);
-  lcd.drawString("TROPO INDEX (refractivity gradient, your location)", 20, 142);
+  lcd.drawString(tr("TROPO INDEX (refractivity gradient, your location)"), 20, 142);
   lcd.setTextSize(2);
-  if (now < 0) { lcd.setTextColor(greenDim, TFT_BLACK); lcd.drawString(vhfWxBusy ? "downloading..." : vhfWxHttp ? "no data" : "--", 20, 156); }
+  if (now < 0) { lcd.setTextColor(greenDim, TFT_BLACK); lcd.drawString(vhfWxBusy ? tr("downloading...") : vhfWxHttp ? tr("no data") : "--", 20, 156); }
   else {
     snprintf(buf, sizeof(buf), "%.1f %s", now, vhfTropoWord(now));
     lcd.setTextColor(vhfTropoColor(now), TFT_BLACK);
@@ -596,7 +596,7 @@ static void drawVhfBody() {
     }
     lcd.setTextDatum(top_right);
     lcd.setTextColor(greenDim, TFT_BLACK);
-    lcd.drawString("3 h steps, 72 h", 460, 142);
+    lcd.drawString(tr("3 h steps, 72 h"), 460, 142);
     const uint32_t slot = unix >= vhfWxT0 ? (unix - vhfWxT0) / 10800UL : 0;
     if (slot < (uint32_t)VHF_WX_N && vhfWxIdx[slot] != 255 && now >= 2.0f) { snprintf(buf, sizeof(buf), "layer from %d m above ground", (int)vhfWxBase[slot]); lcd.drawString(buf, 460, 160); }
   }
@@ -627,30 +627,30 @@ static void drawVhfBody() {
   }
   if (row == 0) {
     lcd.setTextColor(greenDim, TFT_BLACK);
-    lcd.drawString(vhfState == VHF_ONLINE ? "listening: no signals over 150 km to or from your area yet" : "signals heard in or from your area appear here", 20, 270);
+    lcd.drawString(vhfState == VHF_ONLINE ? tr("listening: no signals over 150 km to or from your area yet") : tr("signals heard in or from your area appear here"), 20, 270);
   }
   // Durum ve kaynak satırları
   lcd.setTextDatum(top_center);
   uint16_t color = green;
-  if (WiFi.status() != WL_CONNECTED)      { snprintf(buf, sizeof(buf), "PSK Reporter: needs WiFi"); color = greenDim; }
+  if (WiFi.status() != WL_CONNECTED)      { snprintf(buf, sizeof(buf), tr("PSK Reporter: needs WiFi")); color = greenDim; }
   else if (vhfState == VHF_ONLINE)        snprintf(buf, sizeof(buf), "PSK Reporter: live, %d squares around %s, %lu reports", vhfGridN, vhfGridN ? vhfGrids[vhfGridN / 2] : "?", (unsigned long)vhfMsgs);
-  else if (vhfState == VHF_FAILED)        { snprintf(buf, sizeof(buf), "PSK Reporter: no connection, retrying"); color = TFT_YELLOW; }
-  else                                    snprintf(buf, sizeof(buf), "PSK Reporter: connecting...");
+  else if (vhfState == VHF_FAILED)        { snprintf(buf, sizeof(buf), tr("PSK Reporter: no connection, retrying")); color = TFT_YELLOW; }
+  else                                    snprintf(buf, sizeof(buf), tr("PSK Reporter: connecting..."));
   lcd.setTextColor(color, TFT_BLACK);
   lcd.drawString(buf, 240, 364);
   lcd.setTextColor(greenDim, TFT_BLACK);
-  lcd.drawString("data: PSK Reporter (N1DQ), MQTT feed by M0LTE - weather: Open-Meteo.com", 240, 378);
-  lcd.drawString(vhfAlert ? "ALERT: sound when a band opens; stays connected in the background" : "rough guide only: the index is not a forecast map", 240, 390);
+  lcd.drawString(tr("data: PSK Reporter (N1DQ), MQTT feed by M0LTE - weather: Open-Meteo.com"), 240, 378);
+  lcd.drawString(vhfAlert ? tr("ALERT: sound when a band opens; stays connected in the background") : tr("rough guide only: the index is not a forecast map"), 240, 390);
 }
 
 static void drawVhfDx() {
-  uiTitle("VHF DX");
+  uiTitle(tr("VHF DX"));
   if (vhfSpots != nullptr) vhfRecompute(false);
   drawVhfBody();
   vhfDrawMs = millis();
-  uiButton(SP3_BACK_X, SATB_Y, SP3_W, SATB_H, vhfAlert ? "ALERT ON" : "ALERT OFF", vhfAlert != 0);
-  uiButton(SP3_DOP_X, SATB_Y, SP3_W, SATB_H, "UPDATE", vhfWxBusy);
-  uiButton(SP3_ALARM_X, SATB_Y, SP3_W, SATB_H, "BACK", false);
+  uiButton(SP3_BACK_X, SATB_Y, SP3_W, SATB_H, vhfAlert ? tr("ALERT ON") : tr("ALERT OFF"), vhfAlert != 0);
+  uiButton(SP3_DOP_X, SATB_Y, SP3_W, SATB_H, tr("UPDATE"), vhfWxBusy);
+  uiButton(SP3_ALARM_X, SATB_Y, SP3_W, SATB_H, tr("BACK"), false);
 }
 
 static void vhfTap(int x, int y) {

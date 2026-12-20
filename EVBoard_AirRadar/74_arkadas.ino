@@ -133,7 +133,7 @@ static void friendDistBrg(int k, char* out, size_t cap) {      // (kendi türüm
 static void friendAlertNow(int k) {
   FriendRec& f = friends[k];
   char where[32];
-  if (f.hasPos) friendDistBrg(k, where, sizeof(where)); else snprintf(where, sizeof(where), "no position");
+  if (f.hasPos) friendDistBrg(k, where, sizeof(where)); else snprintf(where, sizeof(where), tr("no position"));
   friendAlerts++;
   if (friendAlert == FRA_OFF) return;
   friendNew = k;
@@ -210,7 +210,7 @@ static bool friendMapNote(char* out, size_t cap) {
   if (friendNew < 0 || friendNew >= friendN) return false;
   const FriendRec& f = friends[friendNew];
   char w[32];
-  if (f.hasPos) friendDistBrg(friendNew, w, sizeof(w)); else snprintf(w, sizeof(w), "position not known");
+  if (f.hasPos) friendDistBrg(friendNew, w, sizeof(w)); else snprintf(w, sizeof(w), tr("position not known"));
   snprintf(out, cap, " FRIEND %s on the air: %s ", f.heardAs, w);
   return true;
 }
@@ -236,8 +236,8 @@ static bool friendTileHint(char* out, size_t cap) {
   const uint32_t unix = (uint32_t)time(nullptr);
   int on = 0;
   for (int i = 0; i < friendN; i++) if (friends[i].unix && unix - friends[i].unix <= FR_GAP_S) on++;
-  if (friendN == 0) snprintf(out, cap, "alert on a call sign");
-  else if (on) snprintf(out, cap, "%d of %d on the air", on, friendN);
+  if (friendN == 0) snprintf(out, cap, tr("alert on a call sign"));
+  else if (on) snprintf(out, cap, tr("%d of %d on the air"), on, friendN);
   else snprintf(out, cap, "%d watched%s", friendN, friendAlert == FRA_OFF ? ", alert off" : "");
   return on > 0;
 }
@@ -262,13 +262,13 @@ static void drawFriendRows() {
   lcd.setTextDatum(top_center);
   lcd.setTextSize(1);
   lcd.setTextColor(green, TFT_BLACK);
-  lcd.drawString("A sound when one of these is heard after 30 minutes of silence.", 240, 48);
+  lcd.drawString(tr("A sound when one of these is heard after 30 minutes of silence."), 240, 48);
   if (appMode != MODE_APRS && !bgAprs) {
     lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
-    lcd.drawString("Outside APRS mode only with APRS SETTINGS > STAY CONNECTED on.", 240, 61);
+    lcd.drawString(tr("Outside APRS mode only with APRS SETTINGS > STAY CONNECTED on."), 240, 61);
   } else {
     lcd.setTextColor(greenDim, TFT_BLACK);
-    lcd.drawString("TA1ABC = every SSID, TA1ABC-9 = only that one. Tap a row for the station.", 240, 61);
+    lcd.drawString(tr("TA1ABC = every SSID, TA1ABC-9 = only that one. Tap a row for the station."), 240, 61);
   }
   for (int r = 0; r < FR_MAX; r++) {
     const int y = FR_Y0 + r * FR_DY;
@@ -278,7 +278,7 @@ static void drawFriendRows() {
       if (r == friendN) {
         lcd.setTextSize(1);
         lcd.setTextColor(greenDim, TFT_BLACK);
-        lcd.drawString("+ tap to add a call sign", 26, y + 14);
+        lcd.drawString(tr("+ tap to add a call sign"), 26, y + 14);
       }
       continue;
     }
@@ -291,15 +291,15 @@ static void drawFriendRows() {
     lcd.setTextSize(1);
     if (!f.unix) {
       lcd.setTextColor(greenDim, TFT_BLACK);
-      lcd.drawString("not heard since power-on", 154, y + 14);
+      lcd.drawString(tr("not heard since power-on"), 154, y + 14);
     } else {
       axFmtAge(f.unix, a, sizeof(a));
-      if (f.hasPos) friendDistBrg(r, w, sizeof(w)); else snprintf(w, sizeof(w), "no position");
+      if (f.hasPos) friendDistBrg(r, w, sizeof(w)); else snprintf(w, sizeof(w), tr("no position"));
       lcd.setTextColor(on ? (uint16_t)TFT_CYAN : green, TFT_BLACK);
-      snprintf(buf, sizeof(buf), "%s   %s ago", w, a);
+      snprintf(buf, sizeof(buf), tr("%s   %s ago"), w, a);
       lcd.drawString(buf, 154, y + 7);
       lcd.setTextColor(greenDim, TFT_BLACK);
-      if (f.via == FR_VIA_RF)        snprintf(buf, sizeof(buf), "heard by this device (RF DECODER)");
+      if (f.via == FR_VIA_RF)        snprintf(buf, sizeof(buf), tr("heard by this device (RF DECODER)"));
       else if (f.via == FR_VIA_GATE) snprintf(buf, sizeof(buf), "radio, gate %s", f.gate);
       else                           snprintf(buf, sizeof(buf), "internet");
       if (strcasecmp(f.heardAs, f.call)) appendf(buf, sizeof(buf), "  as %s", f.heardAs);
@@ -317,12 +317,12 @@ static void drawFriendRows() {
 
 static void drawFriends() {
   if (!friendLoaded) friendLoad();
-  uiTitle("FRIEND ALERT");
+  uiTitle(tr("FRIEND ALERT"));
   drawFriendRows();
   static const char* const AL[3] = {"ALERT: OFF", "ALERT: SOUND", "ALERT: SILENT"};
-  uiButton(SP3_BACK_X, SATB_Y, FR_BACK_W, SATB_H, "BACK", false);
-  uiButton(FR_PROX_X, SATB_Y, FR_PROX_W, SATB_H, "PROXIMITY", false);      // yaklaşma alarmı (77_yakinlik.ino)
-  uiButton(FR_ALERT_X, SATB_Y, FR_ALERT_W, SATB_H, AL[friendAlert % 3], friendAlert != FRA_OFF);
+  uiButton(SP3_BACK_X, SATB_Y, FR_BACK_W, SATB_H, tr("BACK"), false);
+  uiButton(FR_PROX_X, SATB_Y, FR_PROX_W, SATB_H, tr("PROXIMITY"), false);      // yaklaşma alarmı (77_yakinlik.ino)
+  uiButton(FR_ALERT_X, SATB_Y, FR_ALERT_W, SATB_H, tr(AL[friendAlert % 3]), friendAlert != FRA_OFF);
 }
 
 // Saniyede bir: yeni duyulma olduysa (en çok 3 saniyede bir) ya da yarım dakikada bir yenile

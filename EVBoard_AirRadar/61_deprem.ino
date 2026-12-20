@@ -268,34 +268,34 @@ static void drawQuakeBody() {
     snprintf(buf, sizeof(buf), "%02d:%02d UTC  %s %s of you  depth %.0f km  %s", g.tm_hour, g.tm_min, d, compass16(bearingDeg(homeLat, homeLon, e.lat, e.lon)), e.depth, e.type);
     lcd.drawString(buf, 20, y + 20);
     const uint32_t ago = unix > e.unix ? unix - e.unix : 0;
-    if (ago >= 3600) snprintf(buf, sizeof(buf), "%luh %02lum ago", (unsigned long)(ago / 3600), (unsigned long)((ago % 3600) / 60));
-    else             snprintf(buf, sizeof(buf), "%lu min ago", (unsigned long)(ago / 60));
+    if (ago >= 3600) snprintf(buf, sizeof(buf), tr("%luh %02lum ago"), (unsigned long)(ago / 3600), (unsigned long)((ago % 3600) / 60));
+    else             snprintf(buf, sizeof(buf), tr("%lu min ago"), (unsigned long)(ago / 60));
     lcd.setTextDatum(top_right);
     lcd.setTextColor(ago <= QK_NEW_S ? (uint16_t)TFT_WHITE : green, TFT_BLACK);
     lcd.drawString(buf, 460, y + 20);
     lcd.drawFastHLine(20, y + 34, 440, greenDim);
   }
   if (qkN == 0) {
-    if (qkBusy)                uiCenterText("downloading...", 190, green);
-    else if (qkFetchedUnix && qkStale())  uiCenterText("the list is out of date", 190, TFT_YELLOW);     // 5.51.1: eski boş liste "deprem yok" demez
-    else if (qkFetchedUnix)    uiCenterText("no M3+ earthquake in the last 24 h", 190, green);
-    else if (qkHttp != 0)      uiCenterText("could not be downloaded", 190, green);
-    else                       uiCenterText("no list yet", 190, green);
+    if (qkBusy)                uiCenterText(tr("downloading..."), 190, green);
+    else if (qkFetchedUnix && qkStale())  uiCenterText(tr("the list is out of date"), 190, TFT_YELLOW);     // 5.51.1: eski boş liste "deprem yok" demez
+    else if (qkFetchedUnix)    uiCenterText(tr("no M3+ earthquake in the last 24 h"), 190, green);
+    else if (qkHttp != 0)      uiCenterText(tr("could not be downloaded"), 190, green);
+    else                       uiCenterText(tr("no list yet"), 190, green);
   }
   lcd.setTextSize(1);
   lcd.setTextDatum(top_center);
   uint16_t color = green;
-  if (qkBusy) snprintf(buf, sizeof(buf), "downloading...");
+  if (qkBusy) snprintf(buf, sizeof(buf), tr("downloading..."));
   else if (qkHttp != 0 && qkTriedUnix != 0) {
     snprintf(buf, sizeof(buf), "download failed (%d)%s", qkHttp, qkFetchedUnix ? "; showing the last list" : "");
     color = TFT_YELLOW;
   } else if (qkFetchedUnix != 0 && qkStale()) {         // 5.51.1: liste eski (çevrimdışı, DMR modu ya da uyarı kapalı)
     const uint32_t ageMin = (unix > qkFetchedUnix ? unix - qkFetchedUnix : 0) / 60;
-    if (ageMin >= 120) snprintf(buf, sizeof(buf), "NOT CURRENT: last updated %lu h ago - press UPDATE", (unsigned long)(ageMin / 60));
-    else               snprintf(buf, sizeof(buf), "NOT CURRENT: last updated %lu min ago - press UPDATE", (unsigned long)ageMin);
+    if (ageMin >= 120) snprintf(buf, sizeof(buf), tr("NOT CURRENT: last updated %lu h ago - press UPDATE"), (unsigned long)(ageMin / 60));
+    else               snprintf(buf, sizeof(buf), tr("NOT CURRENT: last updated %lu min ago - press UPDATE"), (unsigned long)ageMin);
     color = TFT_YELLOW;
   } else if (qkFetchedUnix != 0) {
-    snprintf(buf, sizeof(buf), "%d in 24 h (M3+), updated %lu min ago; not an early warning", qkN, (unsigned long)((unix > qkFetchedUnix ? unix - qkFetchedUnix : 0) / 60));
+    snprintf(buf, sizeof(buf), tr("%d in 24 h (M3+), updated %lu min ago; not an early warning"), qkN, (unsigned long)((unix > qkFetchedUnix ? unix - qkFetchedUnix : 0) / 60));
   } else buf[0] = 0;
   lcd.setTextColor(color, TFT_BLACK);
   lcd.drawString(buf, 240, 388);
@@ -303,17 +303,17 @@ static void drawQuakeBody() {
 
 static void drawQuakes() {
   qkLoad();
-  uiTitle("EARTHQUAKES");
+  uiTitle(tr("EARTHQUAKES"));
   lcd.setTextDatum(top_right);
   lcd.setTextSize(1);
   lcd.setTextColor(green, TFT_BLACK);
-  lcd.drawString("source: AFAD", 460, 30);
-  lcd.drawString("deprem.afad.gov.tr", 460, 42);
+  lcd.drawString(tr("source: AFAD"), 460, 30);
+  lcd.drawString(tr("deprem.afad.gov.tr"), 460, 42);
   drawQuakeBody();
-  uiButton(QKB_BACK_X, MB_Y, QKB_BACK_W, MB_H, "BACK", false);
-  uiButton(QKB_ALERT_X, MB_Y, QKB_ALERT_W, MB_H, qkOn ? "ALERT ON" : "ALERT OFF", qkOn != 0);
-  uiButton(QKB_EMG_X, MB_Y, QKB_EMG_W, MB_H, "EMERGENCY", false);
-  uiButton(QKB_UPD_X, MB_Y, QKB_UPD_W, MB_H, "UPDATE", qkBusy);
+  uiButton(QKB_BACK_X, MB_Y, QKB_BACK_W, MB_H, tr("BACK"), false);
+  uiButton(QKB_ALERT_X, MB_Y, QKB_ALERT_W, MB_H, qkOn ? tr("ALERT ON") : tr("ALERT OFF"), qkOn != 0);
+  uiButton(QKB_EMG_X, MB_Y, QKB_EMG_W, MB_H, tr("EMERGENCY"), false);
+  uiButton(QKB_UPD_X, MB_Y, QKB_UPD_W, MB_H, tr("UPDATE"), qkBusy);
 }
 
 static void quakeTap(int x, int y) {

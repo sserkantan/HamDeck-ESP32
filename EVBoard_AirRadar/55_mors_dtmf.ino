@@ -173,8 +173,8 @@ static void drawHamMorseRow(int row) {
   char v[28];
   const int y = MSE_Y0 + row * MSE_DY;
   if (row == MSE_IO) {
-    uiButton(SET_X, y, 215, MSE_H, "ENCODER >", false);
-    uiButton(SET_X + 225, y, 215, MSE_H, "DECODER >", false);
+    uiButton(SET_X, y, 215, MSE_H, tr("ENCODER >"), false);
+    uiButton(SET_X + 225, y, 215, MSE_H, tr("DECODER >"), false);
     return;
   }
   lcd.fillRect(SET_X, y, SET_W, MSE_H, TFT_BLACK);
@@ -183,7 +183,7 @@ static void drawHamMorseRow(int row) {
   lcd.setTextDatum(middle_left);
   lcd.setTextColor(greenBright, TFT_BLACK);
   if (row == MSE_KOCH) {
-    lcd.drawString("KOCH LEVEL", SET_X + 12, y + MSE_H / 2);
+    lcd.drawString(tr("KOCH LEVEL"), SET_X + 12, y + MSE_H / 2);
     lcd.drawRect(300, y + 2, 44, MSE_H - 4, greenBright);
     lcd.drawRect(416, y + 2, 42, MSE_H - 4, greenBright);
     lcd.setTextDatum(middle_center);
@@ -198,21 +198,21 @@ static void drawHamMorseRow(int row) {
   const char* label = "";
   switch (row) {
     case MSE_SPEED:   label = "CHAR SPEED"; snprintf(v, sizeof(v), "%d WPM", (int)MORSE_WPM[morseSpeedIdx]); break;
-    case MSE_FARN:    label = "FARNSWORTH"; { const int e = morseEffWpm(); if (e > 0) snprintf(v, sizeof(v), "%d WPM EFF", e); else snprintf(v, sizeof(v), "OFF"); } break;
+    case MSE_FARN:    label = "FARNSWORTH"; { const int e = morseEffWpm(); if (e > 0) snprintf(v, sizeof(v), "%d WPM EFF", e); else snprintf(v, sizeof(v), tr("OFF")); } break;
     case MSE_TONE:    label = "TONE";       snprintf(v, sizeof(v), "%d Hz", (int)MORSE_HZ[morseToneIdx]); break;
-    default:          label = "PRACTICE";   snprintf(v, sizeof(v), "%s", MORSE_CONTENT[morseContent]); break;
+    default:          label = "PRACTICE";   snprintf(v, sizeof(v), "%s", tr(MORSE_CONTENT[morseContent])); break;
   }
-  lcd.drawString(label, SET_X + 12, y + MSE_H / 2);
+  lcd.drawString(tr(label), SET_X + 12, y + MSE_H / 2);
   lcd.setTextDatum(middle_right);
   lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
   lcd.drawString(v, SET_X + SET_W - 12, y + MSE_H / 2);
 }
 
 static void drawHamMorseButtons() {
-  uiButton(MB_NEW_X, MB_Y, MB_NEW_W, MB_H, "NEW", morsePlaying);
-  uiButton(MB_REP_X, MB_Y, MB_REP_W, MB_H, "REPEAT", false);
-  uiButton(MB_SHOW_X, MB_Y, MB_SHOW_W, MB_H, morseShown ? "HIDE" : "SHOW", false);
-  uiButton(MB_BACK_X, MB_Y, MB_BACK_W, MB_H, "BACK", false);
+  uiButton(MB_NEW_X, MB_Y, MB_NEW_W, MB_H, tr("NEW"), morsePlaying);
+  uiButton(MB_REP_X, MB_Y, MB_REP_W, MB_H, tr("REPEAT"), false);
+  uiButton(MB_SHOW_X, MB_Y, MB_SHOW_W, MB_H, morseShown ? tr("HIDE") : tr("SHOW"), false);
+  uiButton(MB_BACK_X, MB_Y, MB_BACK_W, MB_H, tr("BACK"), false);
 }
 
 // Alıştırma alanı: gizliyken soru işaretleri, SHOW ile metin ve nokta-çizgi karşılığı
@@ -223,8 +223,8 @@ static void drawHamMorseText() {
   if (!morseText[0]) {
     lcd.setTextSize(2);
     lcd.setTextColor(green, TFT_BLACK);
-    lcd.drawString(sndVol == 0 ? "SOUND IS MUTED (SETTINGS > SOUND)" : "Tap NEW, listen, write it down,", 240, 326);
-    if (sndVol != 0) lcd.drawString("then tap SHOW to check.", 240, 354);
+    lcd.drawString(sndVol == 0 ? tr("SOUND IS MUTED (SETTINGS > SOUND)") : tr("Tap NEW, listen, write it down,"), 240, 326);
+    if (sndVol != 0) lcd.drawString(tr("then tap SHOW to check."), 240, 354);
     return;
   }
   size_t n = 0;
@@ -247,14 +247,14 @@ static void drawHamMorseText() {
   } else if (sndVol == 0) {
     lcd.setTextSize(1);
     lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
-    lcd.drawString("SOUND IS MUTED - set a volume under HOME > SETTINGS > SOUND", 240, 368);
+    lcd.drawString(tr("SOUND IS MUTED - set a volume under HOME > SETTINGS > SOUND"), 240, 368);
   }
 }
 
 static void drawHamMorse() {
   static bool loaded = false;
   if (!loaded) { loaded = true; morseLoad(); }
-  uiTitle("MORSE");
+  uiTitle(tr("MORSE"));
   for (int i = 0; i < MSE_ROWS; i++) drawHamMorseRow(i);
   drawHamMorseText();
   drawHamMorseButtons();
@@ -533,13 +533,13 @@ static void drawCwText() {
   }
   if (cwLen == 0) {
     lcd.setTextColor(green, TFT_BLACK);
-    lcd.drawString("Listening...", 24, 126);
-    lcd.drawString("Hold the microphone side of the", 24, 164);
-    lcd.drawString("board near the radio's speaker.", 24, 190);
-    lcd.drawString("Tone 450 - 1650 Hz, 8 - 40 WPM.", 24, 228);
-    lcd.drawString("Tune radio to peak yellow bar.", 24, 266);
-    lcd.drawString("The first letters may be wrong", 24, 294);
-    lcd.drawString("until the speed is learned.", 24, 320);
+    lcd.drawString(tr("Listening..."), 24, 126);
+    lcd.drawString(tr("Hold the microphone side of the"), 24, 164);
+    lcd.drawString(tr("board near the radio's speaker."), 24, 190);
+    lcd.drawString(tr("Tone 450 - 1650 Hz, 8 - 40 WPM."), 24, 228);
+    lcd.drawString(tr("Tune radio to peak yellow bar."), 24, 266);
+    lcd.drawString(tr("The first letters may be wrong"), 24, 294);
+    lcd.drawString(tr("until the speed is learned."), 24, 320);
     return;
   }
   lcd.setTextColor(TFT_WHITE, TFT_BLACK);
@@ -552,10 +552,10 @@ static void drawCwText() {
 static void drawCwButtons() {
   char g[12];
   snprintf(g, sizeof(g), "GAIN %d", (int)MIC_GAIN_DB[micGainIdx]);
-  uiButton(MB_NEW_X, CWB_Y, MB_NEW_W, CWB_H, "TEST", morsePlaying);
+  uiButton(MB_NEW_X, CWB_Y, MB_NEW_W, CWB_H, tr("TEST"), morsePlaying);
   uiButton(MB_REP_X, CWB_Y, MB_REP_W, CWB_H, g, false);
-  uiButton(MB_SHOW_X, CWB_Y, MB_SHOW_W, CWB_H, "CLEAR", false);
-  uiButton(MB_BACK_X, CWB_Y, MB_BACK_W, CWB_H, "BACK", false);
+  uiButton(MB_SHOW_X, CWB_Y, MB_SHOW_W, CWB_H, tr("CLEAR"), false);
+  uiButton(MB_BACK_X, CWB_Y, MB_BACK_W, CWB_H, tr("BACK"), false);
 }
 
 static void drawHamCwRx() {
@@ -567,7 +567,7 @@ static void drawHamCwRx() {
     micGainIdx = prefs.getUChar("mgain", 2) % MIC_GAINS;
     prefs.end();
   }
-  uiTitle("MORSE DECODER");
+  uiTitle(tr("MORSE DECODER"));
   if (micInit() && !micOn) {                            // dinlemeye başla: eski bölümler ve süzgeç durumu sıfırlanır
     cwReset();
     micStart();
@@ -577,12 +577,12 @@ static void drawHamCwRx() {
   lcd.setTextColor(greenDim, TFT_BLACK);
   lcd.drawString("450", 20, 96);
   lcd.setTextDatum(top_center);
-  lcd.drawString("1050 Hz", 136, 96);
+  lcd.drawString(tr("1050 Hz"), 136, 96);
   lcd.setTextDatum(top_right);
   lcd.drawString("1650", 252, 96);
   lcd.drawRect(10, 110, 460, 270, greenDim);
   lcd.setTextDatum(top_center);
-  lcd.drawString("* = not recognised - GAIN: dB - TEST: CQ TEST", 240, 386);
+  lcd.drawString(tr("* = not recognised - GAIN: dB - TEST: CQ TEST"), 240, 386);
   drawCwMeter();
   drawCwText();
   drawCwButtons();
@@ -649,8 +649,8 @@ static void drawDtmfLines() {
   lcd.setTextDatum(top_left);
   lcd.setTextSize(1);
   lcd.setTextColor(greenDim, TFT_BLACK);
-  lcd.drawString("HEARD", 20, 56);
-  lcd.drawString("SENT", 20, 104);
+  lcd.drawString(tr("HEARD"), 20, 56);
+  lcd.drawString(tr("SENT"), 20, 104);
   lcd.setTextSize(3);
   lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
   lcd.drawString(dtmfRx[0] ? dtmfRx + (strlen(dtmfRx) > 20 ? strlen(dtmfRx) - 20 : 0) : "-", 64, 60);
@@ -668,10 +668,10 @@ static void drawDtmfMeter() {
 
 static void drawDtmfButtons() {
   char buf[16];
-  uiButton(SP3_BACK_X, SATB_Y, SP3_W, SATB_H, "BACK", false);
+  uiButton(SP3_BACK_X, SATB_Y, SP3_W, SATB_H, tr("BACK"), false);
   snprintf(buf, sizeof(buf), "GAIN %u dB", (unsigned)MIC_GAIN_DB[micGainIdx]);
   uiButton(SP3_DOP_X, SATB_Y, SP3_W, SATB_H, buf, false);
-  uiButton(SP3_ALARM_X, SATB_Y, SP3_W, SATB_H, "CLEAR", false);
+  uiButton(SP3_ALARM_X, SATB_Y, SP3_W, SATB_H, tr("CLEAR"), false);
 }
 
 static void drawHamDtmf() {
@@ -683,7 +683,7 @@ static void drawHamDtmf() {
     micGainIdx = prefs.getUChar("mgain", 2) % MIC_GAINS;
     prefs.end();
   }
-  uiTitle("DTMF");
+  uiTitle(tr("DTMF"));
   dtmfReset();
   dtmfOn = true;
   if (micInit() && !micOn) micStart();
@@ -691,7 +691,7 @@ static void drawHamDtmf() {
   lcd.setTextDatum(top_center);
   lcd.setTextSize(1);
   lcd.setTextColor(greenDim, TFT_BLACK);
-  lcd.drawString(micReady ? "keys play the tone on the speaker - the microphone decodes tones it hears" : micStatus, 240, 144);
+  lcd.drawString(micReady ? tr("keys play the tone on the speaker - the microphone decodes tones it hears") : micStatus, 240, 144);
   for (int r = 0; r < 4; r++)
     for (int c = 0; c < 4; c++) {
       char k[2] = {DTMF_KEYS[r][c], 0};

@@ -512,7 +512,7 @@ static void drawNetsBody() {
     buf[55] = 0;
     lcd.drawString(buf, 20, y + 20);
     ctSpan(secs, a, sizeof(a));
-    if (s == 1) snprintf(buf, sizeof(buf), "NOW, %s left", a);
+    if (s == 1) snprintf(buf, sizeof(buf), tr("NOW, %s left"), a);
     else        snprintf(buf, sizeof(buf), "in %s", a);
     lcd.setTextDatum(top_right);
     lcd.setTextColor(s == 1 ? (uint16_t)TFT_YELLOW : (uint16_t)TFT_WHITE, TFT_BLACK);
@@ -520,18 +520,18 @@ static void drawNetsBody() {
     lcd.drawFastHLine(20, y + 36, 440, greenDim);
   }
   if (ntShownN == 0) {
-    if (ntBusy)                  uiCenterText("downloading...", 200, green);
-    else if (ntHttp != 0)        uiCenterText("could not be downloaded", 200, green);
-    else                         uiCenterText("no list yet", 200, green);
+    if (ntBusy)                  uiCenterText(tr("downloading..."), 200, green);
+    else if (ntHttp != 0)        uiCenterText(tr("could not be downloaded"), 200, green);
+    else                         uiCenterText(tr("no list yet"), 200, green);
   }
   lcd.setTextSize(1);
   lcd.setTextDatum(top_center);
   uint16_t color = green;
-  if (ntBusy) snprintf(buf, sizeof(buf), "downloading...");
+  if (ntBusy) snprintf(buf, sizeof(buf), tr("downloading..."));
   else if (ntHttp != 0 && ntTriedUnix != 0) {
     snprintf(buf, sizeof(buf), "download failed (%d)%s", ntHttp, ntFetchedUnix ? "; showing the last list" : "");
     color = TFT_YELLOW;
-  } else if (ntFetchedUnix != 0) snprintf(buf, sizeof(buf), "%d nets; times are Turkey time; check with the organiser before you call", ntShownN);
+  } else if (ntFetchedUnix != 0) snprintf(buf, sizeof(buf), tr("%d nets; times are Turkey time; check with the organiser before you call"), ntShownN);
   else buf[0] = 0;
   lcd.setTextColor(color, TFT_BLACK);
   lcd.drawString(buf, 240, 386);
@@ -715,8 +715,8 @@ static void drawSwlBody() {
     buf[52] = 0;                                        // (sağdaki durum yazısına değmesin)
     lcd.drawString(buf, 20, y + 20);
     ctSpan(secs, a, sizeof(a));
-    if (!good)       snprintf(buf, sizeof(buf), "old season");
-    else if (s == 1) snprintf(buf, sizeof(buf), "ON AIR, %s left", a);
+    if (!good)       snprintf(buf, sizeof(buf), tr("old season"));
+    else if (s == 1) snprintf(buf, sizeof(buf), tr("ON AIR, %s left"), a);
     else             snprintf(buf, sizeof(buf), "in %s", a);
     lcd.setTextDatum(top_right);
     lcd.setTextColor(!good ? greenDim : s == 1 ? (uint16_t)TFT_YELLOW : (uint16_t)TFT_WHITE, TFT_BLACK);
@@ -724,21 +724,21 @@ static void drawSwlBody() {
     lcd.drawFastHLine(20, y + 36, 440, greenDim);
   }
   if (swShownN == 0) {
-    if (swBusy)                  uiCenterText("downloading...", 200, green);
-    else if (swHttp != 0)        uiCenterText("could not be downloaded", 200, green);
-    else                         uiCenterText("no list yet", 200, green);
+    if (swBusy)                  uiCenterText(tr("downloading..."), 200, green);
+    else if (swHttp != 0)        uiCenterText(tr("could not be downloaded"), 200, green);
+    else                         uiCenterText(tr("no list yet"), 200, green);
   }
   lcd.setTextSize(1);
   lcd.setTextDatum(top_center);
   uint16_t color = green;
-  if (swBusy) snprintf(buf, sizeof(buf), "downloading...");
+  if (swBusy) snprintf(buf, sizeof(buf), tr("downloading..."));
   else if (swHttp != 0 && swTriedUnix != 0) {
     snprintf(buf, sizeof(buf), "download failed (%d)%s", swHttp, swFetchedUnix ? "; showing the last list" : "");
     color = TFT_YELLOW;
   } else if (expired) {
-    snprintf(buf, sizeof(buf), "the schedule season has changed: rows marked old may be wrong");
+    snprintf(buf, sizeof(buf), tr("the schedule season has changed: rows marked old may be wrong"));
     color = TFT_YELLOW;
-  } else if (swFetchedUnix != 0) snprintf(buf, sizeof(buf), "%d broadcasts; schedules change at the end of March and October", swShownN);
+  } else if (swFetchedUnix != 0) snprintf(buf, sizeof(buf), tr("%d broadcasts; schedules change at the end of March and October"), swShownN);
   else buf[0] = 0;
   lcd.setTextColor(color, TFT_BLACK);
   lcd.drawString(buf, 240, 386);
@@ -807,7 +807,7 @@ static void drawContestBody() {
     else         snprintf(buf, sizeof(buf), "%s - %s UTC", a, b);
     lcd.drawString(buf, 20, y + 20);
     ctSpan(until > unix ? until - unix : 0, a, sizeof(a));
-    if (s == 1) snprintf(buf, sizeof(buf), "NOW, %s left", a);
+    if (s == 1) snprintf(buf, sizeof(buf), tr("NOW, %s left"), a);
     else        snprintf(buf, sizeof(buf), "in %s", a);
     lcd.setTextDatum(top_right);
     lcd.setTextColor(s == 1 ? (uint16_t)TFT_YELLOW : (uint16_t)TFT_WHITE, TFT_BLACK);
@@ -816,46 +816,46 @@ static void drawContestBody() {
   }
   lcd.setTextDatum(top_center);
   if (ctShownN == 0) {
-    if (!CONTEST_RSS_ALLOWED)       uiCenterText("the contest calendar is switched off in this build", 200, green);
-    else if (ctBusy)                uiCenterText("downloading...", 200, green);
-    else if (ctFetchedUnix != 0)    uiCenterText("no contests in the next days", 200, green);
-    else if (ctHttp != 0)           uiCenterText("could not be downloaded", 200, green);
-    else                            uiCenterText("no list yet", 200, green);
+    if (!CONTEST_RSS_ALLOWED)       uiCenterText(tr("the contest calendar is switched off in this build"), 200, green);
+    else if (ctBusy)                uiCenterText(tr("downloading..."), 200, green);
+    else if (ctFetchedUnix != 0)    uiCenterText(tr("no contests in the next days"), 200, green);
+    else if (ctHttp != 0)           uiCenterText(tr("could not be downloaded"), 200, green);
+    else                            uiCenterText(tr("no list yet"), 200, green);
   }
   // durum ve kaynak
   lcd.setTextSize(1);
   lcd.setTextDatum(top_center);
   uint16_t color = green;
-  if (ctBusy) snprintf(buf, sizeof(buf), "downloading...");
+  if (ctBusy) snprintf(buf, sizeof(buf), tr("downloading..."));
   else if (ctHttp != 0 && ctTriedUnix != 0) {
     snprintf(buf, sizeof(buf), "download failed (%d)%s", ctHttp, ctFetchedUnix ? "; showing the last list" : "");
     color = TFT_YELLOW;
   } else if (ctFetchedUnix != 0 && unix >= ctFetchedUnix) {
     const uint32_t ago = unix - ctFetchedUnix;
     ctSpan(ago, a, sizeof(a));
-    snprintf(buf, sizeof(buf), "%d contests, updated %s ago; times are UTC", ctShownN, a);
+    snprintf(buf, sizeof(buf), tr("%d contests, updated %s ago; times are UTC"), ctShownN, a);
   } else buf[0] = 0;
   lcd.setTextColor(color, TFT_BLACK);
   lcd.drawString(buf, 240, 386);
 }
 
 static void drawContests() {
-  uiTitle("ON AIR");
+  uiTitle(tr("ON AIR"));
   { static const char* const TAB[3] = {"NETS", "CONTESTS", "SWL"};
-    for (int t = 0; t < 3; t++) uiButton(CTT_X[t], CTT_Y, CTT_W, CTT_H, TAB[t], CTT_VIEW[t] == ctView); }
+    for (int t = 0; t < 3; t++) uiButton(CTT_X[t], CTT_Y, CTT_W, CTT_H, tr(TAB[t]), CTT_VIEW[t] == ctView); }
   lcd.setTextDatum(top_right);
   lcd.setTextSize(1);
   lcd.setTextColor(green, TFT_BLACK);
-  if (ctView != 2) lcd.drawString(ctView ? "compiled from ta73.com.tr" : "WA7BNM Contest Calendar", 460, 30);
-  lcd.drawString(ctView == 2 ? "from TRT's table: Code/yayinlar.csv" : ctView ? "list: Code/cevrimler.csv" : "www.contestcalendar.com", 460, 42);
+  if (ctView != 2) lcd.drawString(ctView ? tr("compiled from ta73.com.tr") : tr("WA7BNM Contest Calendar"), 460, 30);
+  lcd.drawString(ctView == 2 ? tr("from TRT's table: Code/yayinlar.csv") : ctView ? tr("list: Code/cevrimler.csv") : tr("www.contestcalendar.com"), 460, 42);
   if (ctView == 2) drawSwlBody();
   else if (ctView) drawNetsBody();
   else drawContestBody();
   char pg[16];
-  snprintf(pg, sizeof(pg), "PAGE %d/%d", ctPage + 1, ctView == 2 ? swPages() : ctView ? ntPages() : ctPages());
-  uiButton(CTB_BACK_X, MB_Y, CTB_BACK_W, MB_H, "BACK", false);
+  snprintf(pg, sizeof(pg), tr("PAGE %d/%d"), ctPage + 1, ctView == 2 ? swPages() : ctView ? ntPages() : ctPages());
+  uiButton(CTB_BACK_X, MB_Y, CTB_BACK_W, MB_H, tr("BACK"), false);
   uiButton(CTB_PAGE_X, MB_Y, CTB_PAGE_W, MB_H, pg, false);
-  uiButton(CTB_UPD_X, MB_Y, CTB_UPD_W, MB_H, "UPDATE", ctView == 2 ? swBusy : ctView ? ntBusy : ctBusy);
+  uiButton(CTB_UPD_X, MB_Y, CTB_UPD_W, MB_H, tr("UPDATE"), ctView == 2 ? swBusy : ctView ? ntBusy : ctBusy);
 }
 
 // HAM RADIO menüsündeki CONTESTS düğmesi (ana dosya bu sekmenin değişkenlerini göremez: işlevle açar)

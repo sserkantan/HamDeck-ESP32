@@ -420,8 +420,8 @@ static void axFmtAge(uint32_t t, char* out, size_t cap) {
 static void aprsNetTileHint(char* out, size_t cap) {
   int farN, longest;
   const int n = rfLinksStats(farN, longest);
-  if (n == 0) snprintf(out, cap, "links, digis, freqs");
-  else snprintf(out, cap, "%d links, max %u km", n, (unsigned)rfl[longest].km);
+  if (n == 0) snprintf(out, cap, tr("links, digis, freqs"));
+  else snprintf(out, cap, tr("%d links, max %u km"), n, (unsigned)rfl[longest].km);
 }
 
 // ---------- Harita eklemeleri (drawAprsScreen'den) ----------
@@ -523,6 +523,7 @@ static bool aprsXStationTap(int x, int y) {
 
 // ---------- Sayfalar ----------
 static void axEmpty(const char* big, const char* l1, const char* l2) {
+  big = tr(big); l1 = tr(l1); l2 = tr(l2);   // v5.60: language
   lcd.setTextDatum(top_center);
   lcd.setTextSize(2);
   lcd.setTextColor(greenDim, TFT_BLACK);
@@ -541,24 +542,24 @@ static void drawAxHub() {
   char h[32];
   const uint32_t unix = (uint32_t)time(nullptr);
   rfLinksTileHint(h, sizeof(h));
-  tileBox(0, HAM_Y0, TI_LINK, "RF LINKS", h, green, false);
+  tileBox(0, HAM_Y0, TI_LINK, tr("RF LINKS"), h, green, false);
   int act = 0, sil = 0;
   if (ax) for (int k = 0; k < ax->digiN; k++) { if (unix - ax->digi[k].last <= 3600) act++; else if (unix - ax->digi[k].last <= 86400 && ax->digi[k].total >= 5) sil++; }
-  if (act + sil == 0) snprintf(h, sizeof(h), "relays and gates"); else if (sil) snprintf(h, sizeof(h), "%d active, %d silent", act, sil); else snprintf(h, sizeof(h), "%d active", act);
-  tileBox(1, HAM_Y0, TI_VHF, "DIGIPEATERS", h, sil ? (uint16_t)TFT_YELLOW : green, false);
+  if (act + sil == 0) snprintf(h, sizeof(h), tr("relays and gates")); else if (sil) snprintf(h, sizeof(h), tr("%d active, %d silent"), act, sil); else snprintf(h, sizeof(h), tr("%d active"), act);
+  tileBox(1, HAM_Y0, TI_VHF, tr("DIGIPEATERS"), h, sil ? (uint16_t)TFT_YELLOW : green, false);
   if (ax && ax->mineN) { char a[10]; axFmtAge(ax->mine[ax->mineN - 1].unix, a, sizeof(a)); snprintf(h, sizeof(h), "last %s ago, %d hop%s", a, ax->mine[ax->mineN - 1].hops, ax->mine[ax->mineN - 1].hops == 1 ? "" : "s"); }
-  else snprintf(h, sizeof(h), "path of my packets");
-  tileBox(2, HAM_Y0, TI_CALL, "MY PACKETS", h, green, false);
+  else snprintf(h, sizeof(h), tr("path of my packets"));
+  tileBox(2, HAM_Y0, TI_CALL, tr("MY PACKETS"), h, green, false);
   int fn = 0;
   if (ax) for (int i = 0; i < ax->infoN; i++) if (ax->info[i].freqKHz) fn++;
-  if (fn) snprintf(h, sizeof(h), "%d heard", fn); else snprintf(h, sizeof(h), "repeaters, QRV");
-  tileBox(3, HAM_Y0, TI_WAVE, "FREQUENCIES", h, green, false);
+  if (fn) snprintf(h, sizeof(h), tr("%d heard"), fn); else snprintf(h, sizeof(h), tr("repeaters, QRV"));
+  tileBox(3, HAM_Y0, TI_WAVE, tr("FREQUENCIES"), h, green, false);
   if (ax && ax->blnN) snprintf(h, sizeof(h), "%d bulletin%s", ax->blnN, ax->blnN == 1 ? "" : "s"); else snprintf(h, sizeof(h), "announcements");
-  tileBox(4, HAM_Y0, TI_MAIL, "BULLETINS", h, (ax && ax->blnN) ? (uint16_t)TFT_YELLOW : green, false);
-  if (ax && ax->tlmN) snprintf(h, sizeof(h), "%d station%s", ax->tlmN, ax->tlmN == 1 ? "" : "s"); else snprintf(h, sizeof(h), "voltage, temperature");
-  tileBox(5, HAM_Y0, TI_LIST, "TELEMETRY", h, green, false);
+  tileBox(4, HAM_Y0, TI_MAIL, tr("BULLETINS"), h, (ax && ax->blnN) ? (uint16_t)TFT_YELLOW : green, false);
+  if (ax && ax->tlmN) snprintf(h, sizeof(h), "%d station%s", ax->tlmN, ax->tlmN == 1 ? "" : "s"); else snprintf(h, sizeof(h), tr("voltage, temperature"));
+  tileBox(5, HAM_Y0, TI_LIST, tr("TELEMETRY"), h, green, false);
   { const bool fr = friendTileHint(h, sizeof(h)); char p[32]; const bool px = pxTileHint(p, sizeof(p));       // 5.49: FRIENDS ve PROXIMITY tek kutu
-    tileBox(6, HAM_Y0, TI_SOUND, "ALERTS", (px && !fr) ? p : h, (fr || px) ? (uint16_t)TFT_CYAN : green, false); }   // (74_arkadas.ino, 77_yakinlik.ino)
+    tileBox(6, HAM_Y0, TI_SOUND, tr("ALERTS"), (px && !fr) ? p : h, (fr || px) ? (uint16_t)TFT_CYAN : green, false); }   // (74_arkadas.ino, 77_yakinlik.ino)
   tileBox(7, HAM_Y0, -1, "", "", green, false);
 }
 
@@ -582,12 +583,12 @@ static void drawAxDigi() {
   lcd.setTextSize(1);
   lcd.setTextColor(green, TFT_BLACK);
   if (tot > 0) snprintf(buf, sizeof(buf), "last hour: %ld radio packets - no relay %ld%%, 1 relay %ld%%, 2: %ld%%, 3+: %ld%%", tot, hop[0] * 100 / tot, hop[1] * 100 / tot, hop[2] * 100 / tot, hop[3] * 100 / tot);
-  else snprintf(buf, sizeof(buf), "no packets by radio in the last hour");
+  else snprintf(buf, sizeof(buf), tr("no packets by radio in the last hour"));
   lcd.drawString(buf, 240, 46);
   lcd.setTextColor(greenDim, TFT_BLACK);
-  lcd.drawString("HEARS: stations it received directly. Tap a row for its links.", 240, 60);
+  lcd.drawString(tr("HEARS: stations it received directly. Tap a row for its links."), 240, 60);
   lcd.setTextDatum(top_left);
-  lcd.drawString("STATION    ROLE        HEARS   PKTS/h   LONGEST    LAST HEARD", 20, 78);
+  lcd.drawString(tr("STATION    ROLE        HEARS   PKTS/h   LONGEST    LAST HEARD"), 20, 78);
   for (int r = 0; r < AX_ROWS && r < axShown; r++) {
     const AxDigi& d = ax->digi[axOrder[r]];
     const int y = AX_Y0 + r * AX_DY;
@@ -647,11 +648,11 @@ static void drawAxFreq() {
   lcd.setTextDatum(top_center);
   lcd.setTextSize(1);
   lcd.setTextColor(green, TFT_BLACK);
-  snprintf(buf, sizeof(buf), "%d frequencies announced on APRS, nearest first. Tap a row for the station.", axShown);
+  snprintf(buf, sizeof(buf), tr("%d frequencies announced on APRS, nearest first. Tap a row for the station."), axShown);
   lcd.drawString(buf, 240, 50);
   lcd.setTextDatum(top_left);
   lcd.setTextColor(greenDim, TFT_BLACK);
-  lcd.drawString("NAME       FREQUENCY  SHIFT  TONE        DISTANCE   BEARING    HEARD", 20, 78);
+  lcd.drawString(tr("NAME       FREQUENCY  SHIFT  TONE        DISTANCE   BEARING    HEARD"), 20, 78);
   for (int r = 0; r < AX_ROWS && r < axShown; r++) {
     const int i = axOrder[r];
     const int y = AX_Y0 + r * AX_DY;
@@ -686,11 +687,11 @@ static void drawAxBln() {
     axFmtAge(b.unix, a, sizeof(a));
     lcd.setTextDatum(top_left);
     lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
-    snprintf(buf, sizeof(buf), "%s  from %s", b.id, b.from);
+    snprintf(buf, sizeof(buf), tr("%s  from %s"), b.id, b.from);
     lcd.drawString(buf, 20, y);
     lcd.setTextDatum(top_right);
     lcd.setTextColor(greenDim, TFT_BLACK);
-    snprintf(buf, sizeof(buf), "%s ago", a);
+    snprintf(buf, sizeof(buf), tr("%s ago"), a);
     lcd.drawString(buf, 460, y);
     lcd.setTextDatum(top_left);
     lcd.setTextSize(2);
@@ -710,7 +711,7 @@ static void drawAxTlmList() {
   lcd.setTextDatum(top_center);
   lcd.setTextSize(1);
   lcd.setTextColor(green, TFT_BLACK);
-  lcd.drawString("stations sending telemetry. Tap a row for all channels and their history.", 240, 50);
+  lcd.drawString(tr("stations sending telemetry. Tap a row for all channels and their history."), 240, 50);
   lcd.setTextDatum(top_left);
   for (int r = 0; r < ax->tlmN && r < AX_ROWS; r++) {
     const AxTlm& m = ax->tlm[r];
@@ -722,11 +723,11 @@ static void drawAxTlmList() {
     for (int c = 0; c < m.n && c < 2; c++) appendf(buf, sizeof(buf), "%s%.1f%s", c ? " " : "", axTlmValue(r, c, m.a[c]), m.unit[c]);
     buf[18] = 0;
     lcd.setTextColor(m.n ? (uint16_t)TFT_CYAN : greenDim, TFT_BLACK);
-    lcd.drawString(m.n ? buf : "(waiting)", 142, y);
+    lcd.drawString(m.n ? buf : tr("(waiting)"), 142, y);
     lcd.setTextSize(1);
     lcd.setTextDatum(top_right);
     lcd.setTextColor(greenDim, TFT_BLACK);
-    if (m.unix > 1) { axFmtAge(m.unix, a, sizeof(a)); snprintf(buf, sizeof(buf), "%s ago", a); lcd.drawString(buf, 460, y + 4); }
+    if (m.unix > 1) { axFmtAge(m.unix, a, sizeof(a)); snprintf(buf, sizeof(buf), tr("%s ago"), a); lcd.drawString(buf, 460, y + 4); }
     lcd.setTextDatum(top_left);
   }
 }
@@ -739,14 +740,14 @@ static void drawAxTlm() {
   lcd.setTextDatum(top_center);
   lcd.setTextColor(green, TFT_BLACK);
   if (m.unix > 1) { axFmtAge(m.unix, a, sizeof(a)); snprintf(buf, sizeof(buf), "packet #%u, %s ago - %s", (unsigned)m.seq, a, m.hasEq ? "scaled with the station's own formula" : "raw values (the station has not sent its scaling yet)"); }
-  else snprintf(buf, sizeof(buf), "names received, waiting for the first measurement");
+  else snprintf(buf, sizeof(buf), tr("names received, waiting for the first measurement"));
   lcd.drawString(buf, 240, 50);
   for (int c = 0; c < 5; c++) {
     const int y = 72 + c * 56;
     lcd.setTextDatum(top_left);
     lcd.setTextSize(1);
     lcd.setTextColor(greenDim, TFT_BLACK);
-    snprintf(buf, sizeof(buf), "%d  %s", c + 1, m.parm[c][0] ? m.parm[c] : "(no name)");
+    snprintf(buf, sizeof(buf), "%d  %s", c + 1, m.parm[c][0] ? m.parm[c] : tr("(no name)"));
     lcd.drawString(buf, 20, y);
     lcd.drawRect(230, y, 230, 48, greenDark);
     if (c >= m.n) continue;
@@ -797,17 +798,17 @@ static void drawAprsNetBody() {
 static void drawAprsNet() {
   char t[32];
   switch (axView) {
-    case AXV_HUB:     snprintf(t, sizeof(t), "APRS NETWORK"); break;
-    case AXV_DIGI:    snprintf(t, sizeof(t), "DIGIPEATERS AND GATES"); break;
-    case AXV_MINE:    snprintf(t, sizeof(t), "MY PACKETS"); break;
-    case AXV_FREQ:    snprintf(t, sizeof(t), "APRS FREQUENCIES"); break;
-    case AXV_BLN:     snprintf(t, sizeof(t), "BULLETINS"); break;
-    case AXV_TLMLIST: snprintf(t, sizeof(t), "TELEMETRY"); break;
-    default:          snprintf(t, sizeof(t), "%s TELEMETRY", (ax && axSel >= 0 && axSel < ax->tlmN) ? ax->tlm[axSel].name : ""); break;
+    case AXV_HUB:     snprintf(t, sizeof(t), tr("APRS NETWORK")); break;
+    case AXV_DIGI:    snprintf(t, sizeof(t), tr("DIGIPEATERS AND GATES")); break;
+    case AXV_MINE:    snprintf(t, sizeof(t), tr("MY PACKETS")); break;
+    case AXV_FREQ:    snprintf(t, sizeof(t), tr("APRS FREQUENCIES")); break;
+    case AXV_BLN:     snprintf(t, sizeof(t), tr("BULLETINS")); break;
+    case AXV_TLMLIST: snprintf(t, sizeof(t), tr("TELEMETRY")); break;
+    default:          snprintf(t, sizeof(t), tr("%s TELEMETRY"), (ax && axSel >= 0 && axSel < ax->tlmN) ? ax->tlm[axSel].name : ""); break;
   }
   uiTitle(t);
   drawAprsNetBody();
-  uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, "BACK", false);
+  uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, tr("BACK"), false);
 }
 
 // Saniyede bir: yeni veri geldiyse (en çok 4 saniyede bir) ya da yarım dakikada bir yenile

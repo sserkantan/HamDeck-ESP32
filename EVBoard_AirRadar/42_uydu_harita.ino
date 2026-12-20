@@ -171,7 +171,7 @@ static void drawSatMapBody() {
     lcd.setTextDatum(middle_center);
     lcd.setTextSize(2);
     lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
-    lcd.drawString(tm < 1700000000UL ? "WAITING FOR TIME SYNC" : "no orbit data for this satellite", SM_X + WORLD_W / 2, SM_Y + WORLD_H / 2);
+    lcd.drawString(tm < 1700000000UL ? tr("WAITING FOR TIME SYNC") : tr("no orbit data for this satellite"), SM_X + WORLD_W / 2, SM_Y + WORLD_H / 2);
     return;
   }
   worldMapBase(SM_X, SM_Y, (double)tm);
@@ -207,7 +207,7 @@ static void drawSatMapBody() {
   lcd.setTextSize(2);
   lcd.setTextColor(k.elDeg > 0.0 ? (uint16_t)TFT_YELLOW : (uint16_t)TFT_WHITE, TFT_BLACK);
   satMapClock(a, sizeof(a), tm, true);
-  snprintf(buf, sizeof(buf), "%s %s  %.1f%c %.1f%c", satMapPeak ? "PEAK" : "NOW", a, fabs(k.subLatDeg), k.subLatDeg >= 0 ? 'N' : 'S', fabs(k.subLonDeg), k.subLonDeg >= 0 ? 'E' : 'W');
+  snprintf(buf, sizeof(buf), "%s %s  %.1f%c %.1f%c", satMapPeak ? tr("PEAK") : tr("NOW"), a, fabs(k.subLatDeg), k.subLatDeg >= 0 ? 'N' : 'S', fabs(k.subLonDeg), k.subLonDeg >= 0 ? 'E' : 'W');
   lcd.drawString(buf, 240, 276);
   lcd.setTextSize(1);
   lcd.setTextColor(green, TFT_BLACK);
@@ -217,10 +217,10 @@ static void drawSatMapBody() {
   lcd.setTextSize(2);
   if (!satDxSet) {
     lcd.setTextColor(greenDim, TFT_BLACK);
-    lcd.drawString("OTHER STATION: not set", 240, 316);
+    lcd.drawString(tr("OTHER STATION: not set"), 240, 316);
     lcd.setTextSize(1);
-    lcd.drawString("DX LOC: type the other station's locator to see when you both", 240, 342);
-    lcd.drawString("have this satellite above the horizon.", 240, 356);
+    lcd.drawString(tr("DX LOC: type the other station's locator to see when you both"), 240, 342);
+    lcd.drawString(tr("have this satellite above the horizon."), 240, 356);
     return;
   }
   const float dKm = distanceKm(homeLat, homeLon, satDxLat, satDxLon);
@@ -230,11 +230,11 @@ static void drawSatMapBody() {
   lcd.drawString(buf, 240, 316);
   if (satMutTooFar) {
     lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
-    snprintf(buf, sizeof(buf), "TOO FAR: MAX ABOUT %d km", (int)(satMutMaxKm / 100.0f) * 100);
+    snprintf(buf, sizeof(buf), tr("TOO FAR: MAX ABOUT %d km"), (int)(satMutMaxKm / 100.0f) * 100);
     lcd.drawString(buf, 240, 340);
     lcd.setTextSize(1);
     lcd.setTextColor(greenDim, TFT_BLACK);
-    lcd.drawString("this satellite is too low to be seen from both places at once", 240, 364);
+    lcd.drawString(tr("this satellite is too low to be seen from both places at once"), 240, 364);
     return;
   }
   int y = 340;
@@ -246,7 +246,7 @@ static void drawSatMapBody() {
       snprintf(buf, sizeof(buf), "BOTH %s-%s %lu:%02lu", a, b, (unsigned long)((satMutSelB - satMutSelA) / 60), (unsigned long)((satMutSelB - satMutSelA) % 60));
     } else {
       lcd.setTextColor(TFT_WHITE, TFT_BLACK);
-      snprintf(buf, sizeof(buf), "NO COMMON TIME IN THIS PASS");
+      snprintf(buf, sizeof(buf), tr("NO COMMON TIME IN THIS PASS"));
     }
     lcd.drawString(buf, 240, y);
     y += 22;
@@ -269,22 +269,22 @@ static void drawSatMapBody() {
   } else {
     lcd.setTextSize(1);
     lcd.setTextColor(greenDim, TFT_BLACK);
-    lcd.drawString(satMapFromPass ? "no other common pass in the list" : "no common pass in the list", 240, y + 2);
+    lcd.drawString(satMapFromPass ? tr("no other common pass in the list") : tr("no common pass in the list"), 240, y + 2);
   }
   lcd.setTextSize(1);
   lcd.setTextColor(greenDim, TFT_BLACK);
-  lcd.drawString("common time: both above a flat horizon (0 deg); hills are not counted", 240, 388);
+  lcd.drawString(tr("common time: both above a flat horizon (0 deg); hills are not counted"), 240, 388);
 }
 
 static void drawSatMapButtons() {
-  uiButton(SP3_BACK_X, SATB_Y, SP3_W, SATB_H, "BACK", false);
-  uiButton(SP3_DOP_X, SATB_Y, SP3_W, SATB_H, "DX LOC", false);
-  if (satMapFromPass) uiButton(SP3_ALARM_X, SATB_Y, SP3_W, SATB_H, satMapPeak ? "SHOW NOW" : "SHOW PEAK", false);
+  uiButton(SP3_BACK_X, SATB_Y, SP3_W, SATB_H, tr("BACK"), false);
+  uiButton(SP3_DOP_X, SATB_Y, SP3_W, SATB_H, tr("DX LOC"), false);
+  if (satMapFromPass) uiButton(SP3_ALARM_X, SATB_Y, SP3_W, SATB_H, satMapPeak ? tr("SHOW NOW") : tr("SHOW PEAK"), false);
 }
 
 static void drawSatMap() {
   char buf[40];
-  snprintf(buf, sizeof(buf), "%s MAP", SAT_LIST[satSelSat].name);
+  snprintf(buf, sizeof(buf), tr("%s MAP"), SAT_LIST[satSelSat].name);
   uiTitle(buf);
   drawSatMapBody();
   drawSatMapButtons();
