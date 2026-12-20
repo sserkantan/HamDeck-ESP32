@@ -129,7 +129,7 @@
 #include "src/mesh_crypto.h"              // Meshtastic AES-128/256-CTR PSK crypto
 
 
-#define FW_VERSION "5.60.0"
+#define FW_VERSION "5.60.1"
 
 // ============================================================================
 // [1] KULLANICI AYARLARI
@@ -9747,53 +9747,8 @@ const int AUD_DIAG_N = 12;
 static volatile bool     audDiagOn = false;
 static volatile uint32_t audDiagT0 = 0, audDiagEmpty = 0, audDiagStepMaxMs = 0, audDiagWriteMaxMs = 0, audDiagLowMin = 0xFFFFFFFF, audDiagLastStepMs = 0;
 static volatile uint32_t audDiagEmptyAt[AUD_DIAG_N];
-// 5.59.5: takılmaların zaman damgalı kaydı. Her kaynak kendi dizisine yazar (tek yazan), sınama bitince basılır.
-//   W = I2S yazması uzun sürdü (ses görevi, çekirdek 0)     R = iki ses parçası arası uzun (okuma görevi, çekirdek 0)
-//   T = 5 ms'lik zamanlayıcı gecikti (esp_timer görevi, öncelik 22, çekirdek 0)     L = ana döngünün bir turu uzun (çekirdek 1)
-// T de takılıyorsa çekirdek 0 tümüyle duruyor (flaş işlemi / kesmeler kapalı); yalnız W ve R takılıyorsa araya
-// daha yüksek öncelikli bir görev giriyor.
-const int AUD_EV_SRC = 4, AUD_EV_N = 14;
-struct AudEv { uint32_t at; uint16_t dur; };
-static AudEv audEv[AUD_EV_SRC][AUD_EV_N];
-static volatile uint8_t audEvN[AUD_EV_SRC] = {0, 0, 0, 0};
-static volatile uint32_t audEvMore[AUD_EV_SRC] = {0, 0, 0, 0}, audProbeLastMs = 0, audLoopLastMs = 0;
-static inline void audEvAdd(int src, uint32_t startMs, uint32_t dur) {
-  if (!audDiagOn) return;
-  const uint8_t k = audEvN[src];
-  if (k >= AUD_EV_N) { audEvMore[src] = audEvMore[src] + 1; return; }
-  audEv[src][k].at = startMs - audDiagT0;
-  audEv[src][k].dur = (uint16_t)(dur > 65535 ? 65535 : dur);
-  audEvN[src] = k + 1;
-}
-#ifndef HAMDECK_NO_RX_TASK
-#include <esp_timer.h>
-static esp_timer_handle_t audProbeTimer = nullptr;
-static void audProbeCb(void*) {
-  const uint32_t now = millis();
-  if (audProbeLastMs != 0 && now - audProbeLastMs > 25) audEvAdd(2, audProbeLastMs, now - audProbeLastMs);
-  audProbeLastMs = now;
-}
-#endif
-static void audProbeRun(bool on) {
-#ifndef HAMDECK_NO_RX_TASK
-  if (on && audProbeTimer == nullptr) {
-    esp_timer_create_args_t a = {};
-    a.callback = audProbeCb;
-    a.name = "audprobe";
-    if (esp_timer_create(&a, &audProbeTimer) != ESP_OK) audProbeTimer = nullptr;
-  }
-  if (audProbeTimer == nullptr) return;
-  esp_timer_stop(audProbeTimer);
-  audProbeLastMs = 0;
-  if (on) esp_timer_start_periodic(audProbeTimer, 5000);
-#else
-  (void)on;
-#endif
-}
 static void audDiagStart(uint32_t now) {
   audDiagOn = false;
-  for (int i = 0; i < AUD_EV_SRC; i++) { audEvN[i] = 0; audEvMore[i] = 0; }
-  audLoopLastMs = 0;
   audDiagT0 = now; audDiagEmpty = 0; audDiagStepMaxMs = 0; audDiagWriteMaxMs = 0; audDiagLowMin = 0xFFFFFFFF; audDiagLastStepMs = 0;
   audDiagOn = true;
 }
@@ -9858,7 +9813,7 @@ static bool audioTaskStep() {
   if (n == 0) return false;
   size_t written = 0;
   i2s_channel_write(audioTx, out, n * sizeof(int16_t), &written, 500);
-  if (audDiagOn) { const uint32_t d = millis() - now; if (d > audDiagWriteMaxMs) audDiagWriteMaxMs = d; if (d > 45) audEvAdd(0, now, d); }
+  if (audDiagOn) { const uint32_t d = millis() - now; if (d > audDiagWriteMaxMs) audDiagWriteMaxMs = d; }
   return true;
 }
 
@@ -20445,7 +20400,6 @@ void setup() {
 void loop() {
   static uint32_t lastFrameMs = 0, lastSecondMs = 0, lastFpsMs = 0, frameCount = 0;
   const uint32_t now = millis();
-  if (audDiagOn) { if (audLoopLastMs != 0 && now - audLoopLastMs > 40) audEvAdd(3, audLoopLastMs, now - audLoopLastMs); audLoopLastMs = now; }
 
   pollInput(now);
   settingsService(now);

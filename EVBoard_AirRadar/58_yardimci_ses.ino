@@ -47,15 +47,6 @@ static void htStop(const char* why) {
       if (n == 0) snprintf(line + w, sizeof(line) - w, " yok");
       Serial.println(line);
       audDiagOn = false;
-      audProbeRun(false);
-      for (int src = 0; src < AUD_EV_SRC; src++) {
-        static const char* const NAME[AUD_EV_SRC] = {"W I2S yazma", "R parca arasi", "T zamanlayici", "L ana dongu"};
-        int q = snprintf(line, sizeof(line), "Ses sinamasi C6>S3 takilma %s (baslangic ms/sure ms):", NAME[src]);
-        for (int i = 0; i < audEvN[src] && q < (int)sizeof(line) - 16; i++) q += snprintf(line + q, sizeof(line) - q, " %lu/%u", (unsigned long)audEv[src][i].at, (unsigned)audEv[src][i].dur);
-        if (audEvN[src] == 0) q += snprintf(line + q, sizeof(line) - q, " yok");
-        if (audEvMore[src] && q < (int)sizeof(line) - 16) snprintf(line + q, sizeof(line) - q, " (+%lu)", (unsigned long)audEvMore[src]);
-        Serial.println(line);
-      }
       w = snprintf(line, sizeof(line), "Ses sinamasi C6>S3 hoparlor: kuyruk %lu kez bosaldi, en dusuk kuyruk %ld ms, ses gorevi en uzun adim %lu ms, en uzun I2S yazma %lu ms; bosalma zamanlari (ms):",
                    (unsigned long)audDiagEmpty, audDiagLowMin == 0xFFFFFFFF ? -1L : (long)(audDiagLowMin / 16), (unsigned long)audDiagStepMaxMs, (unsigned long)audDiagWriteMaxMs);
       for (uint32_t i = 0; i < audDiagEmpty && i < (uint32_t)AUD_DIAG_N && w < (int)sizeof(line) - 12; i++) w += snprintf(line + w, sizeof(line) - w, " %lu", (unsigned long)audDiagEmptyAt[i]);
@@ -79,7 +70,7 @@ static void htStart(uint8_t dir, uint32_t now) {
   htNote[0] = 0;
   htErr0Fifo = hkUartFifoOvf; htErr0Full = hkUartBufFull; htErr0Drop = hkQDropped;
   hkOvfLogN = 0;
-  if (dir == HT_C6_TO_S3) { audDiagStart(now); audProbeRun(true); }
+  if (dir == HT_C6_TO_S3) audDiagStart(now);
   if (dir == HT_C6_TO_S3) htRx.reset();                  // (ölçer, yön yayımlanmadan önce sıfırlanır: okuma görevi yarım durumu görmesin)
   htDir = dir;
   if (dir == HT_C6_TO_S3) {
@@ -107,7 +98,6 @@ static void htHandle(const lk::Frame& f, uint32_t now) {
     size_t n = 0;
     if (htDir != HT_C6_TO_S3) return;                    // beklenmeyen akış: yok say (çalma, ölçme)
     if (!lk::tlvU32(f.payload, f.len, lk::AUD_COUNTER, &counter) || !lk::tlvFind(f.payload, f.len, lk::AUD_PCM, &pcm, &n) || n < 2 || (n & 1) || n > 2 * 128) return;
-    { static uint32_t last = 0; if (htRx.active && now - last > 40) audEvAdd(1, last, now - last); last = now; }
     htRx.onFrame(counter, pcm, n, now);
     if (htPlay) {
       int16_t s[128];

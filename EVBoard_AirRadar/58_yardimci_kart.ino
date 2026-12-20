@@ -47,6 +47,8 @@ static uint8_t* hkUpdBuf = nullptr;                      // PSRAM: VERİ isteği
 static bool     hkOn = false, hkLoaded = false, hkOpenNow = false;
 static uint8_t  hkState = HK_OFF, hkSeq = 0, hkHelloSeq = 0, hkPeerProto = 0, hkPtt = 0;
 static uint8_t* hkWire = nullptr;                        // PSRAM (memInit): gelen kodlanmış baytlar
+const int HK_RX_CHUNK = 512;
+static uint8_t* hkRxChunk = nullptr;                 // hkRxPump'ın toplu okuma tamponu (PSRAM)
 static uint8_t* hkRaw = nullptr;                         // PSRAM: çözülmüş çerçeve
 static uint8_t* hkTxRaw = nullptr;                       // PSRAM: giden ham çerçeve
 static uint8_t* hkTxWire = nullptr;                      // PSRAM: giden kodlanmış çerçeve
@@ -104,11 +106,12 @@ static void hkRxPump(uint32_t now) {
   // gidiyordu; saniyede 35 000 bayt ses akarken okuma görevi çekirdeğini dolduruyor, altındaki ses görevi I2S'e
   // zamanında yazamıyor ve hoparlörde 50-240 ms'lik sessizlikler oluyordu (kartta ölçüldü, 5.59.5: W ve R takılıyor,
   // 22 öncelikli zamanlayıcı ve ana döngü takılmıyor).
-  static uint8_t chunk[512];
+  uint8_t* const chunk = hkRxChunk;                      // 5.60.1: PSRAM'de (memInit_58_yardimci_kart); eskiden iç RAM'de 512 bayt
+  if (chunk == nullptr) return;
   for (int total = 0; total < 8192;) {
     const int have = Serial2.available();
     if (have <= 0) break;
-    const size_t got = Serial2.read(chunk, (size_t)have < sizeof(chunk) ? (size_t)have : sizeof(chunk));
+    const size_t got = Serial2.read(chunk, (size_t)have < (size_t)HK_RX_CHUNK ? (size_t)have : (size_t)HK_RX_CHUNK);
     if (got == 0) break;
     total += (int)got;
     if (total > (int)got) now = millis();                // sonraki öbekler: damga taze olsun
@@ -615,6 +618,7 @@ static void helperTap(int x, int y) {
 // ---- bu dosyanın tabloları PSRAM'de (5.52 kuralı); setup()'ın başında çağrılır
 static void memInit_58_yardimci_kart() {
   hkWire = (uint8_t*)memTab(lk::MAX_WIRE);
+  hkRxChunk = (uint8_t*)memTab(HK_RX_CHUNK);
   hkRaw = (uint8_t*)memTab(lk::MAX_RAW);
   hkTxRaw = (uint8_t*)memTab(HK_TX_RAW);
   hkTxWire = (uint8_t*)memTab(HK_TX_WIRE);

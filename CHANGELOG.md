@@ -2,6 +2,15 @@
 
 Yeni sürümler üstte. Sürüm numarası cihazda HOME ekranının altında (ve HOME > SETTINGS > SYS INFO sayfasında) yazar.
 
+## 5.60.1
+Ses yolundaki geçici ölçüm kodu sadeleştirildi; davranış değişmedi.
+- **Kaldırıldı:** 5.59.5'te eklenen zaman damgalı takılma kaydı (dört kaynak), 5 ms'lik sonda zamanlayıcısı ve sınama bitişindeki dört "takilma ..." günlük satırı. İşlerini bitirdiler: kesintinin nedeni 5.59.6'da bulundu ve kartta doğrulandı.
+- **Kaldı:** seri hata sayaçları ve sınama sayfasındaki S3 SERIAL satırı, bitiş satırındaki "seri: ..." bölümü, "ilk donanim tasmalari" satırı, "hoparlor: kuyruk N kez bosaldi ..." satırı. (En uzun adım ile en uzun I2S yazması ayrı şeyleri ölçtüğü için ikisi de duruyor.)
+- **Bellek:** bağlantının 512 baytlık toplu okuma tamponu PSRAM'e alındı (64. tablo). İç RAM 90 368 > 89 360 bayt (bütçe 92 000).
+- Okuma görevi, toplu okuma, 16 baytlık alım eşiği ve C6 yazılımı (0.4.0) değişmedi.
+- Sürüm numarası: istem 5.59.7 diyordu; iş dil sürümünün (5.60.0) üstüne yapıldığı için 5.60.1 oldu.
+- Simülasyon: 2158 denetim geçti, iki koşu birebir aynı. Gerçek derleyiciyle derlendi. **Kartta denenmedi.**
+
 ## 5.60.0
 Arayüz dili: İngilizce / Türkçe.
 - **Dil düğmesi:** HOME > SETTINGS > DISPLAY sayfasının sağ üst köşesinde (ENGLISH / TÜRKÇE). Seçim kalıcıdır; dokununca sayfa hemen yeni dilde çizilir. Varsayılan İngilizce'dir ve İngilizce ekranlar değişmedi.
