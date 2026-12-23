@@ -176,3 +176,42 @@ jobs:
           name: HamDeckC6
           path: paket/c6/
           retention-days: 14
+
+  release:
+    name: Release package (published only in the public repository)
+    # Bütün işler yeşil olmadan çalışmaz. Paket her iki depoda hazırlanır (sınanmış olsun diye);
+    # GitHub Releases'e yalnızca açık deponun main dalında ve bu sürüm daha önce yayınlanmadıysa konur.
+    needs: [validate-repeaters, simulator, build-firmware, build-c6]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: release
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download the firmware packages of this run
+        uses: actions/download-artifact@v4
+        with:
+          path: paketler
+
+      - name: Build the release files and notes
+        run: python3 scripts/surum_paketi.py paketler surum
+
+      - name: Publish the release if this version has none
+        if: github.repository == 'sserkantan/HamDeck-ESP32'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=v$(sed -n 's/^#define FW_VERSION "\(.*\)"/\1/p' EVBoard_AirRadar/EVBoard_AirRadar.ino)
+          # Liste okunamazsa iş durur; "yok" sanılıp ikinci kez yayınlanmaz.
+          VAR=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[].tag_name')
+          if printf '%s\n' "$VAR" | grep -qxF "$V"; then
+            echo "$V zaten yayinda; bir sey yapilmadi."
+            exit 0
+          fi
+          gh release create "$V" surum/*.zip surum/SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "HamDeck ESP32 $V" --notes-file surum/NOTLAR.md

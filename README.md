@@ -260,7 +260,7 @@ Board olarak "ESP32 Dev Module" seçilirse derleme `Bus_RGB` hatasıyla durur; S
   ```bash
   pio run -e sub2   # ya da -e sub3
   ```
-- **GitHub Actions CI (`.github/workflows/build.yml`):** her push/PR'da `sub2` ve `sub3` profillerini derler ve `Code/repeaters.csv` doğrulamasını çalıştırır.
+- **GitHub Actions CI (`.github/workflows/build.yml`):** her push/PR'da `sub2` ve `sub3` profillerini derler ve `Code/repeaters.csv` doğrulamasını çalıştırır. Yeni bir sürüm `main`e gelince derlenmiş dosyaları [Releases](https://github.com/sserkantan/HamDeck-ESP32/releases) sayfasına koyar.
 - **İç RAM bütçesi (`scripts/check_ram_budget.py`):** otomatik derleme, sabit değişkenlerin toplamını (`Global variables use`) `scripts/bellek_butcesi.txt` içindeki sınırla karşılaştırır; aşılırsa derleme başarısız olur. Büyük tablolar PSRAM'de tutulur (sürüm 5.52).
 - **Röle listesi doğrulama (`scripts/validate_repeaters.py`):**
   ```bash

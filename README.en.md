@@ -260,7 +260,7 @@ If "ESP32 Dev Module" is selected the build stops with a `Bus_RGB` error; pick t
   ```bash
   pio run -e sub2   # or -e sub3
   ```
-- **GitHub Actions CI (`.github/workflows/build.yml`):** compiles both `sub2` and `sub3` profiles and validates `Code/repeaters.csv` on every push/PR.
+- **GitHub Actions CI (`.github/workflows/build.yml`):** compiles both `sub2` and `sub3` profiles and validates `Code/repeaters.csv` on every push/PR. When a new version reaches `main`, it puts the compiled files on the [Releases](https://github.com/sserkantan/HamDeck-ESP32/releases) page.
 - **Internal RAM budget (`scripts/check_ram_budget.py`):** the automatic build compares the total of the static variables (`Global variables use`) with the limit in `scripts/bellek_butcesi.txt` and fails above it. Large tables are kept in PSRAM (version 5.52).
 - **Repeater list validator (`scripts/validate_repeaters.py`):**
   ```bash
