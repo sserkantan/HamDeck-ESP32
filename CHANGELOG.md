@@ -2,6 +2,97 @@
 
 Yeni sürümler üstte. Sürüm numarası cihazda HOME ekranının altında (ve HOME > SETTINGS > SYS INFO sayfasında) yazar.
 
+## 5.65.3
+Deneme tonu artık iki sesli.
+- **TEST TONE** 800 ve 1300 Hz arasında 90 ms'de bir gidip gelir ("dilidilidili"): karşı telsizde sabit bir bip ya da ötmeyle karışmaz. C6'ya bağlı değildir, 0.6.0 ile de çalışır.
+- **RADIO sayfası bekleyen C6 güncellemesini yazar** ("C6 update waiting").
+- Simülasyonda 2344 denetim geçti, S3 derlendi (çekirdek 3.3.13).
+- **Kartta (SUB2, TYT-5000):** bas-konuş, kanal seçimi ve deneme tonu çalıştı. **Mikrofonla konuşmanın karşıdan anlaşılırlığı henüz doğrulanmadı:** gönderirken sese parazit giriyor. Mikrofon teli çıkıkken de sürüyor; en olası neden antenden kablolara giren RF.
+- 5.61.1 - 5.64.0'ın yenilikleri bu sürümün içindedir ve kartta ayrıca denenmedi.
+
+## 5.65.2
+Telsize ses (C6 yazılımı 0.6.1): kartta deneme tonu gidiyor, mikrofona geçince ton sürüyor ve konuşma duyulmuyordu.
+- **C6 ses çıkışı yalnızca gönderirken açık** ve her gönderimde baştan kuruluyor: önceki ton çıkışta kalamaz, telsizin kendi mandalına basılınca C6'dan ses gitmez. Çıkış açılamazsa verici basılmaz.
+- **RADIO sayfası ne gönderdiğini yazar:** gönderirken "SENDING THE TONE" ya da "TRANSMITTING"; bırakınca mikrofonun en yüksek düzeyi, mikrofondan hiç ses gelmediyse o.
+- TEST TONE sayfadan çıkınca kapanır.
+- Nedeni kartta doğrulanmadı; simülasyonda 2343 denetim geçti (8'i yeni), S3 ve C6 derlendi (çekirdek 3.3.13). **Kartta denenmedi.**
+
+## 5.65.1
+Arduino IDE derleme hatası düzeltildi; işlevlerde değişiklik yok.
+- 5.64.0 ve 5.65.0 Arduino IDE'de `'SatOrbit' was not declared in this scope` ve benzeri hatalarla derlenmiyordu. Neden: `58_yardimci_ses.ino` içindeki bir yorumda işlev adı parantez içindeydi; Arduino bunu işlev göstericisi sanıp prototipleri türlerin önüne koyuyordu.
+- Simülatör artık bu durumu yakalar ve durur (`sim/mkfull.py`).
+- Arduino IDE'nin kendi prototip aracıyla (arduino-cli 1.3.1 ve ctags) denendi: eski kod aynı hatayı verdi, yeni kod derlendi (çekirdek 3.3.13). Kartta denenmedi.
+
+## 5.65.0
+Telsizle konuşma: HamDeck'ten kanal seçilir, düğme basılı tutulurken kartın mikrofonundan gönderilir (C6 yazılımı 0.6.0).
+- **RADIO sayfası** (SETTINGS > C6 BOARD > RADIO): kanal (1-16), mikrofon düzeyi (1-10) ve büyük **HOLD TO TALK** düğmesi. Sayfa açıkken telsiz kendiliğinden dinlenir; gönderirken susar, bırakınca sürer.
+- **TEST TONE:** açıkken düğme konuşma yerine 1000 Hz ton gönderir; düzey ayarı için.
+- **Güvenlik (C6 uygular):** tek gönderim en çok 10 saniye; düğme bırakılınca, parmak düğmeden kayınca, sayfa değişince, ses yarım saniye kesilince, ekran kartı 2 saniye susunca ya da güncelleme başlayınca verici bırakılır. Kanal yalnızca göndermezken değişir. Gönderirken C6'nın döngüsü takılırsa C6 yeniden başlar; 74HC595'in OE ucundaki 10 kΩ direnç o sırada vericiyi kapalı tutar.
+- Web panelinden gönderme yoktur. Kanallar yalnızca numarayla görünür; telsize programlanmış frekansları cihaz bilmez.
+- **C6 0.6.0 gerekir:** C6 BOARD sayfasında UPDATE C6. Bağlantı: 74HC595 GPIO19 / 20 / 21 / 11, mikrofon sesi GPIO18 (`docs/BAGLANTI_PROTOKOLU.md`, bölüm 5.3).
+- Simülasyon: 2335 denetim geçti (47'si yeni), iki koşu birebir aynı.
+- Gerçek derleme (çekirdek 3.3.13): S3 (SUB2) ve C6 derlendi, iç RAM 90 832.
+- **Kartta denenmedi.**
+
+## 5.64.0
+LISTEN: konuşma yokken hoparlör susuyor, arkadaki sürekli ince ton duyulmuyor.
+- **Sessizlik kapısı** (SETTINGS > C6 BOARD > TEST > LISTEN): girişteki ses 20 mV'yi geçince hoparlör açılır; 15 mV'nin altında yarım saniye kalınca susar. Kartta ölçülen ton 9-11 mV, konuşma 142-247 mV.
+- Konuşmanın başı kesilmez: ses kapıdan 40 ms gecikmeli geçer (toplam gecikme ~0,24 saniye). Birkaç milisaniyelik tıklar kapıyı açmaz.
+- **LEVEL satırı** girişteki gerilimi göstermeyi sürdürür; kapı kapalıyken `speaker muted` yazar.
+- Ton konuşma sırasında konuşmanın altında kalır, silinmez. 20 mV'den zayıf gelen konuşma da susturulur: telsizin sesini açın.
+- `Telsiz dinleme bitti` günlük satırına kapının kaç kez açıldığı eklendi.
+- C6 yazılımı değişmedi (0.5.0).
+- Simülasyon: 2288 denetim geçti (11'i yeni), iki koşu birebir aynı.
+- Gerçek derleme: henüz yapılmadı.
+- **Kartta denenmedi.**
+
+## 5.63.0
+MESH: uzun mesajlar tam görünüyor, yanıtlar ve emoji tepkileri tanınıyor, mesaj kaydı küçüldü.
+- **Uzun mesajlar:** metin 123 baytta kesilmiyor; Meshtastic'in üst sınırı olan 233 bayt saklanır ve mesaj sayfasında tam görünür.
+- **Yanıtlar:** bir mesaja yanıt olarak yazılanların başında `[re AD]`, mesaj sayfasında yanıtlanan mesajın başı yazar.
+- **Emoji tepkileri:** ayrı mesaj satırı olmuyor ve okunmamış sayılmıyor; tepki verilen mesajın yanında son tepki ve sayısı görünür.
+- **Atlama sayısı:** mesaj sayfasında ve PACKET LOG'da, paketin MQTT geçidine kaç atlamayla ulaştığı (gönderen bildirdiyse).
+- **Kayıt:** mesajlar `/mesh.dat`'tan ayrıldı. Yeni mesaj `/meshmsg.dat` dosyasının sonuna tek kayıt olarak eklenir; önceden her mesajda bütün mesajlar ve düğümler baştan yazılıyor, sayfa geçişi ~0,7 s bekliyordu. Dosya 200 kaydı aşınca bir kez baştan yazılır. Güç kesintisinde yarım kalan kayıt ötekileri bozmaz.
+- **Eski kayıt taşınır:** 5.62 ve öncesinin mesajları ve düğümleri ilk açılışta okunur, yeni dosyaya yazılmadan eskisinin üstüne yazılmaz. Eski sürüme dönülürse o sürüm yeni dosyaları okuyamaz (mesaj ve düğüm listesi boş başlar).
+- Seri günlükte iki satır: `Mesh mesaj kaydi: 1 mesaj eklendi, .. ms` ve `Mesh dugum kaydi: .. dugum, .. ms`.
+- Gönderme tarafı değişmedi. C6 yazılımı değişmedi (0.5.0).
+- Simülasyon: 2277 denetim geçti (26'sı yeni), iki koşu birebir aynı.
+- Gerçek derleme: henüz yapılmadı.
+- **Kartta denenmedi;** kayıt süresinin ne kadar kısaldığı kartta ölçülecek.
+
+## 5.62.0
+APRS, projenin sitesindeki toplayıcıdan yararlanabiliyor: harita hemen doluyor, istasyonun izi çiziliyor, sizi kimin duyduğu görünüyor. Varsayılan kapalıdır.
+- **SITE DATA** (APRS SETTINGS, 2. sayfa): kapalıyken siteye hiçbir istek gitmez. Açıkken konum iki ondalığa (~1 km) yuvarlanarak gider.
+- **Harita:** APRS'e girince çevredeki en yakın 100 istasyon gerçek yaşlarıyla gelir. Canlı paket kaydı devralır; site canlı kaydın üstüne yazmaz ve dolu tablodan istasyon attırmaz. Siteden gelen kayıt uyarı çalmaz.
+- **TRAIL** düğmesi (istasyon sayfası): istasyonun son 24 saatlik yolu haritada pembe çizgi.
+- **MY PACKETS:** son 7 günde sizi radyodan duyanlar ve en uzak doğrudan duyuş (FARTHEST).
+- **Site yanıt vermezse** cihaz eskisi gibi çalışır: hata ekranı yok, 1, 5, sonra 30 dakikada bir yeniden dener; ayar satırında `ON, no answer`.
+- 5.61.1'in ölçüm kodu temizliği bu sürümün içindedir.
+- C6 yazılımı değişmedi (0.5.0).
+- Simülasyon: 2251 denetim geçti (44'ü yeni), iki koşu birebir aynı.
+- Gerçek derleme: henüz yapılmadı.
+- **Kartta denenmedi.**
+
+## 5.61.1
+Geçici ölçüm kodu kaldırıldı; ekranda görünen davranış değişmedi.
+- **Kaldırılan günlük satırları:** `Radar kare (us)` (5.60.4), `Sayfa gecisi` (5.60.4) ve ona eklenen `APRS (ms)` bölümleri (5.60.5). Dakikalık `Dongu:` satırı duruyor.
+- Radar karesi, sayfa geçişi ve APRS haritasının çizimi aynı sırayla, aynı işi yapıyor; yalnızca süre sayaçları gitti.
+- C6 yazılımı değişmedi (0.5.0); C6'yı güncellemek gerekmez.
+- Simülasyon: 2207 denetim geçti (kaldırılan ölçümün 6 denetimi de kalktı), iki koşu birebir aynı.
+- Gerçek derleme: henüz yapılmadı.
+- **Kartta denenmedi.**
+
+## 5.61.0
+Telsizin sesi HamDeck'in hoparlöründe: C6'nın ses girişi canlı dinlenir (C6 yazılımı 0.5.0).
+- **LISTEN düğmesi** (SETTINGS > C6 BOARD > TEST): C6'nın IO0 girişindeki ses 16 kHz'te sayısala çevrilip ekran kartına akar ve hoparlörden çalınır. STOP, BACK, sayfadan çıkmak ya da bağlantının kopması durdurur. Yalnızca alımdır; verici istenmez.
+- **LEVEL satırı:** girişteki ses gerilimi (mV) ve `quiet` / `good level` / `TOO LOUD`.
+- C6'nın konsol yazıları döngüsünü bekletmiyor (GPS hızında, 9600'de yazıldığı için bir döküm ~0,2 s sürebiliyordu).
+- **C6 0.5.0 gerekir:** C6 BOARD sayfasında UPDATE C6, ya da `HamDeckC6` klasörünü USB'den yükleyin. Eski C6 yazılımında LISTEN bunu söyler.
+- Bağlantı devresi ve protokol: `docs/BAGLANTI_PROTOKOLU.md`, bölüm 5.1.
+- Simülasyon: 2213 denetim geçti (21'i yeni), iki koşu birebir aynı. Gerçek derleme (çekirdek 3.3.13): S3 ve C6 derlendi, iç RAM 90 072.
+- **Kartta denendi (ilk deneme):** ses HamDeck hoparlöründen geliyor; arka planda sürekli ince bir ton var, kaynağı aranıyor.
+- Not: C6'yı Arduino IDE'den yüklerken Flash Size 8MB seçilmelidir.
+
 ## 5.60.5
 Radar karesi hızlandı, mesh kaydı sayfa geçişini daha seyrek bekletiyor, Ay sayfası önbellekte; APRS çizimi geçici olarak ölçülüyor. Ekranda görünen görüntü değişmedi.
 - **Radar:** ızgara, halkalar, çapraz çizgiler, mesafe yazıları ve açı ölçeği (5.60.4 ölçümünde karede ~15 ms) ve tuvalin temizlenmesi (~4 ms) artık her karede yapılmıyor. Bunlar ikinci bir tuvale (480 × 480, 4 bit, PSRAM) bir kez çizilip her karede ana tuvale kopyalanıyor; tarama, izler, hedefler ve köşe göstergeleri eskisi gibi her karede çiziliyor. Eski sırada halkalar ve yazılar taramanın üstündeydi; görüntü aynı kalsın diye arka planla aynı boyda bir maske (PSRAM) taramanın kutusunda halka / yazı piksellerini geri yazıyor. Arka plan menzil, km / NM, ekran yönü (ve 800×480 bölünmüş ekran), tema değişince yeniden çiziliyor. İkisi de yalnızca radar açıkken bellekte (radarı açarken ayrılır, çıkarken bırakılır; toplam ~230 kB PSRAM). Ayrılamazsa her karede eskisi gibi çizilir. Beklenen: kare ~36 ms'den ~20 ms civarına. "Ekrana aktar" (11,5 ms) değişmedi.

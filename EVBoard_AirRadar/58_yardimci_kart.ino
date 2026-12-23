@@ -24,7 +24,7 @@
 
 const int      PIN_LINK_RX = 19, PIN_LINK_TX = 20;
 const uint32_t HK_HELLO_MS = 2000, HK_PULSE_MS = 1000, HK_LOST_MS = 3500;
-const int      HKB_BACK_X = 10, HKB_BACK_W = 80, HKB_UPD_X = 96, HKB_UPD_W = 150, HKB_TEST_X = 252, HKB_TEST_W = 84, HKB_ONOFF_X = 342, HKB_ONOFF_W = 128;    // (5.57: dördüncü düğme TEST)
+const int      HKB_BACK_X = 8, HKB_BACK_W = 68, HKB_UPD_X = 80, HKB_UPD_W = 128, HKB_TEST_X = 212, HKB_TEST_W = 66, HKB_RAD_X = 282, HKB_RAD_W = 80, HKB_ONOFF_X = 366, HKB_ONOFF_W = 106;    // (5.57: TEST; 5.65: RADIO)
 enum { HK_OFF = 0, HK_SEARCH, HK_ONLINE, HK_MISMATCH };
 // güncelleme durumu
 enum { HU_IDLE = 0, HU_BEGIN, HU_DATA, HU_END, HU_REBOOT, HU_DONE, HU_FAIL };
@@ -394,7 +394,7 @@ static void hkGpsHandle(const lk::Frame& f, uint32_t now) {
 static void hkHandle(const lk::Frame& f, uint32_t now) {
   hkLastRxMs = now ? now : 1;
   if (f.module == lk::M_GPS) { hkGpsHandle(f, now); return; }
-  if (f.module == lk::M_RADIO) { htHandle(f, now); return; }      // ses akışı ve sınaması (58_yardimci_ses.ino)
+  if (f.module == lk::M_RADIO) { if (!rdHandle(f, now)) htHandle(f, now); return; }      // ses akışı ve sınaması (58_yardimci_ses.ino)
   if (f.module != lk::M_SYSTEM) return;                  // (öteki modüller sonraki sürümlerde)
   if (hkUpdHandle(f, now)) return;
   if (f.type == lk::T_RESPONSE && f.msg == lk::SYS_HELLO && f.seq == hkHelloSeq) {
@@ -589,12 +589,14 @@ static void drawHelper() {
   uiButton(HKB_BACK_X, MB_Y, HKB_BACK_W, MB_H, tr("BACK"), false);
   uiButton(HKB_UPD_X, MB_Y, HKB_UPD_W, MB_H, lab, hot);
   uiButton(HKB_TEST_X, MB_Y, HKB_TEST_W, MB_H, tr("TEST"), false);
+  uiButton(HKB_RAD_X, MB_Y, HKB_RAD_W, MB_H, tr("RADIO"), false);
   uiButton(HKB_ONOFF_X, MB_Y, HKB_ONOFF_W, MB_H, hkOn ? tr("LINK ON") : tr("LINK OFF"), hkOn);
 }
 
 static void helperTap(int x, int y) {
   if (inRect(x, y, HKB_BACK_X, MB_Y, HKB_BACK_W, MB_H)) { showScreen(SCR_COMMON); return; }
   if (inRect(x, y, HKB_TEST_X, MB_Y, HKB_TEST_W, MB_H)) { showScreen(SCR_HELPER_TEST); return; }
+  if (inRect(x, y, HKB_RAD_X, MB_Y, HKB_RAD_W, MB_H)) { showScreen(SCR_RADIO); return; }
   if (inRect(x, y, HKB_UPD_X, MB_Y, HKB_UPD_W, MB_H)) {
     const uint32_t now = millis();
     if (hkUpdBusy()) {                                   // CANCEL: C6 yarım olanı 15 saniye sonra kendisi atar

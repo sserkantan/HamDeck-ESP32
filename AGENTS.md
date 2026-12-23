@@ -23,7 +23,8 @@ EVBoard_AirRadar/
 ├── 48_konum.ino           LOCATION sayfası ve istasyon yüksekliği: siteAltM() (MANUAL / GPS ortalaması / Open-Meteo arazi modeli), altService, altRun
 ├── 50_gps.ino             GPS sayfası, gökyüzü haritası, NMEA okuyucu; gpsHasFix, gpsAltitudeM (canlı), gpsMyPos
 ├── 55_mors_dtmf.ino       Mors çalıştırıcı, Mors çözücü, DTMF ekranları
-├── 58_yardimci_ses.ino    hat üzerinden ses: sınama sayfası (SCR_HELPER_TEST, ht*); ses parçalarını alır / yollar, hoparlörden çalar
+├── 58_yardimci_ses.ino    hat üzerinden ses: sınama sayfası (SCR_HELPER_TEST, ht*); ses parçalarını alır / yollar, hoparlörden çalar; LISTEN'de sessizlik kapısı (htGateRun)
+├── 58_yardimci_telsiz.ino telsizle konuşma (SCR_RADIO, rd*): kanal, bas-konuş (rdTxStart / rdTxStop, touchHeldMs), mikrofon düzeyi (rdMicFeed, ses görevinde); güvenlik kuralları C6'da (c6_core.h txTick)
 ├── 59_hesaplar.ino        ACCOUNTS sayfası (SCR_ACCOUNTS, acc*): giriş isteyen hesapların durumu ve kendi sayfalarına bağlantı; accReturn() ile dönüş
 ├── 58_yardimci_kart.ino   yardımcı kart (ESP32-C6) bağlantısı, S3 tarafı (SCR_HELPER, hk*): Serial2 921600, IO19 RX / IO20 TX; tanışma, nabız, C6 günlüğü
 ├── 56_keyer.ino           hafızalı keyer (SCR_KEYER): 5 CW metni (NVS kyt0..4, kycu, kywpm) ve 5 ses kaydı (FFat /key1.pcm..), çıkış hoparlör; kyWeb* web paneli için
@@ -49,6 +50,7 @@ EVBoard_AirRadar/
 ├── 78_kutu_menuler.ino    kutulu menüler: PROPAGATION (SCR_PROP_MENU), DX & LOG (SCR_DX_MENU), SETTINGS, mod menüleri; tileBox / tileIcon / tileAt
 ├── 79_yayilim_ozet.ino    yayılım özeti ALL VIEW (SCR_PROP_ALL), Ay / EME (çevrimdışı hesap), gösterge açıklama kartları
 ├── 80_web.ino             web paneli (WEB_PAGE, HTTP sunucusu, /api/...), Web OTA
+├── 81_site.ino           site verisi (APRS SETTINGS > SITE DATA, varsayılan kapalı, NVS sited): siteJob / siteRun (görev), siteService (harita doldurma siteApplyNear, geri çekilme, 429), siteTrackOpen / siteDrawMap (istasyon sayfasında TRAIL), siteDrawHeard (MY PACKETS). packets == 0: yalnızca siteden bilinen istasyon
 ├── 82_dil.ino             arayüz dili (5.60): tr(), langLoad, langNext; tablo src/dil_tr.h (üretilir: dil/tr.txt + scripts/dil_uret.py)
 └── src/
     ├── ambe/              DMR AMBE+2 ses çözücü (mbelib-neo uyarlaması), dmr_ambe.cpp bağlayıcı
@@ -98,6 +100,7 @@ Arduino, sketch klasöründeki `.ino` dosyalarını şu sırayla **tek dosya gib
 - Kendi tanımladığın `struct` türünü işlev imzasında kullanma (prototip türden önce üretilir); dizin ya da temel tür geçir, sonucu dosya düzeyinde bir değişkene yaz (örnek: `moonCompute` -> `moonR`), ya da türü ana dosyanın başına koy.
 - Sekme dosyaları ada göre sıralı birleşir: bir sekme yalnızca kendinden ÖNCEKİ dosyaların değişkenlerini görür (işlevler her yönde çağrılabilir). Sonraki dosyadaki bir değere ihtiyaç varsa onu veren küçük bir işlev yaz (örnek: `moonTileHint`).
 - Tek satıra sığdırılmış işlev tanımı yazma (`static void f() { ... }`); bazı prototip üreteçleri atlıyor. Gövdeyi alt satıra aç.
+- **Dosya düzeyindeki bir bildirim satırında, yorumunda bile, `(işlevAdı)` ya da `&işlevAdı` yazma.** Arduino bunu işlev göstericisi sanıp bütün prototipleri o satır numarasına koyar; sekme dosyasının 41. satırıysa ana dosyanın 41. satırına, yani türlerden önceye. Sonuç yüzlerce "was not declared" hatasıdır (5.64.0 ve 5.65.0 böyle derlenmedi). `sim/mkfull.py` bunu denetler.
 - Varsayılan bağımsız değişkeni tanıma yazma; dosyanın başındaki bildirimlere yaz ("Varsayılan bağımsız değişkenli işlevler" yorumunun altı).
 - Ana dosyayla modül arasındaki bağ yalnızca **işlev çağrısı** olsun. Örnek: `70_vhfdx.ino` için ana dosyada yalnızca `vhfJob` / `vhfWxJob` bayrakları, `SCR_HAM_VHFDX`, ve `vhfService`, `vhfConnect`, `vhfWxRun`, `drawVhfDx`, `vhfTap`, `vhfAprsLine` çağrıları vardır.
 - Kod taşırken satırları değiştirme; yalnızca yerini değiştir ve gereken tanımları başa al. Doğrulama: derleme ve bütün testler.
@@ -120,7 +123,7 @@ Arduino, sketch klasöründeki `.ino` dosyalarını şu sırayla **tek dosya gib
 - **Seri port ve ses yolu.** Yüksek hızlı seri port bayt bayt okunmaz; `read(buf, n)` ile öbek okunur. Ses yolundaki görevlerin öncelik sırası: okuma 3, ses 2; üstteki görev hafif kalmalı.
 - **Kesmesi dar sürücüler çekirdek 0'da kurulur.** Ekran çizimi (çekirdek 1) kesmeleri milisaniyelerce kapatır. Zamanı dar kesmesi olan her sürücü (yüksek hızlı UART, ileride I2S / telsiz) çekirdek 0'daki bir görevden kurulur (örnek: `hkRxTask` `hkPortBegin()`'i çağırır).
 - **Bağlantı görevi** (`hkRxPump`, `htHandle`'ın akış dalı) ekrana, ayarlara, dosyaya, `Serial.printf`'e dokunmaz; yalnızca ölçer ve `audioPush` çağırır. Görevle ana döngünün ortak değişkenleri `volatile`; sıra başı yazma bittikten sonra ilerletilir.
-- **Mesh kaydı (5.60.5):** yazılı mesaj değişince `meshStoreDirty` (ilk sayfa değişiminde yazılır), düğüm / konum / telemetri değişince `meshMarkNodesDirty()` (15 dakikada bir, uykuda ve OTA öncesi; sayfa geçişini bekletmez). Yeni bir mesh alanı eklerken hangisi olduğuna karar ver.
+- **Mesh kaydı (5.63):** iki dosya. Mesajlar `/meshmsg.dat` (sona eklenen sabit boylu `MeshRec`; aynı numaralı sonraki kayıt öncekinin yerine geçer; `meshMsgsSave`), düğümler `/mesh.dat` (sürüm 3; `meshNodesSave`). Mesajın bir alanını değiştiren kod hem `dirty = 1` hem `meshStoreDirty = true` yapar (ilk sayfa değişiminde yazılır); `MeshMsg` alanları değişirse `MESH_REC_MAGIC` değişmeli ve eski kayıt çevrilmeli; düğüm / konum / telemetri değişince `meshMarkNodesDirty()` (15 dakikada bir, uykuda ve OTA öncesi; sayfa geçişini bekletmez). Yeni bir mesh alanı eklerken hangisi olduğuna karar ver.
 - **Radar arka planı (5.60.5):** ızgara, halkalar, çapraz, mesafe yazıları ve açı ölçeği `radarBg`'de bir kez çizilir; bunlara yeni bir girdi bağlanırsa `radarBgKeyChanged`'e ekle. Taramanın üstünde kalan katman maskeyle geri yazılır; her karede değişen bir şeyi arka plan işlevlerine koyma.
 - **Zaman damgaları.** Dokunma ya da çizim içinde `x = millis()` yazılan bir damga, servis işlevinde `now` ile karşılaştırılacaksa fark işaretli hesaplanır (`(int32_t)(now - x) > N`) ya da damga `now`'dan yazılır. Simülatörde saat tur içinde ilerlemez: yeni servis için testte `xxService(millis() - 7)` çağrısı ekle.
 - **C6 güncellemesi** kendiliğinden başlamaz, ekrandan iki dokunuşla onaylanır (UPDATE C6 -> CONFIRM?). "Farklı mı" diye bakılır, "eski mi" diye değil (S3 yazılımı ölçüdür).
@@ -193,7 +196,7 @@ Bunlar proje sahibinin kararlarıdır; gerekçesini bilmesen de uy.
 - **Çekirdek sürümü uyarısı:** 5.29.1'e kadarki yerel ESP derlemeleri çekirdek **4.0.0** (esp-idf 6.1.1) ile yapıldı; depo ve CI **3.3.13** kullanır. Yerel derleme yalnızca sözdizimi / uyarı denetimidir; ölçüt CI'dır. Yeni ortamda `arduino-cli` + `sketch.yaml` profili tercih edilir.
 - **Depodaki derleme:** `arduino-cli compile --profile sub2 EVBoard_AirRadar` (SUB3 için `--profile sub3 --build-property "compiler.cpp.extra_flags=-DFORCE_SUBBOARD=3"`). Kart paketi `esp32:esp32 3.3.13`, LovyanGFX 1.3.1, ArduinoJson 7.4.3; bölümleme `app3M_fat9M_16MB`, PSRAM OPI.
 - **GitHub Actions** (`build.yml`) her gönderimde iki profili derler, `scripts/validate_repeaters.py` çalıştırır ve çıktıyı `scripts/ci_paket.sh` ile paketler (birleşik dosya ve bootloader pakete girmez). GitHub Actions her gönderimde derler ve simülatörü çalıştırır; sonucu yeşil olmayan sürüm yayınlanmaz.
-- **Simülasyon:** davranış testleri (2192 denetim: dokunma akışları, kayıt dosyaları, çözücüler, ağ servislerinin taklitleri, web paneli) **depodadır (2026-12-20): `sim/` klasörü, `sh sim/calistir.sh`** (ayrıntı `sim/README.md`). Son satır `checks passed=N failed=0`; N `sim/denetim_sayisi.txt`'de yazar ve GitHub Actions her gönderimde çalıştırıp karşılaştırır. Yeni test `sim/sim_impl.inc`'e eklenir; sayı değişince `denetim_sayisi.txt`, bu satır ve iki README güncellenir. Test dosyalarının tek kaynağı depodur.
+- **Simülasyon:** davranış testleri (2344 denetim: dokunma akışları, kayıt dosyaları, çözücüler, ağ servislerinin taklitleri, web paneli) **depodadır (2026-12-20): `sim/` klasörü, `sh sim/calistir.sh`** (ayrıntı `sim/README.md`). Son satır `checks passed=N failed=0`; N `sim/denetim_sayisi.txt`'de yazar ve GitHub Actions her gönderimde çalıştırıp karşılaştırır. Yeni test `sim/sim_impl.inc`'e eklenir; sayı değişince `denetim_sayisi.txt`, bu satır ve iki README güncellenir. Test dosyalarının tek kaynağı depodur.
 - **Web sayfası:** `WEB_PAGE` içindeki JavaScript değişirse `node --check` ile sözdizimini denetle.
 - **Dürüst raporlama:** "derlendi", "simülasyonda geçti" ve "kartta denendi" ayrı şeylerdir. Hangisi yapıldıysa onu yaz. Yapmadığın bir doğrulamayı yapılmış gibi yazma.
 

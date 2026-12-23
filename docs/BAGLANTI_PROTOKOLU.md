@@ -136,7 +136,8 @@ hatta: 0D 01 01 10 08 01 04 40 B6 30 1A CD 93 00
 | 0x11 | TON | CTCSS / DCS gönderme ve alma |
 | 0x12 | SUSTURUCU, SES | Düzeyler |
 | 0x13 | PTT | Aç / kapat (bölüm 6) |
-| 0x20 | DURUM (olay) | Susturucu açık mı, RSSI, PTT, kalan gönderme süresi |
+| 0x17 | KANAL | Telsizin kanalı 1-16 (bölüm 5.3; 5.65.0) |
+| 0x20 | DURUM (olay) | PTT, kalan gönderme süresi (ms), kanal, bitiş nedeni (bölüm 5.3); susturucu ve RSSI ileride |
 | 0x30 | SES ALINAN (akış) | C6 → S3: telsizin sesi, PCM (bölüm 5.1) |
 | 0x31 | SES GİDEN (akış) | S3 → C6: gönderilecek ses, PCM (bölüm 5.1) |
 
@@ -164,8 +165,15 @@ yanıtı akış parçalarıyla SWR x1000 ve R, X dizileri.
 TEST): C6 → S3 ve S3 → C6 yönlerinde 1000 Hz sınama tonu, iki tarafta aynı ölçüm kodu (`src/link_audio.h`).
 Ek mesajlar: 0x3E SINAMA (istek: alan 1 kip 0 dur / 1 C6 ton yollasın, alan 2 frekans, alan 3 süre) ve 0x3F
 C6'nın aldığı sesin dökümü (olay, saniyede bir: parça, kayıp, kesinti, en uzun boşluk, tamponun en dar anı, tepe,
-frekans, bitti). Gerçek ses kaynağı (ADC) ve çıkışı (DAC / PWM) henüz yok; kartta ölçülen kesinti ve boşluk
-değerleri titreşim tamponunun boyunu belirleyecek.
+frekans, bitti). Ses çıkışı (DAC / PWM) henüz yok.
+
+**Canlı alım (5.61.0 / C6 0.5.0):** SINAMA kip 2: C6 ses girişini (GPIO0, ADC1 kanal 0; 48 kHz çevrim, üçlü ortalama
+ile 16 kHz, orta gerilim çıkarılır, tam ölçek +-1,65 V) 0x30 parçalarıyla yollar. Alan 3 (süre, 1 - 60 s) bir
+kiradır: S3 isteği yineledikçe uzar (S3 4 saniyede bir, 10 s'lik kirayla yineler), yinelenmezse C6 kendiliğinden
+durur. Yanıt alan 1: 0 tamam, 1 geçersiz ya da güncelleme sürüyor, 2 ses girişi yok, 3 çevirici açılmadı. C6 ses
+girişini TANIŞMA'da özellik biti 2 (`FEAT_AUDIO_IN`) ile duyurur. Yalnızca alımdır, verici hiçbir zaman istenmez.
+Devre: telsiz hoparlör çıkışı > ayırıcı trafo > 1,65 V orta gerilim > 1 kΩ > GPIO0, girişte 3V3 ve GND'ye birer
+koruma diyodu (BAT85 / 1N4148).
 
 - **Biçim (öneri):** 16 kHz, 16 bit, tek kanal. S3'ün ses hattı ve çözücüleri (AFSK, SSTV, DTMF, Mors) zaten
   16 kHz çalışıyor; yeniden örnekleme gerekmez. Hat yetmezse 8 kHz'e inilir (S3'te `audio_dsp.h`'deki 8→16 kHz
@@ -229,13 +237,24 @@ PTT'yi bırakır; tek gönderim için üst süre C6'da da uygulanır.
 **Açık:** C6'da bu dört uç için yer var mı (modül listesi kesinleşince sayılacak; sığmazsa önce maniple girişi
 bırakılır). Kullanıcının elinde şu an HF telsiz yok; önce (a) yapılacak.
 
+### 5.3 Kanal, PTT ve giden ses (5.65.0 / C6 0.6.0; TYT-5000)
+
+C6 `FEAT_RADIO_TX` (özellik biti 3) ile duyurur. Kartta denenmedi.
+
+- **KANAL (0x17, istek):** alan 1 = kanal 1-16. Yanıt: alan 1 = 0 tamam / 1 sınır dışı / 2 gönderme sürüyor, alan 2 = şimdiki kanal. S3 her tanışmadan sonra kanalı yeniden yollar.
+- **Gönderme:** ayrı PTT isteği yok; 0x31 parçasındaki PTT bayrağı (alan 3) 1 ise verici basılır. İlk 50 ms sessizdir, C6 80 ms biriktirip çalar. Bırakma: PCM'siz, bayrağı 0 olan parça (üç kez); C6 kuyrukta kalan sesi çalıp vericiyi bırakır.
+- **DURUM (0x20, olay):** değişince ve gönderirken 250 ms'de bir: 1 PTT, 2 kalan ms, 3 kanal, 4 bitiş nedeni (0 bırakıldı, 1 süre doldu, 2 ses kesildi, 3 bağlantı, 4 güncelleme).
+- Süre dolduktan sonra S3 bayrağı bırakmadan ya da 500 ms susmadan verici yeniden basılmaz.
+- **Uçlar:** 74HC595 SER GPIO19, SRCLK GPIO20, RCLK GPIO21, OE GPIO11 (3V3'e 10 kΩ şart), Q0-Q3 kanal (Gray), Q4 PTT; her çıkış bir PC817. 595 beslemesi 3V3.
+- **Ses çıkışı (0.6.1: yalnızca PTT basılıyken açık, öteki zamanlarda uç 0 V):** GPIO18, I2S PDM (DAC kipi) > 1 kΩ / 47 nF iki kademe > 10 µF > 600:600 trafo > 10 kΩ / 470 Ω > 1 µF > MIC (+).
+
 ## 6. Güvenlik kuralları
 
 Bunlar projenin değişmez kurallarının C6 tarafındaki karşılığıdır; **C6 kendisi uygular**, S3'e güvenmez.
 
 - S3'ten 2 saniye "buradayım" gelmezse C6 **göndermeyi keser** (ekran donsa bile verici açık kalmaz).
 - Giden ses akışı 500 ms kesilirse C6 PTT'yi bırakır.
-- Gönderme süre sınırı (TOT) C6'dadır; varsayılan en fazla 120 s (rdio da böyle). Aynı anda yalnızca bir kaynak (ekran, web, ağ) gönderebilir.
+- Gönderme süre sınırı (TOT) C6'dadır; **10 s** (kullanıcı kararı, 2026-12-23; `RADIO_TOT_MS`). Aynı anda yalnızca bir kaynak (ekran, web, ağ) gönderebilir.
 - Frekans sınırı (SA868S: 430 – 440 MHz; Türkiye band planı) C6'da da denetlenir; sınır dışı istek reddedilir.
 - Denetim sinyalin **kapladığı aralıkla** yapılır (merkez ± yarım bant genişliği; FM 12,5 / 25 kHz), yalnızca merkez frekansla değil; aralığın tamamı lisans sınıfına açık bölümde olmalı (bölüm 12.6).
 - Güncelleme sırasında telsiz kapalıdır.

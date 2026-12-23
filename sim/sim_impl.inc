@@ -118,7 +118,11 @@ namespace sim { int fcReq = 0, fcCode = 200, fcStormAt = -1; bool fcHail = false
     o += "]},\"daily\":{\"time\":[" + std::to_string(t0) + "," + std::to_string(t0 + 86400) + "," + std::to_string(t0 + 172800) + "," + std::to_string(t0 + 259200) + "],\"weather_code\":[3,61,0,95],\"temperature_2m_max\":[14.2,11.0,16.5,18.1],\"temperature_2m_min\":[6.1,5.0,4.8,9.9],\"precipitation_probability_max\":[20,80,0,65],\"wind_speed_10m_max\":[22.0,35.5,9.0,28.0]}}";
     return o; } }
 namespace sim { int losReq = 0, losCode = 200, losPoints = 0; double losHill = 0; std::string losUrl; std::string dxcRx, dxcTx, dxcHost; bool dxcConn = false; int dxcConnects = 0, dxcPort = 0, dxcFeedPos = 0; uint64_t dxcT0 = 0; bool dxcFail = false; }
+// 5.62: the project's own site (81_site.ino); the answers follow site/hdapi/api.php
+namespace sim { int siteReq = 0, siteCode = 200; std::string siteUrl, siteNear, siteTrack, siteHeard; std::vector<std::string> siteUrls; }
 int HTTPClient::GET() { char b[300]; _body.clear();
+  if (_url.find("hamdeck.serkantan.com.tr/hdapi/") != std::string::npos) { sim::siteReq++; sim::siteUrl = _url; sim::siteUrls.push_back(_url); _code = sim::siteCode;
+    _body = _code != 200 ? std::string("{\"hata\":\"x\"}") : _url.find("q=yakin") != std::string::npos ? sim::siteNear : _url.find("q=iz") != std::string::npos ? sim::siteTrack : sim::siteHeard; return _code; }
   if (_url.find("services.swpc.noaa.gov/json/goes/primary/xray-flares-latest.json") != std::string::npos) { sim::xrReq++; _code = sim::xrCode; _body = _code == 200 ? sim::xrBody() : "error"; return _code; }
   else if (_url.find("prop.kc2g.com/") != std::string::npos) { sim::ionoReq++; sim::ionoUrl = _url; _code = sim::ionoCode; _body = _code == 200 ? sim::ionoBody() : "error"; return _code; }
   else if (_url.find("services.swpc.noaa.gov") != std::string::npos) { sim::swpcReq++; _code = sim::swpcCode; const bool nw = sim::swpcFmt == 1;      // 1: new format (objects, bare numbers), 0: old (header row, quoted)
@@ -312,7 +316,7 @@ int main(int argc, char** argv) {
     msgAdd("TA9ZZ", "arrives while the map is shown", "11", false); showScreen(SCR_APRS); const size_t before = sim::nvs["airradar/msgs"].size(); msgAdd("TA9ZZ", "second", "12", false); run(30000); check(sim::nvs["airradar/msgs"].size() == before, "an arriving message is not written at once"); run(40000); check(sim::nvs["airradar/msgs"].size() > before && screen == SCR_APRS, "it is stored within about a minute, same screen");
     tap(LB_MENU_X + 40, LB_Y + 20); tapMenu(2); }
   tap(MSG_BACK_X + 40, MSG_BTN_Y + 30); check(screen == SCR_APRS, "messages BACK -> map");
-  tap(LB_MENU_X + 40, LB_Y + 20); tapMenu(1); check(screen == SCR_SETTINGS && settingRowCount() == 10, "APRS settings: ten rows (v5.20: SERVER, PORT; v5.28: RF LINKS ON MAP)"); { const int n = messageCount; tap(240, setY(ASET_CLEARMSG)); check(messageCount == n && n > 0, "CLEAR MESSAGES: the first tap only asks"); shot("54_aprs_settings"); tap(240, setY(ASET_CLEARMSG)); check(messageCount == 0 && screen == SCR_SETTINGS && !sim::nvs.count("airradar/msgs"), "second tap erases them, also from storage");
+  tap(LB_MENU_X + 40, LB_Y + 20); tapMenu(1); check(screen == SCR_SETTINGS && settingRowCount() == 11, "APRS settings: eleven rows (v5.20: SERVER, PORT; v5.28: RF LINKS ON MAP; v5.62: SITE DATA)"); { const int n = messageCount; tap(240, setY(ASET_CLEARMSG)); check(messageCount == n && n > 0, "CLEAR MESSAGES: the first tap only asks"); shot("54_aprs_settings"); tap(240, setY(ASET_CLEARMSG)); check(messageCount == 0 && screen == SCR_SETTINGS && !sim::nvs.count("airradar/msgs"), "second tap erases them, also from storage");
     tap(240, setY(ASET_CLEARMSG)); sim::us += 6000000ull; run(200); tap(240, setY(ASET_CLEARMSG)); check(aprsConfirmMs[0] != 0, "the confirmation times out after five seconds"); sim::us += 6000000ull;
     sim::files["/t/9/1/2.png"] = "x"; sim::fsFormatted = false; tap(240, setY(ASET_MAPCACHE)); check(!sim::fsFormatted, "CLEAR MAP CACHE: first tap asks"); { const std::string keepQ = sim::files.count("/qso.dat") ? sim::files["/qso.dat"] : std::string("Q"); sim::files["/qso.dat"] = keepQ; sim::files["/sstv.bmp"] = "BMx"; sim::files["/wx.dat"] = "W"; sim::files["/mesh.dat"] = "M"; sim::files["/repeaters.csv"] = "R"; sim::files["/t/12/5/6.png"] = "y";
       tap(240, setY(ASET_MAPCACHE)); int tiles = 0; for (auto& e : sim::files) if (e.first.rfind("/t/", 0) == 0) tiles++;
@@ -807,13 +811,14 @@ int main(int argc, char** argv) {
       tap(LB_MENU_X + 40, LB_Y + 20); tapMenu(2); check(screen == SCR_MESH_FEED && meshPktCount > 3, "mesh menu > PACKET LOG"); shot("69f_mesh_packets"); check(meshPkts[meshPktCount - 1].port == 1 && meshPkts[meshPktCount - 1].to == meshNodeId() && meshPkts[meshPktCount - 1].from == N1, "newest row is the direct text to us");
       tap(SET_BACK_X + 60, SATB_Y + 30); check(screen == SCR_MESH, "packet log BACK");
       // messages and nodes survive a restart (v4.5)
-      check(sim::files.count("/mesh.dat") == 1, "messages were written to the file during a page change");
-      { meshStoreSavedMs = 0; meshStoreDirty = true; showScreen(SCR_MESH); const int mc = meshMsgCount, nc = meshNodeCount; char last[124]; strcpy(last, meshMsgs[mc - 1].text); const uint32_t n0 = meshNodes[0].id;
+      check(sim::files.count("/meshmsg.dat") == 1, "messages were written to the file during a page change");
+      { meshStoreSavedMs = 0; meshStoreDirty = true; showScreen(SCR_MESH); meshNodesSave(); const int mc = meshMsgCount, nc = meshNodeCount; char last[248]; strcpy(last, meshMsgs[mc - 1].text); const uint32_t n0 = meshNodes[0].id;
         meshMsgCount = meshNodeCount = 0; memset(meshMsgs, 0, sizeof(MeshMsg) * MESH_MSGS); memset(meshNodes, 0, sizeof(MeshNode) * MESH_NODES); meshStoreLoad(); check(meshMsgCount == mc && meshNodeCount == nc && !strcmp(meshMsgs[mc - 1].text, last) && meshNodes[0].id == n0, "after a restart messages and nodes come back from the file");
-        const std::string before = sim::files["/mesh.dat"]; sim::meshRx += env(N1, ALL, 5010, 1, "one more", "!a1b2c3d4"); run(1500); showScreen(SCR_MESH); check(sim::files["/mesh.dat"] == before && meshStoreDirty, "no second flash write within a minute");
-        sim::us += 61ull * 1000000ull; run(500); showScreen(SCR_MESH); check(sim::files["/mesh.dat"] != before && !meshStoreDirty, "written at the next page change after a minute");
-        const std::string b2 = sim::files["/mesh.dat"]; sim::meshRx += env(N1, ALL, 5011, 1, "and another", "!a1b2c3d4"); run(3000); check(sim::files["/mesh.dat"] == b2, "nothing written while the page stays open"); sim::us += 605ull * 1000000ull; run(6000); check(sim::files["/mesh.dat"] != b2, "after ten minutes without a page change it is saved anyway"); run(30000);
-        const std::string keep = sim::files["/mesh.dat"]; const int mc2 = meshMsgCount; sim::files["/mesh.dat"] = keep.substr(0, 100); meshMsgCount = meshNodeCount = 0; meshStoreLoad(); check(meshMsgCount == 0 && meshNodeCount == 0, "a damaged file is ignored"); sim::files["/mesh.dat"] = keep; meshStoreLoad(); check(meshMsgCount == mc2, "and the good one loads again"); }
+        const std::string before = sim::files["/meshmsg.dat"]; sim::meshRx += env(N1, ALL, 5010, 1, "one more", "!a1b2c3d4"); run(1500); showScreen(SCR_MESH); check(sim::files["/meshmsg.dat"] == before && meshStoreDirty, "no second flash write within a minute");
+        sim::us += 61ull * 1000000ull; run(500); showScreen(SCR_MESH); check(sim::files["/meshmsg.dat"] != before && !meshStoreDirty, "written at the next page change after a minute");
+        const std::string b2 = sim::files["/meshmsg.dat"]; sim::meshRx += env(N1, ALL, 5011, 1, "and another", "!a1b2c3d4"); run(3000); check(sim::files["/meshmsg.dat"] == b2, "nothing written while the page stays open"); sim::us += 605ull * 1000000ull; run(6000); check(sim::files["/meshmsg.dat"] != b2, "after ten minutes without a page change it is saved anyway"); run(30000);
+        const std::string keep = sim::files["/meshmsg.dat"], keepN = sim::files["/mesh.dat"]; meshNodesSave(); const std::string keepN2 = sim::files["/mesh.dat"]; const int mc2 = meshMsgCount, nc2 = meshNodeCount;
+        sim::files["/mesh.dat"] = keepN2.substr(0, 100); meshMsgCount = meshNodeCount = 0; meshStoreLoad(); check(meshNodeCount == 0 && meshMsgCount == mc2, "a damaged node file is ignored; the messages, in their own file, still load"); sim::files["/mesh.dat"] = keepN2; meshStoreLoad(); check(meshMsgCount == mc2 && meshNodeCount == nc2, "and the good one loads again"); }
       // sound on a new message (v4.5)
       showScreen(SCR_MESH); tap(LB_MENU_X + 40, LB_Y + 20); tapMenu(1); check(bgMesh == 1 && sim::nvs["airradar/bgm"] == "1" && sndMesh == 2, "STAY CONNECTED has two states now; the message tone lives in SETTINGS > SOUND"); shot("61c_mesh_settings_sound"); tap(SET_BACK_X + 60, SET_BACK_Y + 30); tapMenu(0); check(screen == SCR_HOME, "HOME"); run(26000); check(meshState == MESH_ONLINE, "online on HOME");
       { auto logged = [](const char* what) { int n = 0; for (auto& l : sim::serialLog) if (l.find(what) != std::string::npos) n++; return n; }; const int l0 = logged("Mesaj uyarisi"); sim::meshRx += env(N1, ALL, 5020, 1, "beep?", "!a1b2c3d4"); run(1500); check(logged("Mesaj uyarisi") == l0 + 1, "a new message plays its tone"); tapHome(3); check(appMode == MODE_SAT, "HOME > SATELLITES"); run(4000); shot("69g_sat_new"); pressBoot(); tap(LB_MENU_X + 40, LB_Y + 20); tapMenu(0); check(screen == SCR_HOME, "sat menu HOME"); }
@@ -2839,24 +2844,6 @@ int main(int argc, char** argv) {
     sim::heapBlock = 7000; run(6000); check(memLow && memLowCount == c0 + 2, "a largest block under 8000 warns too, with plenty free"); sim::heapBlock = b0; run(6000); check(!memLow, "(cleared)");
     { showScreen(SCR_HOME); run(1500); check(red() == 0, "HOME: the line is gone"); }
     sim::heapFree = f0; sim::heapBlock = b0; run(6000);
-    { // 5.60.4: temporary radar frame and page change measurements (the simulated clock does not move inside a turn:
-      // every time is 0 here, only the lines and the names are checked)
-      showScreen(SCR_RADAR); run(500); const size_t d0 = sim::serialLog.size(); run(61000);
-      size_t at = 0; for (size_t q = d0; q < sim::serialLog.size(); q++) if (sim::serialLog[q].rfind("Radar kare (us):", 0) == 0) { at = q; break; }
-      const std::string rl = at ? sim::serialLog[at] : std::string();
-      check(at && rl.find(" arka plan kopyala ") != std::string::npos && rl.find(" grid ") != std::string::npos && rl.find(" tarama gostergesi ") != std::string::npos
-            && rl.find(" ekrana aktar ") != std::string::npos && rl.find("; toplam ") != std::string::npos && rl.find(", kare ") != std::string::npos
-            && rl.find("; tuval ") != std::string::npos && rkFrames < 5000, "v5.60.4: on the radar the log gets a frame line (14 parts, total, frame count, canvas memory) every minute");
-      showScreen(SCR_HOME); run(61000); const size_t d1 = sim::serialLog.size(); run(61000);     // (the first minute may still hold radar frames)
-      check(said(d1, "Radar kare (us):") == 0 && said(d1, "Dongu: ") >= 1, "(a minute without radar frames writes no frame line)");
-      const uint32_t keep = ssLogMinUs; ssLogMinUs = 0;
-      showScreen(SCR_RADAR); run(500); size_t d2 = sim::serialLog.size(); showScreen(SCR_HOME);
-      char want[64]; snprintf(want, sizeof(want), "Sayfa gecisi %d > %d: ", SCR_RADAR, SCR_HOME);
-      check(said(d2, want) == 1 && said(d2, "(kayit 0 ms: yok; tuval birak 0 ms; cizim 0 ms)") == 1, "v5.60.4: a slow page change writes one line: from > to, saves, canvas release, drawing");
-      d2 = sim::serialLog.size(); showScreen(SCR_SETTINGS);
-      check(said(d2, "Sayfa gecisi ") == 1 && said(d2, "tuval birak") == 0, "(the canvas release is shown only when leaving the radar)");
-      ssLogMinUs = keep; showScreen(SCR_HOME); run(1500);
-    }
     { // 5.60.5: the unchanging radar background is drawn once into a second canvas; the frame stays pixel for pixel the same
       setMode(MODE_RADAR); showScreen(SCR_RADAR); run(3000);
       check(radarCanvas.getBuffer() != nullptr && radarBg.getBuffer() != nullptr && radarBgMask != nullptr, "v5.60.5: the background canvas and its mask are allocated with the radar canvas");
@@ -2902,19 +2889,19 @@ int main(int argc, char** argv) {
       setMode(MODE_HOME); showScreen(SCR_HOME); run(2500); meshStoreFlush(); run(2500);
       size_t n0 = sim::serialLog.size(); meshMarkNodesDirty();
       showScreen(SCR_SETTINGS); showScreen(SCR_HOME); showScreen(SCR_SETTINGS);
-      check(said(n0, "Mesh kaydi:") == 0 && meshNodesDirty, "v5.60.5: only nodes changed: page changes do not write the mesh file");
+      check(said(n0, "Mesh dugum kaydi:") == 0 && meshNodesDirty, "v5.60.5: only nodes changed: page changes do not write the mesh file");
       meshStoreService(millis() - 7);
-      check(said(n0, "Mesh kaydi:") == 0 && meshNodesDirty, "(a node time written in the same turn does not count as 15 minutes: signed difference)");
+      check(said(n0, "Mesh dugum kaydi:") == 0 && meshNodesDirty, "(a node time written in the same turn does not count as 15 minutes: signed difference)");
       meshStoreSavedMs = 0; meshStoreDirty = true; n0 = sim::serialLog.size(); showScreen(SCR_HOME);
-      check(said(n0, "Mesh kaydi:") == 1 && !meshStoreDirty && !meshNodesDirty, "v5.60.5: a message changed: written at the next page change (the nodes go with it)");
+      check(said(n0, "Mesh dugum kaydi:") == 0 && !meshStoreDirty && meshNodesDirty, "v5.63: a message changed: the page change does not write the nodes with it");
       run(2500); meshMarkNodesDirty(); sim::us += 14ull * 60ull * 1000000ull; n0 = sim::serialLog.size(); meshStoreService(millis() - 7); showScreen(SCR_SETTINGS);
-      check(said(n0, "Mesh kaydi:") == 0 && meshNodesDirty, "(14 minutes later: still not written)");
+      check(said(n0, "Mesh dugum kaydi:") == 0 && meshNodesDirty, "(14 minutes later: still not written)");
       sim::us += 61ull * 1000000ull; n0 = sim::serialLog.size(); meshStoreService(millis() - 7);
-      check(said(n0, "Mesh kaydi:") == 1 && !meshNodesDirty && screen == SCR_SETTINGS, "v5.60.5: 15 minutes after the first node change the nodes are written even without a page change");
+      check(said(n0, "Mesh dugum kaydi:") == 1 && !meshNodesDirty && screen == SCR_SETTINGS, "v5.60.5: 15 minutes after the first node change the nodes are written even without a page change");
       run(2500); meshMarkNodesDirty(); n0 = sim::serialLog.size(); showScreen(SCR_SLEEP);
-      check(said(n0, "Mesh kaydi:") == 1 && !meshNodesDirty, "v5.60.5: going to sleep writes the waiting node changes");
+      check(said(n0, "Mesh dugum kaydi:") == 1 && !meshNodesDirty, "v5.60.5: going to sleep writes the waiting node changes");
       showScreen(SCR_HOME); run(2500); meshMarkNodesDirty(); n0 = sim::serialLog.size(); meshStoreFlush();
-      check(said(n0, "Mesh kaydi:") == 1 && !meshNodesDirty, "(and so does the flush before a firmware update)");
+      check(said(n0, "Mesh dugum kaydi:") == 1 && !meshNodesDirty, "(and so does the flush before a firmware update)");
       run(500);
     }
     { // 5.60.5: MOON page reads its calculation from a cache; the picture stays the same
@@ -2933,15 +2920,6 @@ int main(int argc, char** argv) {
       showScreen(SCR_PROP_MENU); run(300); c0 = moonCalcs; showScreen(SCR_MOON);
       check(moonCalcs == c0 + 1, "(leaving and opening the page again calculates again)");
       showScreen(SCR_HOME); run(300);
-    }
-    { // 5.60.5: temporary measurement of the APRS map drawing in the page change line
-      const uint32_t keep = ssLogMinUs; ssLogMinUs = 0; setMode(MODE_APRS); run(1000);
-      showScreen(SCR_HOME); size_t n0 = sim::serialLog.size(); showScreen(SCR_APRS);
-      check(said(n0, "; APRS (ms): harita kur ") == 1 && said(n0, ", istasyonlar ") == 1 && said(n0, ", ekrana aktar ") == 1 && said(n0, "; harita ") == 1,
-            "v5.60.5: a page change into the APRS map adds the parts of the drawing (map build, stations, push...) to its line");
-      n0 = sim::serialLog.size(); showScreen(SCR_HOME);
-      check(said(n0, "Sayfa gecisi ") == 1 && said(n0, "APRS (ms)") == 0, "(other pages do not get them)");
-      ssLogMinUs = keep; setMode(MODE_HOME); run(500);
     }
   }
 
@@ -2995,7 +2973,7 @@ int main(int argc, char** argv) {
 
   { // ---- v5.52: the large tables live in PSRAM (pointers allocated by memInit_*() at the start of setup)
     auto said = [](size_t from, const char* what) { int n = 0; for (size_t q = from; q < sim::serialLog.size(); q++) if (sim::serialLog[q].find(what) != std::string::npos) n++; return n; };
-    check(memTabCount == 64 && memTabBytes > 30000 && said(0, "tablo PSRAM'de") == 1, "64 tables, more than 30 KB, were taken out of internal RAM at start"); printf("  tables in PSRAM: %d, %u bytes\n", memTabCount, (unsigned)memTabBytes);
+    check(memTabCount == 66 && memTabBytes > 30000 && said(0, "tablo PSRAM'de") == 1, "66 tables, more than 30 KB, were taken out of internal RAM at start"); printf("  tables in PSRAM: %d, %u bytes\n", memTabCount, (unsigned)memTabBytes);
     check(said(0, "Bellek[acilis]") == 1 && said(0, "Bellek[tablolar]") == 1 && said(0, "Bellek[setup bitti]") == 1 && said(0, "Bellek: yigin payi") == 1, "the start-up writes its memory stages and the stack margins to the serial port");
     { // 5.60.3: before the audio task exists the stack line said "ses 0 / 4096", which reads like an exhausted stack
       TaskHandle_t keep = audioTaskHandle; const size_t d0 = sim::serialLog.size();
@@ -3277,7 +3255,7 @@ int main(int argc, char** argv) {
     printf("  S3>C6: sent %u, C6 got %u, gap %u ms, buffer low %u ms, %u Hz\n", (unsigned)htSent, (unsigned)htC6Frames, (unsigned)htC6Gap, (unsigned)(htC6Level / 16), (unsigned)htC6Freq); shot("314_audio_test_done");
     { tap(HTB_TX_X + 60, MB_Y + 30); pump(2000); dropToC6 = 2; pump(2000); tap(HTB_TX_X + 60, MB_Y + 30); pump(1500); check(htC6Done && htC6Lost >= 6 && htC6Lost <= 10 && htC6Frames + htC6Lost == htSent, "two bursts lost on the way to the C6: the C6 counts exactly the missing parts"); }
     // the C6 ignores a transmit request: there is no radio in this firmware
-    { size_t m0 = sim::serialLog.size(); uint8_t raw[300], out[320], p[180], pcm[160] = {0}; lk::Writer w(p, sizeof p); w.u32(lk::AUD_COUNTER, 0); w.put(lk::AUD_PCM, pcm, 160); w.u8(lk::AUD_PTT, 1); for (int k = 0; k < 2; k++) { const size_t m = lk::frameBuild(lk::T_STREAM, lk::M_RADIO, lk::RADIO_AUDIO_TX, (uint8_t)k, p, w.len, raw, sizeof raw, out, sizeof out); for (size_t i = 0; i < m; i++) c6.onByte(out[i], millis()); } pump(1500); check(c6.audPttAsked == 2 && said(m0, "PTT istendi ama bu yazilimda telsiz yok") == 1, "C6: a part that asks for the transmitter is measured but the request is ignored and logged once"); }
+    { size_t m0 = sim::serialLog.size(); uint8_t raw[300], out[320], p[180], pcm[160] = {0}; lk::Writer w(p, sizeof p); w.u32(lk::AUD_COUNTER, 0); w.put(lk::AUD_PCM, pcm, 160); w.u8(lk::AUD_PTT, 1); for (int k = 0; k < 2; k++) { const size_t m = lk::frameBuild(lk::T_STREAM, lk::M_RADIO, lk::RADIO_AUDIO_TX, (uint8_t)k, p, w.len, raw, sizeof raw, out, sizeof out); for (size_t i = 0; i < m; i++) c6.onByte(out[i], millis()); } pump(1500); check(c6.audPttAsked == 2 && said(m0, "PTT istendi ama bu kartta telsiz yok") == 1, "C6: a part that asks for the transmitter is measured but the request is ignored and logged once"); }
     // link lost in the middle; no test during an update
     { tap(HTB_RX_X + 60, MB_Y + 30); pump(1000); c6Alive = false; pump(5000); check(htDir == HT_IDLE && !strcmp(htNote, "link lost"), "the link drops during a test: it ends with 'link lost'"); c6Alive = true; c6.audTxStop(); fromS3.clear(); pump(3000); check(hkState == HK_ONLINE, "(linked again)"); }
     { hkUpd = HU_DATA; tap(HTB_TX_X + 60, MB_Y + 30); check(htDir == HT_IDLE && strstr(htNote, "being updated"), "no audio test while the C6 is being updated"); hkUpd = HU_IDLE; }
@@ -3367,7 +3345,7 @@ int main(int argc, char** argv) {
     LGFX_EVBoard::textHook = [](LGFX_Sprite* g, const char* s, int x, int) { drawn++; const int w = g->textWidth(s); const int d = (int)g->getTextDatum() & 3; const int l = d == 1 ? x - w / 2 : d == 2 ? x - w : x;
       for (const unsigned char* q = (const unsigned char*)s; *q; q++) if (*q >= 0xC0 && (q[1] & 0xC0) != 0x80) { if (cut.size() < 40) cut.push_back(std::string("screen ") + std::to_string((int)screen) + ": \"" + s + "\""); break; }
       if (l < 0 || l + w > g->width()) { char b[200]; snprintf(b, sizeof b, "screen %d: \"%s\" (%d..%d)", (int)screen, s, l, l + w); if (over.size() < 40) over.push_back(b); } };
-    static const int PAGES[] = { SCR_HOME, SCR_COMMON, SCR_SCREEN_LED, SCR_THEME, SCR_SOUND, SCR_SYSINFO, SCR_RESET, SCR_ACCOUNTS, SCR_HELPER, SCR_HAM, SCR_HAM_CLOCK, SCR_HAM_BAND, SCR_HAM_RPT, SCR_PROP_MENU, SCR_HAM_PROP,
+    static const int PAGES[] = { SCR_HOME, SCR_COMMON, SCR_SCREEN_LED, SCR_THEME, SCR_SOUND, SCR_SYSINFO, SCR_RESET, SCR_ACCOUNTS, SCR_HELPER, SCR_RADIO, SCR_HAM, SCR_HAM_CLOCK, SCR_HAM_BAND, SCR_HAM_RPT, SCR_PROP_MENU, SCR_HAM_PROP,
       SCR_PROP_ALL, SCR_MOON, SCR_HAM_BEACONS, SCR_HAM_AURORA, SCR_HAM_OPEN, SCR_HAM_VHFDX, SCR_IONO, SCR_FORECAST, SCR_DX_MENU, SCR_DXC, SCR_SPOTS, SCR_LOG, SCR_HAM_PREFIX, SCR_HAM_CONTEST, SCR_HAM_TOOLS, SCR_HAM_GRID,
       SCR_HAM_CALC, SCR_HAM_REF, SCR_HAM_MORSE, SCR_HAM_CWRX, SCR_HAM_DTMF, SCR_HAM_SSTV, SCR_SSTV_GAL, SCR_KEYER, SCR_HAM_EMG, SCR_QUAKE, SCR_GPS, SCR_GPS_SKY, SCR_WEB };
     for (int i = 0; i < (int)(sizeof(PAGES) / sizeof(PAGES[0])); i++) { setMode(MODE_HOME); showScreen(PAGES[i]); run(1200); char n[40]; snprintf(n, sizeof n, "tr_%02d_%d", i, PAGES[i]); shot(n); }
@@ -3382,11 +3360,233 @@ int main(int argc, char** argv) {
       check(saw && strcmp(tr("NEVER"), "ASLA") == 0, "Turkish: SCREEN OFF AFTER shows ASLA when the screen never turns off"); }
     for (auto& o : cut) printf("    cut letter: %s\n", o.c_str());
     check(cut.empty(), "Turkish: no text is cut in the middle of a letter (buffer too short for the two-byte letters)");
-    check(drawn > 1500 && over.empty(), "Turkish: on 44 pages and in 5 modes (page, menu, settings) no text runs past the screen edge");
+    check(drawn > 1500 && over.empty(), "Turkish: on 45 pages and in 5 modes (page, menu, settings) no text runs past the screen edge");
     setMode(MODE_HOME); showScreen(SCR_SCREEN_LED); tap(XSET_LANG_X + 50, XSET_LANG_Y + 15);
     check(uiLang == LANG_EN && sim::nvs["airradar/lang"] == "0" && strcmp(tr("BACK"), "BACK") == 0, "second tap: English again, stored");
     tap(XSET_BACK_X + 190, SET_BACK_Y + 30); check(screen == SCR_COMMON, "BACK and THEME & CYCLE stay where they were");
   }
+  { // ---- v5.61: LISTEN - live sound from the audio input of the C6 (IO0), played on the display board
+    auto said = [](size_t from, const char* what) { int n = 0; for (size_t q = from; q < sim::serialLog.size(); q++) if (sim::serialLog[q].find(what) != std::string::npos) n++; return n; };
+    static C6Core c6; static std::string toS3, fromS3; static bool micOpen, micFail, micDry; static int micStarts; static double micPh, micAmp; static uint32_t micLast; micOpen = micFail = micDry = false; micStarts = 0; micPh = 0; micAmp = 4000; micLast = 0;
+    Serial2.in = &toS3; Serial2.out = &fromS3; toS3.clear(); fromS3.clear(); const uint32_t fwSize0 = hkFwSize; hkFwSize = 0; const uint8_t vol0 = sndVol; sndVol = 4;
+    c6 = C6Core(); c6.fwVersion = "0.5.0"; c6.boardName = "ESP32-C6-DevKitC-1"; c6.write = [](const uint8_t* dta, size_t n, void*) { toS3.append((const char*)dta, n); };
+    c6.micStart = [](void*) { micStarts++; if (micFail) return false; micOpen = true; micLast = millis(); return true; };
+    c6.micStop = [](void*) { micOpen = false; };
+    static uint32_t micOwed; micOwed = 0;
+    c6.micRead = [](int16_t* out, int maxN, void*) { const uint32_t now = millis(); micOwed += (now - micLast) * 16; micLast = now; if (micDry) { micOwed = 0; return 0; } int n = 0; while (n < maxN && micOwed > 0) { out[n++] = (int16_t)(micAmp * sin(micPh)); micPh += 2 * M_PI * 1000 / 16000; micOwed--; } return n; };
+    c6.begin(millis());
+    static bool c6Alive; c6Alive = true;
+    auto pump = [&](int ms) { for (int t = 0; t < ms; t += 20) { run(20); audioTail = audioHead; if (c6Alive) { for (size_t i = 0; i < fromS3.size(); i++) c6.onByte((uint8_t)fromS3[i], millis()); c6.tick(millis()); } fromS3.clear(); } };
+    auto lis = [&]() { tap(HTB_LIS_X + 60, MB_Y + 30); };
+    setMode(MODE_HOME); run(300); showScreen(SCR_HELPER); tap(HKB_ONOFF_X + 60, MB_Y + 30); pump(3000); check(hkState == HK_ONLINE && (hkFeatures & lk::FEAT_AUDIO_IN), "C6 0.5.0 announces its audio input");
+    tap(HKB_TEST_X + 40, MB_Y + 30); pump(300);
+    { const uint32_t f0 = hkFeatures; hkFeatures &= ~lk::FEAT_AUDIO_IN; lis(); check(htDir == HT_IDLE && !strcmp(htNote, tr("update the C6 first (C6 BOARD)")) && micStarts == 0, "an older C6: LISTEN explains, nothing starts"); hkFeatures = f0; }
+    { size_t n0 = sim::serialLog.size(); const uint32_t hd = audioHead; lis(); check(htDir == HT_LISTEN && htPlay, "LISTEN starts"); pump(3000);
+      check(c6.micOn && micOpen && htRx.frames > 500 && htRx.lost == 0 && htRx.under == 0 && htRx.freq() >= 998 && htRx.freq() <= 1002 && htRx.peak >= 3950 && htRx.peak <= 4000 && audioHead - hd > 40000, "the sound at the C6 input reaches the speaker: nothing lost, pitch and level unchanged");
+      check(htShowMv >= 138 && htShowMv <= 145, "the level row shows millivolts rms (4000 of 32768 peak = 142 mV)"); shot("330_listen_level");
+      pump(27000); check(htDir == HT_LISTEN && c6.micOn && micStarts == 1 && htRx.lost == 0 && htRx.under == 0, "30 s later it still plays: the request is renewed, the input is not reopened");
+      micAmp = 32000; pump(1200); check(htShowPeak >= 30000, "(input near full scale)"); shot("331_listen_loud"); micAmp = 100; pump(1200); check(htShowMv < 25, "(quiet input)"); shot("332_listen_quiet"); micAmp = 4000;
+      check(htFlashQuiet(), "no flash writes while listening");
+      lis(); pump(300); check(htDir == HT_IDLE && !c6.micOn && !micOpen && said(n0, "Telsiz dinleme bitti (stopped)") == 1, "STOP ends it on both boards and logs one line"); }
+    // v5.64: the noise gate - a weak steady tone is not played, speech is, from its first sample
+    { auto out = [&](int ms) { const uint32_t h0 = audioHead; pump(ms); int pk = 0; const uint32_t n = std::min<uint32_t>(audioHead - h0, AUDIO_RING); for (uint32_t i = 0; i < n; i++) pk = std::max(pk, abs((int)audioRing[(audioHead - 1 - i) & (AUDIO_RING - 1)])); return pk; };
+      const size_t n0 = sim::serialLog.size(); micAmp = 309; const uint32_t hd = audioHead; lis(); const int quiet = out(900); pump(1200);
+      check(htDir == HT_LISTEN && !htGateOpen && htGateOpens == 0 && quiet == 0 && htShowMv >= 10 && htShowMv <= 11 && audioHead - hd > 30000, "gate: an 11 mV tone is not heard, the level row still shows it, the speaker queue keeps flowing"); shot("334_listen_gate");
+      micAmp = 4000; const int loud = out(400); check(htGateOpen && htGateOpens == 1 && loud >= 3900 && loud <= 4000, "gate: speech opens it at full level"); pump(700); shot("335_listen_gate_open");
+      micAmp = 309; const int hold = out(300); check(htGateOpen && hold > 200, "gate: a short pause between words does not close it"); pump(700); check(!htGateOpen && out(500) == 0, "gate: it closes after the pause and the tone is gone");
+      micAmp = 490; pump(1500); check(!htGateOpen, "gate: 17 mV stays below the opening level"); micAmp = 640; pump(300); check(htGateOpen, "gate: 22 mV opens it"); micAmp = 490; pump(1500); check(htGateOpen, "gate: once open, 17 mV keeps it open");
+      lis(); pump(300); check(said(n0, "kapi 2 kez acildi") == 1, "gate: the closing log line counts the openings"); micAmp = 4000; }
+    { htGateReset(); int16_t b[80]; int first = -1, n = 0, wrong = 0; auto feed = [&](int parts, int v) { for (int p = 0; p < parts; p++) { for (int i = 0; i < 80; i++) b[i] = (int16_t)v; htGateRun(b, 80); for (int i = 0; i < 80; i++, n++) { if (b[i] != 0 && first < 0) first = n; if (first >= 0 && n >= first + 80 && b[i] != v) wrong++; } } };
+      feed(20, 0); feed(40, 4000); check(first == 1600 + (int)HT_GATE_N && wrong == 0, "gate: the first sample of speech is not cut off (it comes out exactly 40 ms later), then unchanged");
+      htGateReset(); int pk = 0; for (int p = 0; p < 400; p++) { for (int i = 0; i < 80; i++) { b[i] = (int16_t)(180 * sin((p * 80 + i) * 2 * M_PI * 1930 / 16000)); if (p % 100 == 50 && i < 32) b[i] = (int16_t)(b[i] + (i & 1 ? -1986 : 1986)); } htGateRun(b, 80); for (int i = 0; i < 80; i++) pk = std::max(pk, abs((int)b[i])); }
+      check(htGateOpens == 0 && pk == 0, "gate: a 2 ms, 200 mV click over the tone does not open it");
+      for (int p = 0; p < 40; p++) { for (int i = 0; i < 80; i++) b[i] = (int16_t)(p & 1 ? 32767 : -32768); htGateRun(b, 80); } for (int p = 0; p < 200; p++) { memset(b, 0, sizeof b); htGateRun(b, 80); } check(htGateSum == 0 && !htGateOpen, "gate: full scale input neither overflows nor leaves a remainder"); htGateReset(); }
+    { lis(); pump(500); tap(HTB_BACK_X + 40, MB_Y + 30); pump(300); check(screen == SCR_HELPER && htDir == HT_IDLE && !micOpen, "BACK stops listening"); tap(HKB_TEST_X + 40, MB_Y + 30); pump(200);
+      lis(); pump(500); setMode(MODE_HOME); pump(300); check(htDir == HT_IDLE && !micOpen, "leaving the page any other way stops it too"); showScreen(SCR_HELPER_TEST); pump(200); }
+    { lis(); pump(500); for (int t = 0; t < 11000; t += 20) { sim::us += 20000; c6.tick(millis()); } check(!c6.micOn && !micOpen, "the display board falls silent: the C6 closes its input by itself"); fromS3.clear(); toS3.clear(); pump(4000); if (htDir != HT_IDLE) htStop("x"); }
+    { lis(); pump(500); c6Alive = false; toS3.clear(); pump(5000); check(htDir == HT_IDLE && !strcmp(htNote, "link lost"), "link lost while listening"); c6Alive = true; pump(12000); check(hkState == HK_ONLINE && !micOpen, "(linked again, input closed)"); }
+    { micFail = true; lis(); pump(300); check(htDir == HT_IDLE && !strcmp(htNote, "the C6 could not open the audio input"), "the converter does not start: the page says so"); micFail = false; }
+    { lis(); pump(300); tap(HTB_RX_X + 60, MB_Y + 30); pump(200); check(htDir == HT_IDLE && !micOpen, "another button while listening stops it"); tap(HTB_RX_X + 60, MB_Y + 30); pump(500); check(htDir == HT_C6_TO_S3 && c6.audTxOn && !c6.micOn, "the test tone still works"); tap(HTB_RX_X + 60, MB_Y + 30); pump(300); }
+    // the two clocks differ: one sample per part is dropped or repeated
+    { lis(); pump(300); lk::Frame f; static uint8_t pay[180]; uint8_t pcm[160] = {0}; lk::Writer w(pay, sizeof pay); w.u32(lk::AUD_COUNTER, 0); w.put(lk::AUD_PCM, pcm, 160); f.type = lk::T_STREAM; f.module = lk::M_RADIO; f.msg = lk::RADIO_AUDIO_RX; f.seq = 0; f.payload = pay; f.len = w.len;
+      auto step = [&](uint32_t have) { audioTail = audioHead - have; const uint32_t h0 = audioHead; htHandle(f, millis()); return (int)(audioHead - h0); };
+      const int a = step(3000), b = step(HT_Q_HIGH + 100), c = step(HT_Q_LOW - 100); check(a == 80 && b == 79 && c == 81, "speaker queue in the middle: untouched; too long: one sample less; too short: one more"); audioTail = audioHead; lis(); pump(300); }
+    { lis(); pump(300); hkUpd = HU_DATA; check(c6.micOn, "(listening)"); hkUpd = HU_IDLE; c6.updating = true; c6.tick(millis()); check(!c6.micOn, "an update closes the input"); c6.updating = false; if (htDir != HT_IDLE) lis(); pump(300); }
+    { langNext(); lis(); pump(1000); shot("333_listen_tr"); lis(); pump(200); langNext(); }
+    tap(HTB_BACK_X + 40, MB_Y + 30); tap(HKB_ONOFF_X + 60, MB_Y + 30); hkFwSize = fwSize0; sndVol = vol0; Serial2.in = nullptr; Serial2.out = nullptr; setMode(MODE_HOME); run(300);
+  }
+
+  { // ---- 5.62: data from the project's site (81_site.ino) ----
+    printf("== 5.62 site data\n");
+    const bool bg0 = bgAprs; const uint8_t z0 = mapZoom, k0 = aprsKeepIdx; const double la0 = homeLat, lo0 = homeLon; char call0[16]; snprintf(call0, sizeof call0, "%s", cfgCall); const bool up0 = sim::wifiUp;
+    bgAprs = 0; sim::wifiUp = true; snprintf(cfgCall, sizeof cfgCall, "TA6SST"); applyLocation(40.3231, 36.5481); mapZoom = 9; aprsKeepIdx = 1;
+    sim::siteNear = "{\"v\":1,\"zaman\":1,\"bulunan\":4,\"ist\":["
+      "{\"ad\":\"TA6NEW-9\",\"lat\":40.35,\"lon\":36.6,\"tab\":\"/\",\"sim\":\">\",\"yon\":90,\"hiz\":54.0,\"irt\":623,\"yazi\":\"Y\u00fccel 73\",\"hedef\":\"APTURK\",\"nesne\":0,\"sahip\":null,\"once_s\":400,\"km\":5.1},"
+      "{\"ad\":\"TA6LIVE\",\"lat\":41.0,\"lon\":37.0,\"tab\":\"/\",\"sim\":\"-\",\"yon\":null,\"hiz\":null,\"irt\":null,\"yazi\":\"old\",\"hedef\":\"APRS\",\"nesne\":0,\"sahip\":null,\"once_s\":900,\"km\":80},"
+      "{\"ad\":\"145.600\",\"lat\":40.4,\"lon\":36.5,\"tab\":\"/\",\"sim\":\"r\",\"yon\":null,\"hiz\":null,\"irt\":null,\"yazi\":\"role\",\"hedef\":\"APRS\",\"nesne\":1,\"sahip\":\"YM6KTK\",\"once_s\":60,\"km\":9},"
+      "{\"ad\":\"BROKEN\",\"lat\":null,\"lon\":null,\"once_s\":60}]}";
+    auto age = [](int i) { return (int)((uint32_t)(millis() - stations[i].heardMs) / 1000); };
+    auto live = [](const char* l) { aprsHandleLine(l, millis()); };
+    auto btn = [](int id) { const int n = stnBtnCount(); for (int k = 0; k < n; k++) if (stnBtnId(k) == id) { tap(stnBtnX(k, n) + 20, DET_BTN_Y + 30); return true; } return false; };
+    auto openSt = [](const char* nm) { const int i = aprsFindStation(nm); if (i < 0) return false; selStation = stations[i]; stationFromList = false; showScreen(SCR_STATION); return true; };
+    // kapalı: hiçbir istek
+    check(!siteData, "SITE DATA is off by default");
+    setMode(MODE_HOME); stationCount = 0; setMode(MODE_APRS); run(40000); live("TA6LIVE>APRS,TCPIP*,qAC,T2X:!4018.00N/03630.00E-live"); openSt("TA6LIVE"); check(stnBtnCount() == 2 && !btn(STB_TRAIL), "off: the station page has no TRAIL button");
+    axView = AXV_HUB; showScreen(SCR_APRS_NET); aprsNetTap(hamTileX(2) + 20, HAM_Y0 + 20); run(3000); check(axView == AXV_MINE && sim::siteReq == 0, "off: 40 s of APRS, a station page and MY PACKETS send nothing to the site");
+    // açma satırı
+    setMode(MODE_APRS); tap(LB_MENU_X + 40, LB_Y + 20); tapMenu(1); check(screen == SCR_SETTINGS, "(APRS SETTINGS)"); tap(240, setY(ASET_SITE)); check(siteData && sim::nvs["airradar/sited"] == "1", "APRS SETTINGS > SITE DATA switches it on and is stored"); shot("162_site_setting");
+    // harita
+    setMode(MODE_APRS); live("TA6LIVE>APRS,TCPIP*,qAC,T2X:!4018.00N/03630.00E-live"); run(25000);
+    check(sim::siteReq == 1 && sim::siteUrl.find("https://hamdeck.serkantan.com.tr/hdapi/api.php?q=yakin&lat=40.32&lon=36.55&km=") == 0 && sim::siteUrl.find("&yas=10800&max=100") != std::string::npos, "on: one request, position rounded to two decimals, age limit = KEEP STATIONS");
+    check(sim::siteUrl.find("TA6SST") == std::string::npos, "the map request does not carry the call sign");
+    { const int i = aprsFindStation("TA6NEW-9"); check(i >= 0 && stations[i].packets == 0 && age(i) >= 400 && age(i) < 440 && stations[i].course == 90 && stations[i].altM == 623 && fabs(stations[i].speedKmh - 54) < 0.1 && !strcmp(stations[i].comment, "Yucel 73"), "a station known only to the site is on the map with its real age"); check(i >= 0 && stations[i].mx > 0.60f && stations[i].mx < 0.61f && !stations[i].hasWx && stations[i].tempC < -900, "map place computed, no weather invented"); }
+    { const int i = aprsFindStation("TA6LIVE"); check(i >= 0 && fabs(stations[i].lat - 40.3) < 0.01 && stations[i].packets >= 1 && !strcmp(stations[i].comment, "live"), "a station heard live is not overwritten by an older record of the site"); }
+    { const int i = aprsFindStation("145.600"); check(i >= 0 && stations[i].isObject && !strcmp(stations[i].from, "YM6KTK"), "objects keep the station that reported them"); }
+    check(aprsFindStation("BROKEN") < 0 && siteFails == 0, "a record without a position is skipped"); aprsDirty = true; run(3000); shot("163_site_map");
+    openSt("TA6NEW-9"); shot("164_site_station"); check(stnBtnCount() == 3, "on: MESSAGE, TRAIL, BACK");
+    live("TA6NEW-9>APRS,TCPIP*,qAC,T2X:!4024.00N/03636.00E>now live"); { const int i = aprsFindStation("TA6NEW-9"); check(stations[i].packets == 1 && age(i) == 0 && fabs(stations[i].lat - 40.4) < 0.01, "a live packet takes the record over"); }
+    showScreen(SCR_APRS); run(20000); check(sim::siteReq == 1, "the filled map is not asked again"); mapZoom = 10; run(8000); check(sim::siteReq == 1, "zooming in needs nothing new"); mapZoom = 8; run(1000); check(sim::siteReq == 1, "zooming out: waits until the zoom rests"); run(8000); check(sim::siteReq == 2, "then the larger area is asked once"); mapZoom = 9; run(8000);
+    setMode(MODE_HOME); run(1000); setMode(MODE_APRS); run(25000); check(sim::siteReq == 2, "leaving APRS for a moment: no new request"); setMode(MODE_HOME); sim::us += 660000000ull; run(1000); setMode(MODE_APRS); run(25000); check(sim::siteReq == 3, "after more than ten minutes away the map is filled again");
+    { const int keep = stationCount; while (stationCount < MAX_STATIONS) { char nm[10]; snprintf(nm, sizeof nm, "T%d", stationCount); const int i = aprsNewStation(stationCount++, nm); stations[i].heardMs = millis(); stations[i].packets = 1; } const int i = aprsFindStation("145.600"); if (i >= 0) snprintf(stations[i].name, 10, "OTHER"); siteNearOk = false; run(3000); check(stationCount == MAX_STATIONS && aprsFindStation("145.600") < 0 && sim::siteReq == 4, "a full table: the site pushes no live station out"); stationCount = keep; }
+    // iz
+    { std::string t = "{\"v\":1,\"ad\":\"TA6NEW-9\",\"bilinen\":true,\"nokta_sayisi\":40,\"nokta\":["; char b[80]; const long u = (long)time(nullptr) - 7200; for (int i = 0; i < 40; i++) { snprintf(b, sizeof b, "%s[%ld,%.5f,%.5f]", i ? "," : "", u + i * 180, 40.40 - i * 0.004, 36.60 - i * 0.006); t += b; } sim::siteTrack = t + "]}"; }
+    if (aprsFindStation("TA6NEW-9") < 0) live("TA6NEW-9>APRS,TCPIP*,qAC,T2X:!4024.00N/03636.00E>now live");
+    sim::siteUrl.clear(); openSt("TA6NEW-9"); btn(STB_TRAIL); check(screen == SCR_APRS && mapPeek && strstr(mapPeekName, "TA6NEW-9"), "TRAIL opens the map centred on the station"); run(4000);
+    check(sim::siteUrl.find("?q=iz&ad=TA6NEW-9&saat=24") != std::string::npos && siteTrkN == 40 && !strcmp(mapPeekName, "TA6NEW-9 40 pts 2h"), "its track of the last 24 hours arrives"); printf("  %s\n", mapPeekName); shot("165_site_track");
+    { const uint16_t c = uiRgb(255, 90, 255); int n = 0; for (int y = 60; y < 440; y++) for (int x = 0; x < 480; x++) if (lcd.readPixel(x, y) == c) n++; check(n > 80, "the track is drawn on the map"); }
+    tap(MAPB_CTR_X + 20, MAPB_Y + 20); run(500); check(!mapPeek && siteTrk == nullptr && !siteTrkName[0], "CENTER ends the track and frees it");
+    { const int i = aprsNewStation(stationCount++, "A B/1"); aprsPlaceStation(i, 40.3f, 36.5f); stations[i].heardMs = millis(); } sim::siteTrack = "{\"v\":1,\"bilinen\":false,\"nokta_sayisi\":0,\"nokta\":[]}"; openSt("A B/1"); btn(STB_TRAIL); run(4000); check(sim::siteUrl.find("ad=A%20B%2F1&") != std::string::npos && !strcmp(mapPeekName, "A B/1 no trail") && siteFails == 0, "names are encoded; the site has no trail: said on the map");
+    openSt("TA6NEW-9"); btn(STB_TRAIL); setMode(MODE_HOME); run(4000); check(siteTrk == nullptr && !siteWantTrack && !siteBusy, "leaving APRS while the answer is on its way: dropped");
+    // duyanlar
+    sim::siteHeard = "{\"v\":1,\"ad\":\"TA6SST\",\"bilinen\":true,\"en_uzak_dogrudan\":null,\"duyan\":[{\"duyan\":\"YM6KTK-3\",\"tur\":\"D\",\"n\":12,\"son_once_s\":300,\"lat\":40.4,\"lon\":36.5,\"km\":12.4},{\"duyan\":\"YM5FAR\",\"tur\":\"D\",\"n\":2,\"son_once_s\":90000,\"lat\":39,\"lon\":35,\"km\":187.6},{\"duyan\":\"YM6RLY\",\"tur\":\"A\",\"n\":5,\"son_once_s\":60,\"lat\":38,\"lon\":34,\"km\":301},{\"duyan\":\"NOPOS\",\"tur\":\"D\",\"n\":1,\"son_once_s\":70,\"lat\":null,\"lon\":null,\"km\":null}]}";
+    setMode(MODE_APRS); live("TA6SST-9>APRS,WIDE1-1,qAR,YM6KTK-3:!4018.00N/03630.00E>me"); run(2000); sim::siteUrls.clear(); axView = AXV_HUB; showScreen(SCR_APRS_NET); aprsNetTap(hamTileX(2) + 20, HAM_Y0 + 20); check(axView == AXV_MINE, "(MY PACKETS)"); run(4000);
+    check(sim::siteUrls.size() == 2 && sim::siteUrls[0].find("?q=duyan&ad=TA6SST&saat=168") != std::string::npos && sim::siteUrls[1].find("ad=TA6SST-9&") != std::string::npos, "MY PACKETS asks for the own call sign and the SSID seen on the air");
+    check(siteHeard && siteHeard->n == SITE_HEARD_ROWS && !strcmp(siteHeard->row[0].gate, "YM6RLY") && siteHeard->row[0].unix >= siteHeard->row[1].unix && siteHeard->hasFar && !strcmp(siteHeard->far.gate, "YM5FAR") && siteHeard->far.km == 188, "newest first; farthest = the longest DIRECT one, not the relayed 301 km"); shot("166_site_heard");
+    axView = AXV_HUB; showScreen(SCR_APRS_NET); aprsNetTap(hamTileX(2) + 20, HAM_Y0 + 20); run(3000); check(sim::siteUrls.size() == 2, "opened again within five minutes: not asked again");
+    // site kapalı, bozuk cevap, 429
+    setMode(MODE_APRS); run(2000); const int st0 = stationCount; sim::siteCode = -1; siteNearOk = false; int r0 = sim::siteReq; run(5000); check(sim::siteReq == r0 + 1 && siteFails == 1 && stationCount >= st0 && screen == SCR_APRS && aprsState == APRS_ONLINE, "site down: one attempt, no error screen, the live feed goes on");
+    run(50000); check(sim::siteReq == r0 + 1, "no retry within a minute"); run(15000); check(sim::siteReq == r0 + 2 && siteFails == 2, "second attempt after a minute"); live("# aprsc keepalive"); run(80000); live("# aprsc keepalive"); check(sim::siteReq == r0 + 2, "then five minutes");
+    openSt("TA6NEW-9"); if (screen != SCR_STATION) { live("TA6NEW-9>APRS,TCPIP*,qAC,T2X:!4024.00N/03636.00E>x"); openSt("TA6NEW-9"); } btn(STB_TRAIL); run(4000); check(!strcmp(mapPeekName, "TA6NEW-9 no answer") && siteTrk == nullptr, "TRAIL while the site is down says so on the map");
+    tap(LB_MENU_X + 40, LB_Y + 20); tapMenu(1); check(!strcmp(siteRowValue(), "ON, no answer"), "the setting row says the site does not answer");
+    setMode(MODE_APRS); sim::siteCode = 200; { const std::string ok = sim::siteNear; sim::siteNear = ok.substr(0, 200); siteFails = 0; siteNearOk = false; run(5000); check(siteFails == 1 && stationCount >= st0, "a cut answer is a failure, nothing is stored"); sim::siteNear = "[]"; siteFails = 0; run(5000); check(siteFails == 1, "an unexpected answer too"); sim::siteNear = ok; }
+    sim::siteCode = 429; siteFails = 0; run(5000); check(siteHeld && siteFails == 1, "429: every request waits"); r0 = sim::siteReq; openSt("TA6LIVE") || openSt("TA6NEW-9"); btn(STB_TRAIL); run(4000); check(sim::siteReq == r0 && strstr(mapPeekName, "no answer"), "even TRAIL does not ask during the pause");
+    live("# aprsc keepalive"); run(75000); live("# aprsc keepalive"); sim::siteCode = 200; run(60000); live("# aprsc keepalive"); check(!siteHeld && siteFails == 0 && siteNearOk, "after the pause the map is filled again");
+    // kapatma
+    tap(LB_MENU_X + 40, LB_Y + 20); tapMenu(1); tap(240, setY(ASET_SITE)); check(!siteData && siteHeard == nullptr && siteTrk == nullptr && sim::nvs["airradar/sited"] == "0", "switched off: what was received is freed"); r0 = sim::siteReq; setMode(MODE_APRS); run(30000); check(sim::siteReq == r0, "and nothing is asked any more");
+    snprintf(cfgCall, sizeof cfgCall, "%s", call0); bgAprs = bg0; mapZoom = z0; aprsKeepIdx = k0; applyLocation(la0, lo0); sim::wifiUp = up0; saveSettings(); stationCount = 0; setMode(MODE_HOME); run(500);
+  }
+  { // ---- v5.63: mesh messages in their own append-only file; full text, replies, reactions, hops
+    auto said = [](size_t from, const char* what) { int n = 0; for (size_t q = from; q < sim::serialLog.size(); q++) if (sim::serialLog[q].find(what) != std::string::npos) n++; return n; };
+    auto vi = [](uint64_t v) { std::string o; do { uint8_t c = v & 127; v >>= 7; if (v) c |= 128; o += (char)c; } while (v); return o; };
+    auto fv = [&](int n, uint64_t v) { return vi((uint64_t)n << 3) + vi(v); }; auto fb = [&](int n, const std::string& b) { return vi(((uint64_t)n << 3) | 2) + vi(b.size()) + b; };
+    auto f32 = [&](int n, uint32_t v) { return vi(((uint64_t)n << 3) | 5) + std::string((const char*)&v, 4); };
+    const uint32_t A = 0x51520001, B = 0x51520002, ALL = 0xffffffff;
+    auto rx = [&](uint32_t from, uint32_t id, const std::string& text, const std::string& extra, const std::string& hop) { const std::string e = fb(1, f32(1, from) + f32(2, ALL) + fb(4, fv(1, 1) + fb(2, text) + extra) + f32(6, id) + hop) + fb(2, "TA_Mesh") + fb(3, "!11112222"); meshEnvelope((const uint8_t*)e.data(), e.size()); };
+    auto save = [&]() { meshStoreSavedMs = 0; showScreen(SCR_HOME); };
+    auto reload = [&]() { meshMsgCount = meshNodeCount = 0; memset(meshMsgs, 0, sizeof(MeshMsg) * MESH_MSGS); meshStoreLoad(); };
+    const char* F = "/meshmsg.dat"; const size_t R = sizeof(MeshRec);
+    check(meshAlloc(), "(mesh tables)"); setMode(MODE_HOME); showScreen(SCR_HOME); run(300); meshStoreFlush();
+    const std::string saveMsg = sim::files[F], saveNode = sim::files["/mesh.dat"];
+    sim::files.erase(F); sim::files.erase("/mesh.dat"); reload(); meshStoreDirty = meshNodesDirty = false; check(meshMsgCount == 0, "(empty start)");
+
+    // decoding
+    std::string longText; for (int i = 0; i < 23; i++) { char w[12]; snprintf(w, sizeof w, "word%05d ", i); longText += w; } longText += "END";           // 233 bytes: the Meshtastic limit
+    rx(A, 9001, longText, fv(9, 1), fv(9, 1) + fv(15, 3));
+    check(longText.size() == 233 && meshMsgCount == 1 && longText == meshMsgs[0].text, "v5.63: a 233-byte message is kept whole");
+    check(meshMsgs[0].hops == 2 && meshPkts[meshPktCount - 1].hops == 2, "v5.63: hops to the gateway = hop start - hop limit");
+    rx(B, 9002, "got it", f32(7, 9001) + fv(9, 1), ""); check(meshMsgs[1].replyTo == 9001 && meshMsgs[1].hops == 0, "v5.63: a reply remembers its message; hop start 0 with the bit field present is direct");
+    rx(B, 9003, "old firmware", "", ""); check(meshMsgs[2].hops == -1 && meshMsgs[2].replyTo == 0, "(without the bit field the hop count stays unknown)");
+    rx(B, 9004, "odd", "", fv(9, 5) + fv(15, 3)); check(meshMsgs[3].hops == -1, "(a limit above the start: unknown)");
+    const uint16_t u0 = meshUnread; const std::string up = "\360\237\221\215", heart = "\342\235\244\357\270\217";
+    rx(B, 9005, up, f32(7, 9001) + f32(8, 1), ""); check(meshMsgCount == 4 && meshMsgs[0].reacts == 1 && !strcmp(meshMsgs[0].react, "(+1)") && meshUnread == u0, "v5.63: a reaction goes to its message: no new row, no unread count");
+    rx(A, 9006, heart, f32(7, 9001) + f32(8, 1), ""); char rt[16]; meshReactText(0, rt, sizeof rt); check(!strcmp(rt, "<3 x2"), "(the second one: last reaction and the count)");
+    rx(A, 9007, up, f32(7, 777) + f32(8, 1), ""); check(meshMsgCount == 5 && meshMsgs[4].replyTo == 777, "(a reaction to a message we do not have is shown as a message)");
+    showScreen(SCR_MESH); shot("63a_mesh_replies"); meshSelMsg = 0; showScreen(SCR_MESH_MSG); shot("63b_mesh_long"); meshSelMsg = 1; showScreen(SCR_MESH_MSG); shot("63c_mesh_reply"); showScreen(SCR_MESH_FEED); shot("63d_mesh_packets");
+
+    // the file
+    meshStoreDirty = true; save(); check(sim::files[F].size() == 5 * R && !meshStoreDirty, "v5.63: first save: one record per message");
+    const std::string s5 = sim::files[F]; rx(A, 9010, "sixth", "", ""); size_t n0 = sim::serialLog.size(); save();
+    check(sim::files[F].size() == 6 * R && sim::files[F].compare(0, 5 * R, s5) == 0 && said(n0, "1 mesaj eklendi") == 1, "v5.63: a new message only appends its own record");
+    rx(B, 9011, up, f32(7, 9010) + f32(8, 1), ""); save(); check(sim::files[F].size() == 7 * R, "(a changed message is appended again)");
+    reload(); check(meshMsgCount == 6 && meshMsgs[5].reacts == 1 && longText == meshMsgs[0].text && meshMsgs[0].reacts == 2 && meshMsgs[1].replyTo == 9001 && meshMsgs[0].hops == 2, "v5.63: after a restart the last record of a message counts; text, reply, reactions and hops come back");
+    const std::string good = sim::files[F];
+    sim::files[F] = good + good.substr(0, 100); reload(); check(meshMsgCount == 6 && meshMsgCompact, "v5.63: a record cut by a power loss is ignored, the others load");
+    rx(A, 9012, "after the cut", "", ""); save(); check(sim::files[F].size() == 7 * R && !meshMsgCompact, "(and the next save rewrites the file cleanly)"); reload(); check(meshMsgCount == 7 && !strcmp(meshMsgs[6].text, "after the cut"), "(nothing lost)");
+    { std::string bad = good; bad[2 * R + 40] ^= 1; sim::files[F] = bad; reload(); check(meshMsgCount == 5 && meshMsgById(9003) < 0 && meshMsgById(9010) >= 0, "v5.63: one damaged record costs only that message"); }
+    sim::files.erase("/meshmsg.bad"); sim::files[F] = std::string(3 * R, 'x'); reload(); check(meshMsgCount == 0 && sim::files.count("/meshmsg.bad") == 1 && sim::files.count(F) == 0, "v5.63: a wholly unreadable file is set aside, not overwritten"); sim::files.erase("/meshmsg.bad");
+    // growth is bounded, the list keeps the newest 40
+    { size_t most = 0; for (int i = 0; i < 230; i++) { char t[24]; snprintf(t, sizeof t, "m%d", i); rx(A, 20000 + i, t, "", ""); meshMsgsSave(); most = std::max(most, sim::files[F].size()); }
+      check(most == (size_t)MESH_LOG_MAX * R && sim::files[F].size() < 80 * R, "v5.63: the file never exceeds 200 records; then it is rewritten with the current list"); reload();
+      check(meshMsgCount == MESH_MSGS && !strcmp(meshMsgs[MESH_MSGS - 1].text, "m229") && !strcmp(meshMsgs[0].text, "m190"), "(the newest 40 come back in order)"); }
+
+    // moving over from the 5.62 file
+    { MeshStoreHead h = {MESH_STORE_MAGIC, 2, (uint16_t)sizeof(MeshMsgV2), (uint16_t)sizeof(MeshNode), 2, 1, 0}; MeshMsgV2 o[2]; memset(o, 0, sizeof o); o[0].from = A; o[0].to = ALL; o[0].id = 1; o[0].unixTime = 1788000000u; strcpy(o[0].text, "old one"); strcpy(o[0].chan, "TA_Mesh"); o[1] = o[0]; o[1].id = 2; strcpy(o[1].text, "old two"); o[1].state = MESH_ACK_OK;
+      MeshNode nd; memset(&nd, 0, sizeof nd); nd.id = A; strcpy(nd.shortName, "OLDN"); nd.battery = -1; uint32_t c = hamCrc32Init(); c = hamCrc32Step(c, &h, sizeof h); c = hamCrc32Step(c, o, sizeof o); c = hamCrc32Step(c, &nd, sizeof nd); c = hamCrc32Final(c);
+      const std::string v2 = std::string((const char*)&h, sizeof h) + std::string((const char*)o, sizeof o) + std::string((const char*)&nd, sizeof nd) + std::string((const char*)&c, 4);
+      sim::files.erase(F); sim::files["/mesh.dat"] = v2; reload(); check(sizeof(MeshMsgV2) == 156 && meshMsgCount == 2 && !strcmp(meshMsgs[1].text, "old two") && meshMsgs[1].state == MESH_ACK_OK && meshMsgs[0].hops == -1 && meshNodeCount == 1 && !strcmp(meshNodes[0].shortName, "OLDN"), "v5.63: messages and nodes of the 5.62 file are read");
+      reload(); check(meshMsgCount == 2 && sim::files["/mesh.dat"] == v2, "(a restart before the first save loses nothing)");
+      const size_t tot = sim::fsTotal; (void)tot; check(meshNodesSave() && sim::files[F].size() == 2 * R && sim::files["/mesh.dat"].size() < v2.size(), "v5.63: the messages are written to their own file before the old one is replaced");
+      reload(); check(meshMsgCount == 2 && meshNodeCount == 1 && !meshMigrate, "(both load from the new files)");
+      sim::files["/mesh.dat"] = v2; reload(); check(meshMsgCount == 2, "(old file and new file together: no message twice)"); }
+    if (saveMsg.empty()) sim::files.erase(F); else sim::files[F] = saveMsg; if (saveNode.empty()) sim::files.erase("/mesh.dat"); else sim::files["/mesh.dat"] = saveNode;
+    reload(); meshStoreDirty = meshNodesDirty = false; meshUnread = 0; meshPage = 0; setMode(MODE_HOME); showScreen(SCR_HOME); run(300);
+  }
+  { // ---- v5.65: talking through the radio on the C6 (channel, push to talk, microphone; 58_yardimci_telsiz.ino + c6_core.h)
+    printf("== 5.65 radio\n");
+    static C6Core c6; static std::string toS3, fromS3; static bool c6Alive, relay; static int relayCh, keyed, dropTx; static std::vector<int16_t> air; static uint32_t airT0, micT; static int queued; static double ph; static double micAmp; static bool micDead, noOut; noOut = false;
+    c6Alive = true; relay = false; relayCh = 0; keyed = dropTx = 0; air.clear(); airT0 = millis(); ph = 0; micAmp = 3000; micDead = false; micT = millis(); queued = 0;
+    Serial2.in = &toS3; Serial2.out = &fromS3; toS3.clear(); fromS3.clear(); const uint32_t fwSize0 = hkFwSize; hkFwSize = 0; const uint8_t vol0 = sndVol, stride0 = micStride; sndVol = 4; micStride = 2;
+    auto boot = [&]() { c6 = C6Core(); c6.fwVersion = "0.6.1"; c6.boardName = "ESP32-C6-DevKitC-1"; c6.write = [](const uint8_t* d, size_t n, void*) { toS3.append((const char*)d, n); };
+      c6.micStart = [](void*) { return true; }; c6.micStop = [](void*) {}; c6.micRead = [](int16_t*, int, void*) { return 0; };
+      c6.radioSet = [](uint8_t ch, bool on, void*) { if (on && !relay) { keyed++; airT0 = millis(); queued = 0; air.clear(); } if (on && noOut) { relay = false; return false; } relay = on; relayCh = ch; return true; };
+      c6.txWrite = [](const int16_t* s, int n, void*) { const uint32_t now = millis(); const int played = (int)(now - airT0) * 16; airT0 = now; queued = std::max(0, queued - played); n = std::min(n, 640 - queued); queued += n; for (int i = 0; i < n; i++) air.push_back(s[i]); return n; }; c6.begin(millis()); };
+    boot();
+    auto pump = [&](int ms) { for (int t = 0; t < ms; t += 20) { run(20); audioTail = audioHead;
+        { const uint32_t dt = std::min<uint32_t>(millis() - micT, 60); micT = millis(); if (rdTxOn && micOn && !micDead) { static int16_t s[960]; const int m = (int)dt * 16; for (int i = 0; i < m; i++) { s[i] = (int16_t)(500 + micAmp * sin(ph)); ph += 2 * M_PI * 700 / 16000; } rdMicFeed(s, m); } }
+        if (c6Alive) { if (dropTx > 0 && fromS3.size() > 300) { dropTx--; fromS3.clear(); } for (size_t i = 0; i < fromS3.size(); i++) c6.onByte((uint8_t)fromS3[i], millis()); c6.tick(millis()); } fromS3.clear(); } };
+    auto down = [&](int x, int y) { sim::touchX = x; sim::touchY = y; sim::touchDown = true; }; auto up = [&]() { sim::touchDown = false; };
+    auto press = [&](int x, int y) { down(x, y); pump(60); up(); pump(120); };
+    auto ptt = [&]() { down(240, RD_PTT_Y + 80); };
+    setMode(MODE_HOME); run(300); rdCh = 1; rdChAck = 0; showScreen(SCR_HELPER); press(HKB_ONOFF_X + 50, MB_Y + 30); pump(3000);
+    check(hkState == HK_ONLINE && (hkFeatures & lk::FEAT_RADIO_TX) && !relay && rdChAck == 1, "C6 0.6.0 announces the radio; the channel is confirmed as soon as the boards are linked, nothing is transmitted"); shot("340_c6_board_radio");
+    press(HKB_RAD_X + 40, MB_Y + 30); check(screen == SCR_RADIO, "C6 BOARD > RADIO opens the page"); pump(3500); check(htDir == HT_LISTEN && c6.micOn, "the page listens to the radio by itself"); shot("341_radio");
+    // channel
+    { press(RD_X + RD_W - 30, RD_CH_Y + 30); press(RD_X + RD_W - 30, RD_CH_Y + 30); pump(600); check(rdCh == 3 && rdChAck == 3 && relayCh == 3 && !relay, "> twice: channel 3, set and confirmed by the C6"); for (int i = 0; i < 3; i++) press(RD_X + 30, RD_CH_Y + 30); pump(600); check(rdCh == 16 && relayCh == 16, "< wraps from 1 to 16"); }
+    // push to talk
+    { keyed = 0; ptt(); pump(100); check(rdTxOn && relay && keyed == 1 && relayCh == 16 && htDir == HT_IDLE && !c6.micOn, "holding the button keys the radio at once and stops listening"); pump(2900); check(rdTxOn && relay && rdLeftMs < 7300 && rdLeftMs > 6500 && !sndBegin(), "held for 3 s: still transmitting, the time left counts down, no other sound can start"); shot("342_radio_tx");
+      check(htFlashQuiet(), "no flash writes while transmitting"); up(); pump(500); int pk = 0, zc = 0; for (size_t i = 1; i < air.size(); i++) { pk = std::max(pk, abs((int)air[i])); if (i > 8000 && i < 40000 && air[i - 1] < 0 && air[i] >= 0) zc++; }
+      printf("  air: %zu samples, peak %d, %d cycles in 2 s, lost %u, under %u\n", air.size(), pk, zc, (unsigned)c6.txLost, (unsigned)c6.txUnder);
+      check(!rdTxOn && !relay && c6.ptt == 0 && !micOn, "releasing it lets the transmitter go within half a second"); check(!strncmp(rdNote, "microphone sent, loudest ", 25) && atoi(rdNote + 25) >= 8 && atoi(rdNote + 25) <= 10, "5.65.2: afterwards the page tells how loud the microphone was"); shot("347_radio_note"); check(pk >= 11000 && pk <= 12100 && zc >= 1398 && zc <= 1402 && c6.txLost == 0 && c6.txUnder == 0, "the voice reaches the radio input: 700 Hz stays 700 Hz, level brought to the chosen value, nothing lost, no dropout");
+      pump(3500); check(htDir == HT_LISTEN && c6.micOn, "listening starts again by itself"); }
+    // time limit
+    { ptt(); pump(20); const uint32_t t0 = millis(); while (millis() - t0 < 9700) pump(20); check(relay, "9.7 s: still on"); pump(500); check(!relay && !rdTxOn && !strcmp(rdNote, "10 s limit reached"), "10 s: the C6 lets go and the page says why"); shot("343_radio_limit"); pump(3000); check(!relay && !rdTxOn, "still holding the button does not key it again"); up(); pump(200); ptt(); pump(300); check(relay, "a new press does"); up(); pump(500); check(!relay, "(released)"); }
+    // sliding off, leaving the page, BOOT
+    { ptt(); pump(500); sim::touchY = MB_Y + 30; pump(500); check(!relay && !rdTxOn && screen == SCR_RADIO, "sliding off the button stops it, and BACK is not pressed by that"); up(); pump(200); ptt(); pump(400); check(relay, "(on)"); showScreen(SCR_HOME); pump(500); check(!relay && !rdTxOn, "another page opens: it stops"); up(); showScreen(SCR_RADIO); pump(300); }
+    // rules kept by the C6 when this board fails
+    { ptt(); pump(500); check(relay, "(on)"); for (int t = 0; t < 700; t += 20) { sim::us += 20000; c6.tick(millis()); } check(!relay && c6.txWhy == lk::TXW_NO_AUDIO, "the display board freezes: the C6 lets go after half a second without audio"); up(); pump(1500); }
+    { ptt(); pump(400); check(relay, "(on)"); micDead = true; pump(1000); check(!relay && !rdTxOn, "the microphone stops delivering: the same rule, and the page follows"); up(); pump(500); ptt(); pump(1000); check(!relay && !rdTxOn && !strcmp(rdNote, "no sound came from the microphone"), "5.65.2: a microphone that never starts is named on the page"); micDead = false; up(); pump(500); }
+    { auto part = [&](C6Core& c, uint32_t n, uint32_t now) { uint8_t p[180], pcm[160] = {0}; lk::Writer w(p, sizeof p); w.u32(lk::AUD_COUNTER, n * 80); w.put(lk::AUD_PCM, pcm, 160); w.u8(lk::AUD_PTT, 1); lk::Frame f; f.type = lk::T_STREAM; f.module = lk::M_RADIO; f.msg = lk::RADIO_AUDIO_TX; f.seq = (uint8_t)n; f.payload = p; f.len = w.len; c.handle(f, now); };
+      static C6Core d; auto fresh = [&]() { d = C6Core(); d.radioSet = c6.radioSet; d.txWrite = c6.txWrite; d.begin(1000); d.linked = true; d.lastReqMs = 1000; relay = false; };
+      uint32_t t = 1000, n = 0, off = 0; fresh(); for (; t < 6000 && !off; t += 5) { part(d, n++, t); d.tick(t); if (t > 1100 && !relay) off = t; } check(off >= 3000 && off <= 3010 && d.txWhy == lk::TXW_LINK, "audio flows but the display board sends no pulse for 2 s: the C6 lets go"); part(d, n++, t); check(!relay, "and it is not keyed again without a pulse");
+      fresh(); t = 1000; n = 0; off = 0; int again = 0; for (; t < 25000; t += 5) { d.lastReqMs = t; part(d, n++, t); d.tick(t); if (!off && t > 1100 && !relay) off = t; if (off && relay) again++; } check(off >= 11000 && off <= 11010 && again == 0 && d.txWhy == lk::TXW_TIMEOUT, "an S3 that never releases gets exactly 10 s, once"); t += 600; d.lastReqMs = t; part(d, n++, t); check(relay, "after a real pause it may transmit again");
+      d.updating = true; d.tick(t + 5); check(!relay && d.txWhy == lk::TXW_UPDATE, "an update stops it"); d.updating = false;
+      fresh(); d.linked = false; part(d, 0, 1000); check(!relay, "no handshake: no transmission"); d.linked = true; d.updating = true; part(d, 1, 1000); check(!relay, "none during an update either"); d.updating = false; part(d, 2, 1000); check(relay, "(on)");
+      { uint8_t p[4]; lk::Writer w(p, sizeof p); w.u8(lk::RCH_CHANNEL, 9); lk::Frame f; f.type = lk::T_REQUEST; f.module = lk::M_RADIO; f.msg = lk::RADIO_CHANNEL; f.seq = 77; f.payload = p; f.len = w.len; d.handle(f, 1010); check(d.radioCh == 1 && relayCh == 1 && relay, "the channel cannot change while transmitting"); part(d, 3, 1015); d.txOff(0, 1020); f.seq = 78; d.handle(f, 1030); check(d.radioCh == 9 && relayCh == 9 && !relay, "afterwards it can"); p[2] = 17; f.seq = 79; d.handle(f, 1040); check(d.radioCh == 9, "17 is refused"); }
+      check(d.micBegin(5, 1050) == 2, "(no input in this one)"); relay = false; }
+    // the C6 restarts: back on channel 1 until it is told
+    { check(rdChAck == 16, "(channel 16)"); boot(); relayCh = 1; pump(6000); check(hkState == HK_ONLINE && rdChAck == 16 && relayCh == 16, "after a restart of the C6 the channel is sent again"); c6Alive = false; toS3.clear(); pump(5000); ptt(); pump(100); check(!rdTxOn && !strcmp(rdNote, "the C6 is not linked"), "no link: no transmission, the page explains"); shot("344_radio_nolink"); up(); c6Alive = true; pump(6000); }
+    { const uint32_t f0 = hkFeatures; hkFeatures &= ~lk::FEAT_RADIO_TX; ptt(); pump(100); check(!rdTxOn && !strcmp(rdNote, "update the C6 first (C6 BOARD)"), "an older C6: update it first"); up(); hkFeatures = f0; pump(200); }
+    { micStride = 0; ptt(); pump(60); check(!rdTxOn && !strcmp(rdNote, "microphone is starting, try again"), "microphone not measured yet: asks to try again"); up(); micStride = 2; pump(300); }
+    { const uint32_t z0 = hkFwSize; static std::string seen; seen.clear(); hkFwSize = 4096; const char* v0 = hkFwVer; hkFwVer = "9.9.9"; const bool d = hkFwDiffers(); rdNote[0] = 0; LGFX_EVBoard::textHook = [](LGFX_Sprite*, const char* t, int, int) { seen += t; seen += '|'; }; drawRadioBody(); LGFX_EVBoard::textHook = nullptr; hkFwSize = z0; hkFwVer = v0; check(d == (seen.find("C6 update waiting (C6 BOARD)") != std::string::npos) && d, "5.65.3: a waiting C6 update is named on the RADIO page"); }
+    // tone, level, stored settings
+    { press(RDB_TONE_X + 60, MB_Y + 30); check(rdTone, "TEST TONE on"); press(RD_X + 30, RD_LV_Y + 30); check(rdLevel == 4, "- lowers the level"); ptt(); pump(2000); shot("345_radio_tone"); up(); pump(500); int pk = 0, zc = 0; for (size_t i = 1; i < air.size(); i++) { pk = std::max(pk, abs((int)air[i])); if (i > 8000 && i < 24000 && air[i - 1] < 0 && air[i] >= 0) zc++; } { int lo = 0, hi = 0, flips = 0, last = -1; for (size_t b = 800; b + 1440 <= air.size(); b += 1440) { int c = 0; for (size_t i = b + 1; i < b + 1440; i++) if (air[i - 1] < 0 && air[i] >= 0) c++; const int k = c >= 70 && c <= 74 ? 0 : c >= 115 && c <= 119 ? 1 : 2; if (k == 0) lo++; else if (k == 1) hi++; if (last >= 0 && k != last) flips++; last = k; }
+        printf("  warble: %d low, %d high, %d changes, peak %d, %d cycles\n", lo, hi, flips, pk, zc); check(!relay && lo >= 9 && hi >= 9 && flips >= 18 && pk >= 9500 && pk <= 9600, "5.65.3: the test tone warbles between 800 and 1300 Hz every 90 ms, at that level, only while the button is held"); } check(!strcmp(rdNote, "the test tone was sent"), "5.65.2: and says it was the tone"); press(RDB_TONE_X + 60, MB_Y + 30); check(!rdTone, "TEST TONE off"); micAmp = 0; ptt(); pump(1500); up(); pump(500); { int m = 0; for (int16_t v : air) m = std::max(m, abs((int)v)); check(!relay && m < 100, "5.65.2: after the tone the microphone is sent, nothing of the tone is left"); } micAmp = 3000;
+      press(RDB_TONE_X + 60, MB_Y + 30); showScreen(SCR_HOME); pump(200); showScreen(SCR_RADIO); pump(300); check(!rdTone, "5.65.2: leaving the page switches the tone off"); noOut = true; ptt(); pump(300); check(!relay && c6.ptt == 0, "5.65.2: no audio output on the C6: the transmitter is not keyed"); pump(1000); check(!rdTxOn && !strcmp(rdNote, "the C6 did not transmit"), "and the page says so"); up(); noOut = false; pump(300); }
+    { langNext(); showScreen(SCR_RADIO); pump(300); shot("346_radio_tr"); langNext(); showScreen(SCR_RADIO); pump(300); press(RDB_LIS_X + 60, MB_Y + 30); check(!rdListen && htDir == HT_IDLE, "LISTEN off"); press(RDB_LIS_X + 60, MB_Y + 30); pump(200); check(htDir == HT_LISTEN, "LISTEN on"); }
+    press(RDB_BACK_X + 60, MB_Y + 30); pump(300); check(screen == SCR_HELPER && htDir == HT_IDLE && sim::nvs["airradar/rdch"] == "16" && sim::nvs["airradar/rdlv"] == "4", "BACK: listening ends, channel and level are stored"); check(!relay, "(nothing on the air)");
+    press(HKB_ONOFF_X + 50, MB_Y + 30); hkFwSize = fwSize0; sndVol = vol0; micStride = stride0; Serial2.in = nullptr; Serial2.out = nullptr; setMode(MODE_HOME); run(300);
+  }
+
   { // v5.19.1: storage that cannot be mounted is never formatted by itself
     sim::files["/qso.dat"] = "keep"; sim::fsFormatted = false; sim::fsMountFail = true; sim::fsBlank = false;
     FFat.end(); fsTried = false; fsReady = false; check(!fsMount() && fsBroken && !sim::fsFormatted && sim::files.count("/qso.dat"), "v5.19.1: storage with data that will not mount is NOT formatted (logbook kept)");

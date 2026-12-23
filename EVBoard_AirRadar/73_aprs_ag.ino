@@ -609,6 +609,14 @@ static void drawAxMine() {
   char mine[10];
   axBase(cfgCall, mine, sizeof(mine));
   if (strlen(mine) < 4) { axEmpty("NO CALL SIGN", "Set your call sign in APRS SETTINGS.", "Packets sent by radio under any SSID of it are followed here."); return; }
+  const int top = siteData ? siteDrawHeard() : 50;        // SITE DATA açıksa üstte bizi duyanlar (81_site.ino)
+  if (siteData && (ax == nullptr || ax->mineN == 0)) {
+    lcd.setTextDatum(top_center);
+    lcd.setTextColor(green, TFT_BLACK);
+    snprintf(buf, sizeof(buf), tr("no live radio packet from %s (any SSID) seen yet"), mine);
+    lcd.drawString(buf, 240, top + 20);
+    return;
+  }
   if (ax == nullptr || ax->mineN == 0) {
     snprintf(buf, sizeof(buf), "When a packet from %s (any SSID) is sent by RADIO and a gate passes it", mine);
     axEmpty(axListening(), buf, "to APRS-IS, its path shows here. What this device sends over the internet does not.");
@@ -618,11 +626,12 @@ static void drawAxMine() {
   lcd.setTextSize(1);
   lcd.setTextColor(green, TFT_BLACK);
   snprintf(buf, sizeof(buf), "paths of radio packets from %s (newest first): sender > relays > gate", mine);
-  lcd.drawString(buf, 240, 50);
+  lcd.drawString(buf, 240, top);
   lcd.setTextDatum(top_left);
   for (int r = 0; r < ax->mineN; r++) {
     const AxMine& m = ax->mine[ax->mineN - 1 - r];
-    const int y = 76 + r * 38;
+    const int y = top + 26 + r * 38;
+    if (y > 372) break;
     axFmtAge(m.unix, a, sizeof(a));
     lcd.setTextColor(greenDim, TFT_BLACK);
     snprintf(buf, sizeof(buf), "%s ago   %d relay%s", a, m.hops, m.hops == 1 ? "" : "s");
@@ -817,6 +826,11 @@ static void aprsNetTick() {
   if ((axDirty && now - axDrawMs >= 4000UL) || now - axDrawMs >= 30000UL) drawAprsNetBody();
 }
 
+// site cevabı geldi (81_site.ino)
+static void siteHeardRedraw() {
+  if (screen == SCR_APRS_NET && axView == AXV_MINE) drawAprsNetBody();
+}
+
 static void aprsNetOpen() {
   axView = AXV_HUB;
   showScreen(SCR_APRS_NET);
@@ -833,7 +847,7 @@ static void aprsNetTap(int x, int y) {
     switch (tileAt(x, y, HAM_Y0, 7)) {
       case 0: showScreen(SCR_RF_LINKS); return;
       case 1: axView = AXV_DIGI; break;
-      case 2: axView = AXV_MINE; break;
+      case 2: axView = AXV_MINE; siteHeardOpen(); break;
       case 3: axView = AXV_FREQ; break;
       case 4: axView = AXV_BLN; break;
       case 5: axView = AXV_TLMLIST; break;

@@ -117,7 +117,7 @@ APRS haritası dışındaki görüntüler bilgisayardaki simülasyondan alındı
 - Yörünge hesabı (SGP4) cihazda yapılır; yörünge verisi 12 saatte bir yenilenir (ve `REF TLE` ile elle indirilebilir) ve cihazda saklanır.
 
 **MESH (Meshtastic)**
-- Meshtastic ağını MQTT sunucusu üzerinden izler: kanal mesajları, düğümler (liste ve harita), konum, pil ve sinyal bilgisi. Aynı yoldan mesaj gönderir. Ek donanım gerektirmez.
+- Meshtastic ağını MQTT sunucusu üzerinden izler: kanal mesajları, düğümler (liste ve harita), konum, pil ve sinyal bilgisi; yanıtlar, emoji tepkileri ve atlama sayısı (5.63). Aynı yoldan mesaj gönderir. Ek donanım gerektirmez.
 - AES-128/256-CTR kanal PSK şifreleme/çözme (`NONE`, varsayılan `AQ==` ya da özel Base64 anahtar), isteğe bağlı TLS (`8883`), özel port; kendi seçtiğiniz bir sunucuya hesapsız (anonim) bağlanma (TA Mesh sunucusu üyelik ister). Kanal anahtarı (PSK) yalnızca cihazda girilir; web panelinde gösterilmez, yedeğe girmez.
 - Varsayılan sunucu TA Mesh topluluk sunucusudur; standart Meshtastic sunucularıyla da (`mqtt.meshtastic.org`) çalışır. Türkiye dışındaki kullanıcılar için bölgesel koordinat haritasına otomatik geçer.
 - İsteğe bağlı konum paylaşımı (yaklaşık ya da tam), paket günlüğü; mesajlar ve düğümler atomik kayıtla cihazda saklanır.
@@ -130,6 +130,7 @@ APRS haritası dışındaki görüntüler bilgisayardaki simülasyondan alındı
 - Bant planı: 2200 m – 10 m ve 6 m için IARU Bölge 1 planı (QRP, FT8, acil durum merkezleri); Türkiye VHF ve UHF planı bölümler, röle ve simplex kanalları, çağrı frekanslarıyla.
 - Röleler: konuma en yakından başlayan liste (`Code/repeaters.csv`, 637 doğrulanmış kayıt) ya da web panelinden yüklenen özel bölge CSV'si; bant ve mod süzgeçleri (`CROSS` dahil), il haritası, frekans / kayma / ton ayrıntısı, 12 kayda kadar kendi röleniz (`MY LIST`), röleye görüş hattı (arazi profili, Fresnel bölgesi, röle yüksekliği, FSPL dB ve tahmini RX dBm).
 - Yayılım göstergeleri: güneş akısı, Kp, güneş rüzgârı (NOAA SWPC) ve **80m–10m Gece/Gündüz HF Bant Koşul Matrisi**; birleştirilmiş 2 kareli VHF/UHF açılışları ve sesli uyarı (APRS-Agent, TA3HX); aurora ovali, Güney Yarımküre desteği, VHF aurora ve `VHF -> SEEN` görülebilir aurora uyarısı.
+- Site verisi (5.62; varsayılan kapalı): APRS haritası projenin sitesindeki toplayıcıdan hemen dolar, bir istasyonun son 24 saatlik izi haritada çizilir, sizi radyodan duyanlar ve en uzak doğrudan duyuş gösterilir. Site yanıt vermezse cihaz eskisi gibi çalışır.
 - Arkadaş uyarısı (5.31): seçtiğiniz en çok 8 çağrı işaretinden biri APRS'te duyulunca ses, uzaklık ve yön; haritada işaretli. Her SSID ya da tek SSID.
 - X-ışını patlaması (5.34): INDICES sayfasında GOES X-ışını sınıfı ve son patlama; M5 ve üstünde "gündüz tarafında HF zayıflaması" uyarısı.
 - İyonosonda ve NVIS (5.34): yakındaki iyonosondalardan foF2 ve MUF, NVIS için en uygun bant, 160 m–10 m bantlarının kaba durumu.
@@ -197,6 +198,7 @@ EVBoard_AirRadar/
 ├── 56_keyer.ino          (memory keyer: five CW texts and five voice recordings through the speaker output; HAM RADIO > TOOLS > KEYER)
 ├── 58_yardimci_kart.ino  (link to the helper board (ESP32-C6): handshake, pulse, C6 log; SETTINGS > C6 BOARD)
 ├── 58_yardimci_ses.ino   (audio over the link: LINK AUDIO TEST page; SETTINGS > C6 BOARD > TEST)
+├── 58_yardimci_telsiz.ino (radio on the helper board: channel, push to talk; SETTINGS > C6 BOARD > RADIO)
 ├── 59_hesaplar.ino       (SETTINGS > ACCOUNTS: every login on one page, each row opens its own page)
 ├── 57_aprs_rf.ino        (APRS RF decoder: 1200 baud AFSK / AX.25 from the microphone)
 ├── 60_sstv.ino           (SSTV module: receiver, gallery, transmit, screens)
@@ -220,6 +222,7 @@ EVBoard_AirRadar/
 ├── 78_kutu_menuler.ino   (tile menus: PROPAGATION, DX & LOG, SETTINGS, mode menus)
 ├── 79_yayilim_ozet.ino   (propagation ALL VIEW, Moon / EME, index cards)
 ├── 80_web.ino            (web panel and web OTA)
+├── 81_site.ino           (optional data from the project site: map fill, station trail, who heard me)
 └── src/
     ├── ambe/              (DMR voice decoder, mbelib-neo, GPL-2.0-or-later)
     ├── audio_dsp.h        (11-tap FIR upsampler & DMR replay buffer)
@@ -301,6 +304,7 @@ Bu proje aşağıdaki servislerin verisini kullanır. Her birinin kendi kullanı
 | OGN cihaz veritabanı (ddb.glidernet.org) | Görülen cihazların gizlilik seçimi ve tescili (yalnızca görülen kimlikler; en sık 20 saniyede bir, en çok 12 kimlik; her cihaz bir kez) | OGN ile aynı kurallar |
 | [SondeHub](https://sondehub.org) | Yakındaki meteoroloji radyosondaları ve amatör balonlar; TRACK açıkken izlenen tek balonun canlı akışı | CC BY-SA 2.0. Düzenli sorgu istenmiyor: liste yalnızca UPDATE'e basınca, en çok 10 dakikada bir; canlı izleme önerdikleri WebSocket / MQTT akışından, tek konuya abonelikle. İniş tahmini (`/predictions`) yalnızca kullanıcı isteyince: TRACK'e basınca bir kez ve sayfada tahmin alanına dokununca, aynı balon için en çok 5 dakikada bir; kendiliğinden sorulmaz. Uçuş geçmişi istenmez |
 | APRS-IS | APRS istasyonları ve mesajlar; VHF / UHF açılışlarında adı geçen istasyonların konum işareti (süzgece en çok 20 çağrı işareti eklenir); gelen paketlerdeki balonlar GLIDERS listesine de alınır (bunun için bağlantı ya da süzgeç eklenmez) | Lisanslı amatörler içindir |
+| Projenin sitesi (hamdeck.serkantan.com.tr) | SITE DATA açıkken: çevredeki APRS istasyonları, bir istasyonun izi, sizi duyanlar (site APRS-IS'i salt okunur dinler) | **Varsayılan kapalı.** Giden: iki ondalığa yuvarlanmış konum ve yarıçap; TRAIL'de istasyonun adı; MY PACKETS'te çağrı işaretiniz. Harita APRS'e girişte bir kez (alan büyürse ya da 10 dakikadan uzun aradan sonra yeniden), duyanlar en çok 5 dakikada bir; hata alırsa 1, 5, 30 dakika bekler |
 | BrandMeister | DMR etkinliği ve ses (Open Terminal) | Belgelenmemiş bir arayüz; değişirse bu mod çalışmaz |
 | [CelesTrak](https://celestrak.org) | Uydu yörünge verisi | Aynı veri sık sık istenmemeli; cihaz 12 saatte bir ister, hata alırsa 6 saat bekler |
 | [TA3UFS bant planı](https://github.com/firatsoygul/TurkiyeAmatorRadyoBandiPlani) | Türkiye VHF/UHF bant planı | v2024.02.28, GPLv3; yalnızca frekans bilgisi koda yazıldı. Bağlayıcı olan yürürlükteki mevzuattır |
@@ -347,7 +351,7 @@ Bu proje aşağıdaki servislerin verisini kullanır. Her birinin kendi kullanı
 
 ## Nasıl sınandı
 
-Kod, donanımı ve ağ servislerini taklit eden bir bilgisayar simülasyonunda çalıştırıldı ([`sim/`](sim/README.md) klasörü; GitHub Actions her gönderimde çalıştırır): 5.60.5'te 2192 denetimin tamamı geçti (dokunmatik akışlar, kayıt dosyaları ve elektrik kesintisinden kurtarma, CW / DTMF / SSTV çözücüleri, AMBE+2 çözücünün bilgisayardaki referans çözümle karşılaştırılması, web paneli). 5.30.0'a kadar ESP32-S3 araç zinciriyle (kart paketi 4.0.0, Arduino IDE'nin otomatik prototip kuralıyla) yerelde de hatasız derlendi; 5.31.0'dan bu yana derlemeyi yalnızca GitHub Actions yapar. 5.31 arkadaş uyarısı, 5.32 hava durumu, 5.33 yaklaşma alarmı, 5.34 X-ışını / iyonosonda ve 5.35 DX CLUSTER ekleri (yeni ülke işareti, yorum sözcüğü) 2026-12-14'te kartta denendi ve çalıştığı görüldü. **5.35.1 ALL VIEW düzeltmesi, 5.36 açılış listesi / ayrıntı sayfası, 5.37–5.38 açılışlardaki istasyon yerleri (APRS-IS süzgeci) ve 5.39–5.40 planörler / balonlar / balon izleme (OGN, SondeHub; gerçek sunucularla denenmedi) yalnızca simülasyonda sınandı; APRS RF çözücü gerçek telsiz sesiyle henüz denenemedi.** APRS paket çözücü `aprslib`, uydu yörünge hesabı `sgp4` ve `skyfield` ile karşılaştırıldı; röle listesi `scripts/validate_repeaters.py` ile denetlendi. 5.19.1'e kadarki özellikler ESP32-S3 EV Board v1.5 kartta doğrulandı. 5.22.0 sürümü SUB2 (480×480) kartta denendi (2026-12-09): eski kayıtların açılması, bölünen modüller, VHF DX, APRS RF çözücü ve 5.20.1 düzeltmeleri. **5.23 tema ve sayfa döngüsü ile 5.24 kutulu menüler ve 5.25 yayılım özeti / Ay sayfası yalnızca simülasyonda sınandı. SUB3 (800×480) dokunmatik desteği yalnızca derlendi; hiçbir kartta denenmedi.** GitHub Actions her gönderimde kodu `arduino-cli` ile SUB2 ve SUB3 için derler.
+Kod, donanımı ve ağ servislerini taklit eden bir bilgisayar simülasyonunda çalıştırıldı ([`sim/`](sim/README.md) klasörü; GitHub Actions her gönderimde çalıştırır): 5.65.3'te 2344 denetimin tamamı geçti (dokunmatik akışlar, kayıt dosyaları ve elektrik kesintisinden kurtarma, CW / DTMF / SSTV çözücüleri, AMBE+2 çözücünün bilgisayardaki referans çözümle karşılaştırılması, web paneli). 5.30.0'a kadar ESP32-S3 araç zinciriyle (kart paketi 4.0.0, Arduino IDE'nin otomatik prototip kuralıyla) yerelde de hatasız derlendi; 5.31.0'dan bu yana derlemeyi yalnızca GitHub Actions yapar. 5.31 arkadaş uyarısı, 5.32 hava durumu, 5.33 yaklaşma alarmı, 5.34 X-ışını / iyonosonda ve 5.35 DX CLUSTER ekleri (yeni ülke işareti, yorum sözcüğü) 2026-12-14'te kartta denendi ve çalıştığı görüldü. **5.35.1 ALL VIEW düzeltmesi, 5.36 açılış listesi / ayrıntı sayfası, 5.37–5.38 açılışlardaki istasyon yerleri (APRS-IS süzgeci) ve 5.39–5.40 planörler / balonlar / balon izleme (OGN, SondeHub; gerçek sunucularla denenmedi) yalnızca simülasyonda sınandı; APRS RF çözücü gerçek telsiz sesiyle henüz denenemedi.** APRS paket çözücü `aprslib`, uydu yörünge hesabı `sgp4` ve `skyfield` ile karşılaştırıldı; röle listesi `scripts/validate_repeaters.py` ile denetlendi. 5.19.1'e kadarki özellikler ESP32-S3 EV Board v1.5 kartta doğrulandı. 5.22.0 sürümü SUB2 (480×480) kartta denendi (2026-12-09): eski kayıtların açılması, bölünen modüller, VHF DX, APRS RF çözücü ve 5.20.1 düzeltmeleri. **5.23 tema ve sayfa döngüsü ile 5.24 kutulu menüler ve 5.25 yayılım özeti / Ay sayfası yalnızca simülasyonda sınandı. SUB3 (800×480) dokunmatik desteği yalnızca derlendi; hiçbir kartta denenmedi.** GitHub Actions her gönderimde kodu `arduino-cli` ile SUB2 ve SUB3 için derler.
 
 ## Yapılması planlananlar
 

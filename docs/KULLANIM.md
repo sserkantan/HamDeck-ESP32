@@ -1,6 +1,6 @@
 # Kullanım kılavuzu
 
-HamDeck ESP32 (eski adı EVBoard AirRadar) v5.51.1 için. Cihazdaki yazılar İngilizcedir; bu kılavuzda düğme ve satır adları ekranda göründüğü gibi yazılmıştır.
+HamDeck ESP32 (eski adı EVBoard AirRadar) v5.65.3 için. Cihazdaki yazılar İngilizcedir; bu kılavuzda düğme ve satır adları ekranda göründüğü gibi yazılmıştır.
 
 [Ana sayfa](../README.md) · [English manual](MANUAL.md) · [Sürüm geçmişi](../CHANGELOG.md)
 
@@ -253,7 +253,10 @@ SETTINGS > C6 BOARD > **TEST**. Telsiz daha bağlı değilken iki kart arasında
 
 - **C6 > S3:** C6 on saniye boyunca 1000 Hz sınama tonu yollar; ekran kartı hoparlörden çalar (SOUND 0 ise çalmaz ama yine ölçer) ve gelen akışı ölçer.
 - **S3 > C6:** ekran kartı on saniye ton yollar; C6 ölçer ve sonucu saniyede bir geri bildirir. Bu sınamada verici hiçbir zaman istenmez.
+- **LISTEN** (sürüm 5.61, C6 0.5.0): C6'nın IO0 girişine bağlı telsizin sesi ekran kartının hoparlöründen canlı çalınır. Süre sınırı yoktur; STOP, BACK ya da sayfadan çıkmak durdurur. Yalnızca alımdır, verici hiçbir zaman istenmez. Ses yaklaşık 0,2 saniye geriden gelir. `LEVEL` satırı girişteki ses gerilimini gösterir: `good level` uygun, `quiet` sessiz, `TOO LOUD` kırpılıyor (telsizin sesini kısın). Sürüm 5.64'ten beri ses 20 mV'nin altındayken hoparlör susar ve satırda `speaker muted` yazar: girişteki zayıf ton konuşma yokken duyulmaz. Konuşma gelince kendiliğinden açılır; açılmıyorsa telsizin sesini yükseltin.
 - Çalışırken aynı düğme **STOP** olur.
+
+> Telsizin hoparlör çıkışını IO0'a doğrudan bağlamayın: ayırıcı trafo, 1,65 V orta gerilim, 1 kΩ seri direnç ve iki koruma diyodu gerekir (`docs/BAGLANTI_PROTOKOLU.md`, bölüm 5.1).
 
 | Satırda | Anlamı |
 |---|---|
@@ -269,6 +272,27 @@ SETTINGS > C6 BOARD > **TEST**. Telsiz daha bağlı değilken iki kart arasında
 
 <table><tr>
 <td align="center"><img src="img/manual/audio-test.png" width="240" alt="Hat ses sınaması"><br>LINK AUDIO TEST</td>
+</tr></table>
+
+#### RADIO: telsizle konuşma (sürüm 5.65, C6 0.6.0)
+
+SETTINGS > C6 BOARD > **RADIO**. C6'ya bağlı telsizin kanalını seçer ve kartın mikrofonundan gönderir. Sayfa açıkken telsiz kendiliğinden dinlenir.
+
+- **< / >:** kanal 1-16. Yazı sarıysa C6 kanalı henüz onaylamamıştır; o sırada gönderilmez. Telsizin kendi kanal anahtarı 1. konumda kalmalıdır. Cihaz yalnızca kanal numarasını bilir, frekansı telsizin programı belirler.
+- **HOLD TO TALK:** basılı tutarken gönderir, bırakınca keser. Parmak düğmeden kayarsa ya da sayfa değişirse de keser. Tek gönderim en çok 10 saniyedir; süre dolunca `10 s limit reached` yazar, yeniden göndermek için bırakıp tekrar basın.
+- **- / + (MIC LEVEL):** giden sesin düzeyi, 1-10. Karşı taraf sizi zayıf duyuyorsa artırın, bozuk duyuyorsa azaltın.
+- **TEST TONE:** açıkken düğme konuşma yerine 800 ve 1300 Hz arasında gidip gelen bir ton ("dilidilidili") gönderir; düzeyi ayarlamak içindir. Sayfadan çıkınca kapanır.
+- Bırakınca üst satır neyin gittiğini yazar: deneme tonu ya da mikrofon ve mikrofonun en yüksek düzeyi.
+- **LISTEN:** kendiliğinden dinlemeyi açar / kapatır.
+- C6'nın LED'i gönderirken kırmızı yanar.
+
+Verici, ses yarım saniye kesilirse ya da ekran kartı 2 saniye susarsa C6 tarafından bırakılır. 74HC595'in OE ucu ile 3V3 arasındaki 10 kΩ direnç şarttır: C6 açılırken ve yeniden başlarken vericiyi o kapalı tutar.
+
+> Düğme telsizi gerçekten yayına geçirir. Yayın sizin sorumluluğunuzdadır: çağrı işaretinizi söyleyin, denemeyi yapay yükle ya da düşük güçte yapın.
+
+<table><tr>
+<td align="center"><img src="img/manual/radio.png" width="240" alt="Telsiz sayfası"><br>RADIO</td>
+<td align="center"><img src="img/manual/radio-tx.png" width="240" alt="Gönderirken"><br>Gönderirken</td>
 </tr></table>
 
 #### C6'yı ekran kartı üzerinden güncelleme (sürüm 5.54)
@@ -505,12 +529,25 @@ MENU > APRS SETTINGS (iki sayfa; `<` ve `>` ile geçilir).
 | MAP BRIGHTNESS | Haritanın parlaklığı |
 | CALLSIGN LABELS | İstasyonların yanında çağrı işareti |
 | RF LINKS ON MAP | Haritada doğrudan radyo bağlantılarının renkli çizgileri (bkz. NETWORK > RF LINKS) |
+| SITE DATA | Projenin sitesinden veri alma (sürüm 5.62; varsayılan **OFF**, ayarların 2. sayfasında). Bkz. [SITE DATA](#site-data-siteden-gelen-veriler-sürüm-562) |
 | KEEP STATIONS | Duyulmayan istasyonun haritada kalma süresi |
 | STAY CONNECTED | APRS bağlantısını başka modlarda da açık tutar (OFF / IN ALL MODES); ayrıntısı [MESH bölümünde](#8b-mesh-meshtastic) |
 | APRS SERVER | APRS-IS sunucu adresi (varsayılan `rotate.aprs2.net`; değişince yeniden bağlanır) |
 | PORT | APRS-IS port numarası (varsayılan `14580`) |
 | CLEAR MESSAGES | NVS'te saklanan APRS mesajlarını siler; ikinci dokunuş onaylar |
 | CLEAR MAP CACHE | Yalnızca FFat'taki harita karolarını siler; NVS'teki APRS mesajları ile FFat'ta atomik (`.tmp` + `rename`) olarak tutulan görüşme defteri, MESH mesaj/düğümleri, hava geçmişi ve 24 resimli SSTV galerisi korunur. Dosya bölümü açılamıyorsa "STORAGE ERROR" yazar ve hiçbir şey silinmez; bölümü yalnızca FACTORY RESET biçimlendirir. Doluluk oranını gösterir; ikinci dokunuş onaylar |
+
+### SITE DATA: siteden gelen veriler (sürüm 5.62)
+
+Projenin sitesi (hamdeck.serkantan.com.tr) Türkiye'nin APRS trafiğini sürekli dinler. `APRS SETTINGS > SITE DATA` açılınca cihaz oradan üç şey alır:
+
+- **Harita hemen dolar.** APRS'e girince çevrenizdeki en yakın 100 istasyon, gerçek yaşlarıyla haritaya ve listeye gelir. İstasyon canlı duyulunca kayıt canlı paketinkiyle değişir. Yalnızca siteden bilinen istasyonun sayfasında LAST HEARD satırında `(site)` yazar. Siteden gelen kayıt uyarı (FRIENDS, PROXIMITY, acil durum) çalmaz.
+- **TRAIL.** İstasyon sayfasına bu düğme eklenir: harita istasyonu ortalar ve son 24 saatte izlediği yol pembe çizgiyle çizilir. Altındaki yazı nokta sayısı ve süredir (`TA6SST-9 45 pts 6h`). CENTER izi kapatır.
+- **MY PACKETS** sayfasının üstünde son 7 günde sizi radyodan duyanlar ve **FARTHEST**, yani sizi aktarıcısız duyan en uzak istasyon görünür. Beyaz satırlar doğrudan, yeşiller aktarıcı üzerinden. Çağrı işaretiniz ve haritada görülen öteki SSID'leriniz (en çok üç ad) sorulur.
+
+**Ne gider:** ayar kapalıyken hiçbir şey. Açıkken harita için yaklaşık 1 km'ye yuvarlanmış konumunuz ve yarıçap, TRAIL'de baktığınız istasyonun adı, MY PACKETS'te çağrı işaretiniz. Şifre gitmez.
+
+**Site yanıt vermezse** cihaz eskisi gibi canlı APRS-IS'ten çalışır; ayar satırında `ON, no answer` yazar ve cihaz artan aralıklarla yeniden dener.
 
 ### Konum bildirme (BEACON)
 
@@ -705,7 +742,7 @@ Meshtastic düğümlerinin MQTT sunucusuna aktardığı trafiği gösterir ve ay
 <td align="center"><img src="img/manual/mesh-settings.png" width="240" alt="Mesh ayarları"><br>MESH SETTINGS</td>
 </tr></table>
 
-- **Ana ekran:** kanal mesajları, yeniden eskiye. Satırın başında gönderenin ve alıcının kısa adı yazar (ALL: herkese). Mesaja dokununca metnin tamamı açılır.
+- **Ana ekran:** kanal mesajları, yeniden eskiye. Satırın başında gönderenin ve alıcının kısa adı yazar (ALL: herkese). Mesaja dokununca metnin tamamı açılır. Bir mesaja yanıt olarak yazılanların başında `[re AD]` görünür; mesajın sayfasında hangi mesaja yanıt olduğu da yazar. Emoji tepkileri ayrı satır açmaz, tepki verilen mesajın adının yanında durur (`(+1) x2`: iki tepki, sonuncusu beğeni). Mesaj sayfasının altında mesajın MQTT geçidine kaç atlamayla ulaştığı yazar (bildirilmişse).
 - **NODES:** duyulan düğümler, en son duyulandan başlayarak. Dokununca ayrıntı: konum, size uzaklığı, locator, pil, sıcaklık, geçitteki sinyal değeri.
 - **Üstteki durum satırı:** bağlantı durumu, paket ve düğüm sayısı. "login refused" görürseniz kullanıcı adını ve şifreyi kontrol edin.
 - **MAP:** konum bildiren düğümler Türkiye haritasında (konumunuz Türkiye sınırları dışındaysa otomatik olarak merkezli bölgesel enlem/boylam ızgara haritasına geçer). Haritaya dokununca o bölge büyür; düğüme dokununca ayrıntısı açılır, kenara dokunmak haritayı kaydırır.
@@ -721,11 +758,11 @@ Meshtastic düğümlerinin MQTT sunucusuna aktardığı trafiği gösterir ve ay
 
 <img src="img/manual/home-new-messages.png" width="240" alt="Ana menüde yeni mesaj sayısı">
 
-- **PACKET LOG (paket günlüğü):** MENU > PACKET LOG, ağdan gelen son 60 paketi yeniden eskiye listeler: gönderen, alıcı, paket türü (TEXT, POSITION, NODE INFO, TELEMETRY, ENCRYPTED...) ve varsa paketi duyan geçitteki sinyal (dB). Ağın canlı olup olmadığını görmek için kullanışlıdır.
+- **PACKET LOG (paket günlüğü):** MENU > PACKET LOG, ağdan gelen son 60 paketi yeniden eskiye listeler: gönderen, alıcı, paket türü (TEXT, POSITION, NODE INFO, TELEMETRY, ENCRYPTED...) ve varsa paketi duyan geçitteki sinyal (dB) ile geçide kadar atlama sayısı (hop). Ağın canlı olup olmadığını görmek için kullanışlıdır.
 
 <img src="img/manual/mesh-packets.png" width="240" alt="Paket günlüğü">
 
-- **Mesajlar ve düğümler saklanır:** son 40 mesaj ve 80 düğüm FFat dosya belleğine (`/mesh.dat`) atomik (`.tmp` + `rename`) olarak yazılır, cihaz kapanıp açılınca geri gelir. Hem mesajlar hem de düğüm güncellemeleri düzenli aralıklarla kaydedilir. FACTORY RESET bu kaydı da siler; CLEAR MAP CACHE silmez.
+- **Mesajlar ve düğümler saklanır:** son 40 mesaj (`/meshmsg.dat`) ve 80 düğüm (`/mesh.dat`) FFat dosya belleğine yazılır, cihaz kapanıp açılınca geri gelir. Yeni mesajlar sayfa değişirken dosyanın sonuna eklenir; düğümler en çok 15 dakikada bir yazılır. FACTORY RESET bu kaydı da siler; CLEAR MAP CACHE silmez.
 - **Gönderme nasıl çalışır:** cihaz ağda çağrı işaretinizle sanal bir düğüm olarak görünür. Mesaj MQTT sunucusuna gider; radyoya çıkması, bir geçit düğümünün onu aktarmasına bağlıdır. Göndermek için kanal adı (MESH SETTINGS > CHANNEL) ve şifreli ağlarda PSK anahtarı ağdakiyle aynı olmalıdır.
 - Yalnızca MQTT'ye aktarılan trafik görünür; doğru PSK anahtarı girilmeyen şifreli kanalların içeriği okunamaz.
 

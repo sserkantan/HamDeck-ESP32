@@ -129,7 +129,7 @@
 #include "src/mesh_crypto.h"              // Meshtastic AES-128/256-CTR PSK crypto
 
 
-#define FW_VERSION "5.60.5"
+#define FW_VERSION "5.65.3"
 
 // ============================================================================
 // [1] KULLANICI AYARLARI
@@ -449,6 +449,7 @@ enum { TI_WIFI = 0, TI_PIN, TI_CALL, TI_UNITS, TI_TZ, TI_SCREEN, TI_THEME, TI_SO
        TI_HOME, TI_GEAR, TI_MAIL, TI_WAVE, TI_LIST, TI_CLOUD, TI_SUN, TI_OPEN, TI_VHF, TI_AURORA, TI_ALL, TI_MOON, TI_LINK };
 static volatile bool altJob = false;                    // konum yüksekliği (48_konum.ino)
 static volatile bool vhfJob = false, vhfWxJob = false;   // VHF DX modülü (70_vhfdx.ino)
+static volatile bool siteJob = false;                   // site verisi (81_site.ino)
 static volatile bool fcJob = false;                     // hava durumu (76_hava.ino)
 static volatile bool ognJob = false, ognDdbJob = false, sondeJob = false;   // planörler ve balonlar (66_planor_balon.ino)
 static volatile bool sondeWsJob = false;                // balon izleme: SondeHub canlı akışına bağlan (67_balon_takip.ino)
@@ -1991,6 +1992,26 @@ static int aprsFindStation(const char* name) {
   return -1;
 }
 
+// stations[i]'yi boş bir kayıt yapar (hava ölçümleri "yok"). Dönüş: i
+static int aprsNewStation(int i, const char* name) {
+  memset(&stations[i], 0, sizeof(AprsStation));
+  snprintf(stations[i].name, sizeof(stations[i].name), "%.9s", name);
+  stations[i].tempC = stations[i].windKmh = stations[i].gustKmh = stations[i].pressureHpa = -999.0f;
+  stations[i].rainMm = stations[i].rain24Mm = stations[i].rainMidMm = -999.0f;
+  stations[i].humidity = stations[i].windDir = -1;
+  return i;
+}
+
+// stations[i]'nin yeri ve harita için Web Mercator karşılığı (0..1); ±85.0511° ile sınırlanır (kutup tekilliğini önler)
+static void aprsPlaceStation(int i, float lat, float lon) {
+  AprsStation& st = stations[i];
+  st.lat = lat;
+  st.lon = lon;
+  const double sn = sin(clampMercLat((double)lat) * M_PI / 180.0);
+  st.mx = (float)(((double)lon + 180.0) / 360.0);
+  st.my = (float)(0.5 - log((1.0 + sn) / (1.0 - sn)) / (4.0 * M_PI));
+}
+
 // Son çözülen paketi (aprsP) istasyon tablosuna işler. Tablo değiştiyse true.
 static bool aprsUpdateStations(uint32_t nowMs) {
   const AprsParsed& p = aprsP;
@@ -2037,20 +2058,11 @@ static bool aprsUpdateStations(uint32_t nowMs) {
         if ((uint32_t)(nowMs - stations[k].heardMs) > (uint32_t)(nowMs - stations[i].heardMs)) i = k;
       }
     }
-    memset(&stations[i], 0, sizeof(AprsStation));
-    snprintf(stations[i].name, sizeof(stations[i].name), "%.9s", p.name);
-    stations[i].tempC = stations[i].windKmh = stations[i].gustKmh = stations[i].pressureHpa = -999.0f;
-    stations[i].rainMm = stations[i].rain24Mm = stations[i].rainMidMm = -999.0f;
-    stations[i].humidity = stations[i].windDir = -1;
+    aprsNewStation(i, p.name);
   }
   AprsStation& st = stations[i];
   snprintf(st.from, sizeof(st.from), "%.9s", p.from);
-  st.lat = p.lat;
-  st.lon = p.lon;
-  // Harita için Web Mercator karşılığı (0..1); ±85.0511° ile sınırlanır (kutup tekilliğini önler)
-  const double sn = sin(clampMercLat((double)p.lat) * M_PI / 180.0);
-  st.mx = (float)(((double)p.lon + 180.0) / 360.0);
-  st.my = (float)(0.5 - log((1.0 + sn) / (1.0 - sn)) / (4.0 * M_PI));
+  aprsPlaceStation(i, p.lat, p.lon);
   st.symTable = p.symTable;
   st.symCode  = p.symCode;
   st.course   = (int16_t)p.course;
@@ -2620,7 +2632,7 @@ static bool fsMountRaw();
 // Bağlanınca: elektrik kesintisinde yarım kalan yeniden adlandırmaları tamamla (.tmp eksiksizdir)
 static bool fsMount() {
   if (!fsMountRaw()) return false;
-  static const char* const FILES[] = {"/qso.dat", "/mesh.dat", "/wx.dat", "/sstv/i.dat", "/repeaters.csv", "/repeaters_custom.csv"};
+  static const char* const FILES[] = {"/qso.dat", "/mesh.dat", "/meshmsg.dat", "/wx.dat", "/sstv/i.dat", "/repeaters.csv", "/repeaters_custom.csv"};
   for (const char* f : FILES) if (fsAtomicRecover(FFat, f)) Serial.printf("FFat: %s yarim kalan kayittan geri alindi\n", f);
   return true;
 }
@@ -4662,6 +4674,10 @@ static void fetchTask(void*) {
       TileBufLock tbGuard;
       if (tbGuard.locked) fcRun();
     }
+    if (siteJob && !rptReady && !tileInUse) {           // site verisi: yalnızca SITE DATA açıksa istenir
+      TileBufLock tbGuard;
+      if (tbGuard.locked) { siteJob = false; siteRun(); }
+    }
     if (ctJob && !rptReady && !tileInUse) {             // yarışma takvimi (akış ortak tampona indirilir)
       TileBufLock tbGuard;
       if (tbGuard.locked) { ctJob = false; ctRun(); }
@@ -5033,8 +5049,10 @@ bool splitScreen = false;             // true: radar + liste aynı anda (800x480
 // 480x480'de o an gösterilen ekran
 enum { SCR_RADAR = 0, SCR_LIST, SCR_MENU, SCR_WIFI_LIST, SCR_KEYBOARD, SCR_WIFI_RESULT, SCR_TOUCH_TEST,
        SCR_SETTINGS, SCR_LOCATION, SCR_DETAIL, SCR_APRS, SCR_STATION, SCR_BEACON, SCR_MESSAGES, SCR_STATIONS, SCR_DMR, SCR_DMR_ACCOUNT, SCR_SAT,
-       SCR_HOME, SCR_COMMON, SCR_RESET, SCR_SYSINFO, SCR_SAT_INFO, SCR_SAT_PASS, SCR_SAT_PICK, SCR_HAM, SCR_HAM_CLOCK, SCR_HAM_BEACONS, SCR_HAM_BAND, SCR_HAM_SEG, SCR_HAM_RPT, SCR_HAM_RPTMAP, SCR_HAM_RPTINFO, SCR_HAM_PROP, SCR_MSG_VIEW, SCR_MSG_QUICK, SCR_MESH, SCR_MESH_MSG, SCR_MESH_NODES, SCR_MESH_NODE, SCR_MESH_MAP, SCR_MESH_FEED, SCR_SLEEP, SCR_SCREEN_LED, SCR_WIFI, SCR_WIFI_NET, SCR_HAM_TOOLS, SCR_HAM_GRID, SCR_HAM_CALC, SCR_HAM_REF, SCR_SAT_DOPPLER, SCR_WEB, SCR_SOUND, SCR_LOG, SCR_LOG_QSO, SCR_HAM_PREFIX, SCR_HAM_MORSE, SCR_HAM_CWRX, SCR_APRS_WX, SCR_SPOTS, SCR_SPOT, SCR_GPS, SCR_HAM_EMG, SCR_HAM_OPEN, SCR_HAM_DTMF, SCR_METAR, SCR_METAR_LIST, SCR_HAM_LOS, SCR_DXC, SCR_DXC_SPOT, SCR_GPS_SKY, SCR_HAM_AURORA, SCR_HAM_SSTV, SCR_SSTV_GAL, SCR_SSTV_VIEW, SCR_SSTV_SEND, SCR_HAM_VHFDX, SCR_APRS_RF, SCR_THEME, SCR_PROP_MENU, SCR_PROP_ALL, SCR_MOON, SCR_PROP_INFO, SCR_SAT_MAP, SCR_RF_LINKS, SCR_APRS_NET, SCR_APRS_FRIENDS, SCR_FORECAST, SCR_APRS_PROX, SCR_IONO, SCR_HAM_OPEN_DET, SCR_AIR_XTRA, SCR_SONDE_TRACK, SCR_HAM_CONTEST, SCR_QUAKE, SCR_DX_MENU, SCR_KEYER, SCR_HELPER, SCR_ACCOUNTS, SCR_HELPER_TEST };
+       SCR_HOME, SCR_COMMON, SCR_RESET, SCR_SYSINFO, SCR_SAT_INFO, SCR_SAT_PASS, SCR_SAT_PICK, SCR_HAM, SCR_HAM_CLOCK, SCR_HAM_BEACONS, SCR_HAM_BAND, SCR_HAM_SEG, SCR_HAM_RPT, SCR_HAM_RPTMAP, SCR_HAM_RPTINFO, SCR_HAM_PROP, SCR_MSG_VIEW, SCR_MSG_QUICK, SCR_MESH, SCR_MESH_MSG, SCR_MESH_NODES, SCR_MESH_NODE, SCR_MESH_MAP, SCR_MESH_FEED, SCR_SLEEP, SCR_SCREEN_LED, SCR_WIFI, SCR_WIFI_NET, SCR_HAM_TOOLS, SCR_HAM_GRID, SCR_HAM_CALC, SCR_HAM_REF, SCR_SAT_DOPPLER, SCR_WEB, SCR_SOUND, SCR_LOG, SCR_LOG_QSO, SCR_HAM_PREFIX, SCR_HAM_MORSE, SCR_HAM_CWRX, SCR_APRS_WX, SCR_SPOTS, SCR_SPOT, SCR_GPS, SCR_HAM_EMG, SCR_HAM_OPEN, SCR_HAM_DTMF, SCR_METAR, SCR_METAR_LIST, SCR_HAM_LOS, SCR_DXC, SCR_DXC_SPOT, SCR_GPS_SKY, SCR_HAM_AURORA, SCR_HAM_SSTV, SCR_SSTV_GAL, SCR_SSTV_VIEW, SCR_SSTV_SEND, SCR_HAM_VHFDX, SCR_APRS_RF, SCR_THEME, SCR_PROP_MENU, SCR_PROP_ALL, SCR_MOON, SCR_PROP_INFO, SCR_SAT_MAP, SCR_RF_LINKS, SCR_APRS_NET, SCR_APRS_FRIENDS, SCR_FORECAST, SCR_APRS_PROX, SCR_IONO, SCR_HAM_OPEN_DET, SCR_AIR_XTRA, SCR_SONDE_TRACK, SCR_HAM_CONTEST, SCR_QUAKE, SCR_DX_MENU, SCR_KEYER, SCR_HELPER, SCR_ACCOUNTS, SCR_HELPER_TEST, SCR_RADIO };
 int screen = SCR_RADAR;
+static uint32_t touchHeldMs = 0;                          // ekrana en son ne zaman, nerede dokunulduğu (basılı tutma)
+static int      touchHeldX = 0, touchHeldY = 0;
 static int      msgUnread();                              // okunmamış APRS mesajı (aşağıda tanımlı)
 static uint16_t meshUnread = 0;                           // MESH ekranı kapalıyken gelen mesajlar
 
@@ -5225,25 +5243,6 @@ static void radialLine(LGFX_Sprite& cv, float angleDeg, float r1, float r2, int 
   const float c = cosf(rad) * X_CORR, s = sinf(rad) * Y_CORR;
   cv.drawLine(CX + (int)lroundf(c * r1), CY + (int)lroundf(s * r1),
                        CX + (int)lroundf(c * r2), CY + (int)lroundf(s * r2), col);
-}
-
-// ---------- 5.60.4: GEÇİCİ radar karesi ölçümü (sonraki istemde kaldırılacak; AGENTS.md bölüm 8) ----------
-// Karenin 14 parçasının (tuvali temizleme, 12 çizim işlevi, ekrana aktarma) süresi ve karenin tamamı toplanır;
-// memWatchService dakikada bir, o dakikada en az bir kare çizildiyse "Radar kare (us):" satırını yazar (kare başına
-// ortalama). Davranış değişmez; yalnızca ölçer. İç RAM'e 64 bayt (adlar flaşta).
-// 5.60.5: arka plan tuvali varken ilk yuva "arka plan kopyala" (kopya; arka plan yeniden çizildiyse o da), "tarama"
-// halka katmanının geri yazılmasını da içerir; grid / halkalar / capraz / mesafe / aci 0 görünür (yalnızca eski yolda).
-enum { RK_CLEAR, RK_GRID, RK_SWEEP, RK_RINGS, RK_CROSS, RK_DIST, RK_ANGLE, RK_TRAILS, RK_TARGETS, RK_STATUS,
-       RK_COMPASS, RK_RANGE, RK_SWEEPIND, RK_PUSH, RK_N };
-static const char* const RK_NAMES[RK_N] = { "arka plan kopyala", "grid", "tarama", "halkalar", "capraz", "mesafe", "aci", "izler",
-                                            "hedefler", "durum", "pusula", "menzil", "tarama gostergesi", "ekrana aktar" };
-static uint32_t rkUs[RK_N + 1];                         // son yuva: karenin tamamı (drawRadarFrame + presentRadar)
-static uint32_t rkFrames = 0;
-
-static uint32_t rkLap(int slot, uint32_t t0) {          // t0'dan bu yana geçeni yuvaya ekler, yeni başlangıcı verir
-  const uint32_t t = micros();
-  rkUs[slot] += t - t0;
-  return t;
 }
 
 static void drawGrid(LGFX_Sprite& cv) {               // (5.60.5: temizleme drawRadarBackground'da)
@@ -5769,36 +5768,31 @@ static void radarBgRestoreOverlay() {
 static void drawRadarFrame() {
   statusFetching = fetchInProgress;
   updateLive();
-  uint32_t t = micros();
   if (radarBgReady()) {                   // 5.60.5: arka plan kopyalanır, tarama altına girer, halkalar geri yazılır
     memcpy(radarCanvas.getBuffer(), radarBg.getBuffer(), RADAR_CANVAS_BYTES);
     radarCanvas.setTextColor(C_BRIGHT, C_BLACK);        // (eski yolda açı ölçeğinden kalan yazı ayarı)
     radarCanvas.setTextSize(2);
     radarCanvas.setTextDatum(middle_center);
-    t = rkLap(RK_CLEAR, t);
     drawSweep();
     radarBgRestoreOverlay();
-    t = rkLap(RK_SWEEP, t);
   } else {                                // eski yol: her karede baştan
-    radarCanvas.fillSprite(C_BLACK);      t = rkLap(RK_CLEAR, t);
-    drawGrid(radarCanvas);                t = rkLap(RK_GRID, t);
-    drawSweep();                          t = rkLap(RK_SWEEP, t);
-    drawRings(radarCanvas);               t = rkLap(RK_RINGS, t);
-    drawCrossLines(radarCanvas);          t = rkLap(RK_CROSS, t);
-    drawDistanceLabels(radarCanvas);      t = rkLap(RK_DIST, t);
-    drawAngleScale(radarCanvas);          t = rkLap(RK_ANGLE, t);
+    radarCanvas.fillSprite(C_BLACK);
+    drawGrid(radarCanvas);
+    drawSweep();
+    drawRings(radarCanvas);
+    drawCrossLines(radarCanvas);
+    drawDistanceLabels(radarCanvas);
+    drawAngleScale(radarCanvas);
   }
-  drawAircraftTrails(); t = rkLap(RK_TRAILS, t);
-  drawTargets();        rkLap(RK_TARGETS, t);
+  drawAircraftTrails();
+  drawTargets();
   stDrawRadar();                          // izlenen balonun izi, patlama noktası, tahmini iniş (67_balon_takip.ino);
                                           // hedeflerden SONRA: etiketler iniş nişanını örtmesin
-  t = micros();
-  drawStatus();         rkLap(RK_STATUS, t);
+  drawStatus();
   stDrawRadarStatus();                    // izlenen balonun durum satırı, alt kenarda (67_balon_takip.ino)
-  t = micros();
-  drawCompass();        t = rkLap(RK_COMPASS, t);
-  drawRangeBars();      t = rkLap(RK_RANGE, t);
-  drawSweepIndicator(); rkLap(RK_SWEEPIND, t);
+  drawCompass();
+  drawRangeBars();
+  drawSweepIndicator();
 }
 
 // ----- Tuvalden ekrana: yalnızca değişen bölgeler -----
@@ -6245,6 +6239,7 @@ static uint8_t mapDimIdx = 2;                         // MAP_DIM içindeki sıra
 static const uint8_t MAP_DIM[4] = {100, 70, 50, 35};  // harita parlaklığı (%)
 static bool    aprsLabels  = true;                    // haritada çağrı işareti yazıları
 static bool    rfLinksMap  = false;                   // haritada RF bağlantı çizgileri (72_rf_baglanti.ino; NVS "rflmap")
+static bool    siteData    = false;                   // site verisi açık mı (81_site.ino; NVS "sited"; varsayılan kapalı)
 static uint8_t aprsKeepIdx = 1;                       // APRS_KEEP_H içindeki sıra
 static const uint8_t APRS_KEEP_H[4] = {1, 3, 6, 12};  // duyulmayan istasyon kaç saat tutulur
 
@@ -6577,6 +6572,7 @@ static void loadSettings() {
   mapDimIdx       = prefs.getUChar("mdim", 2) & 3;
   aprsLabels      = prefs.getUChar("alabel", 1) != 0;
   rfLinksMap      = prefs.getUChar("rflmap", 0) != 0;
+  siteData        = prefs.getUChar("sited", 0) != 0;
   aprsKeepIdx     = prefs.getUChar("akeep", 1) & 3;
   beaconOn        = prefs.getUChar("bcn", 0) != 0;
   beaconExact     = prefs.getUChar("bexact", 0) != 0;
@@ -6677,6 +6673,7 @@ static void saveSettingsNow() {
   putU8Diff("mdim", mapDimIdx);
   putU8Diff("alabel", aprsLabels ? 1 : 0);
   putU8Diff("rflmap", rfLinksMap ? 1 : 0);
+  putU8Diff("sited", siteData ? 1 : 0);
   putU8Diff("akeep", aprsKeepIdx);
   putU8Diff("bcn", beaconOn ? 1 : 0);
   putU8Diff("bexact", beaconExact ? 1 : 0);
@@ -6807,7 +6804,7 @@ const int STN_WX_X = 16, STN_GPS_X = 340, STN_BTN_W = 124;      // STATION (saat
 const int SET_ROWS = 7;                   // bir ayar sayfasına sığan satır sayısı
 static int settingsPage = 0;              // çok sayfalı ayar listeleri için etkin sayfa (0..)
 enum { SET_RANGE = 0, SET_LABELS, SET_TRAILS, SET_MOTION, SET_FILTER, SET_LOCAL_URL, RSET_ROWS };         // uçak radarı
-enum { ASET_BEACON = 0, ASET_BRIGHT, ASET_LABELS, ASET_KEEP, ASET_BG, ASET_SERVER, ASET_PORT, ASET_CLEARMSG, ASET_MAPCACHE, ASET_LINKS, ASET_ROWS };
+enum { ASET_BEACON = 0, ASET_BRIGHT, ASET_LABELS, ASET_KEEP, ASET_BG, ASET_SERVER, ASET_PORT, ASET_CLEARMSG, ASET_MAPCACHE, ASET_LINKS, ASET_SITE, ASET_ROWS };
 static uint32_t aprsConfirmMs[2] = {0, 0};              // CLEAR satırlarına ilk dokunuşun anı (ikinci dokunuş onaylar)
 static int messageCountNow();                           // (mesaj sayısı; APRS bölümünde tanımlı)                                 // APRS
 enum { CSET_WIFI = 0, CSET_LOCATION, CSET_CALLSIGN, CSET_UNITS, CSET_TZ, CSET_TOUCH, CSET_SOUND, CSET_ROWS };   // ortak ayarlar
@@ -6916,6 +6913,7 @@ static void drawSettingRow(int row) {
       case ASET_BRIGHT:   snprintf(v, sizeof(v), "%d %%", MAP_DIM[mapDimIdx]);                drawValueRow(slot, tr("MAP BRIGHTNESS"), v); break;
       case ASET_LABELS:   drawValueRow(slot, tr("CALLSIGN LABELS"), aprsLabels ? tr("ON") : tr("OFF"));    break;
       case ASET_LINKS:    drawValueRow(slot, tr("RF LINKS ON MAP"), rfLinksMap ? tr("ON") : tr("OFF"));    break;
+      case ASET_SITE:     drawValueRow(slot, tr("SITE DATA"), siteRowValue());                              break;
       case ASET_BEACON:   drawValueRow(slot, tr("BEACON"), beaconOn ? tr("ON >") : tr("OFF >"));            break;
       case ASET_BG:       drawValueRow(slot, tr("STAY CONNECTED"), bgAprs ? tr("IN ALL MODES") : tr("OFF")); break;
       case ASET_SERVER:
@@ -7386,35 +7384,16 @@ static uint32_t memLowLogMs = 0, memLowCount = 0;
 // yazar; memWatchService dakikada bir "Dongu:" satırını yazar ve ikisini sıfırlar (verim düzeltmeleri kartta ölçülsün diye).
 static uint32_t loopTurns = 0, loopMaxMs = 0;
 
-// 5.60.4: GEÇİCİ radar karesi satırı (kare başına ortalama us; ölçüm drawGrid'in önündeki açıklamada)
-static void rkReport() {
-  if (rkFrames == 0) return;
-  char line[400];
-  int len = snprintf(line, sizeof(line), "Radar kare (us):");
-  for (int k = 0; k < RK_N && len < (int)sizeof(line) - 40; k++)
-    len += snprintf(line + len, sizeof(line) - len, "%s %s %lu", k ? "," : "", RK_NAMES[k], (unsigned long)(rkUs[k] / rkFrames));
-  if (len < (int)sizeof(line) - 60)
-    snprintf(line + len, sizeof(line) - len, "; toplam %lu, kare %lu; tuval %s", (unsigned long)(rkUs[RK_N] / rkFrames), (unsigned long)rkFrames,
-             radarCanvasInPsram ? "PSRAM" : "ic bellek");
-  Serial.println(line);
-}
-
-static void rkReset() {
-  memset(rkUs, 0, sizeof(rkUs));
-  rkFrames = 0;
-}
-
 static void memWatchService(uint32_t now) {
   static uint32_t lastMs = 0, loopT0 = 0;
   static bool told = false;
   if (now - lastMs < 5000) return;
   lastMs = now;
-  if (loopT0 == 0) { loopT0 = now; loopTurns = 0; loopMaxMs = 0; rkReset(); }   // ilk dönem açılış işinden sonra başlar
+  if (loopT0 == 0) { loopT0 = now; loopTurns = 0; loopMaxMs = 0; }   // ilk dönem açılış işinden sonra başlar
   else if (now - loopT0 >= 60000UL) {                   // (loopT0 da now'dan yazılır: işaretsiz fark yeter)
     const uint32_t span = now - loopT0;
     Serial.printf("Dongu: %lu tur/s, en uzun tur %lu ms\n", (unsigned long)((uint64_t)loopTurns * 1000u / span), (unsigned long)loopMaxMs);
-    rkReport();                                         // 5.60.4: geçici radar karesi ölçümü
-    loopT0 = now; loopTurns = 0; loopMaxMs = 0; rkReset();
+    loopT0 = now; loopTurns = 0; loopMaxMs = 0;
   }
   const size_t freeInt = heap_caps_get_free_size(MALLOC_CAP_INTERNAL), block = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL);
   if (!told && now > 60000) {                           // açılıştan bir dakika sonra tek satır: sürümler arasında karşılaştırmak için
@@ -7532,7 +7511,7 @@ static void screenWake() {
 
 static void sleepService(uint32_t now) {
   if (SLEEP_MIN[sleepIdx] == 0 || screen == SCR_SLEEP || splitScreen || wifiSetupActive) return;
-  if (screen == SCR_KEYBOARD || screen == SCR_TOUCH_TEST || screen == SCR_WEB || screen == SCR_HAM_CWRX || screen == SCR_HAM_DTMF || screen == SCR_HAM_SSTV || screen == SCR_APRS_RF || screen == SCR_KEYER || sstvTxOn || sstvTxCountMs) { lastActivityMs = now; return; }      // yazarken / test ederken kapanmaz
+  if (screen == SCR_KEYBOARD || screen == SCR_TOUCH_TEST || screen == SCR_WEB || screen == SCR_HAM_CWRX || screen == SCR_HAM_DTMF || screen == SCR_HAM_SSTV || screen == SCR_APRS_RF || screen == SCR_KEYER || screen == SCR_RADIO || sstvTxOn || sstvTxCountMs) { lastActivityMs = now; return; }      // yazarken / test ederken kapanmaz
   // (lastActivityMs, döngünün başında alınan "now"dan sonra yazılmış olabilir: dokunuşla uyanırken screenWake millis()'i yazar.
   //  İşaretsiz çıkarma o zaman taşar ve ekran uyanır uyanmaz yeniden kapanıyordu.)
   if ((int32_t)(now - lastActivityMs) < 0) return;
@@ -8685,29 +8664,11 @@ static void drawPanArrow(int x, int y, int w, int h, const char* sym) {
 }
 
 // APRS ekranını çizer. retry: daha önce hata alınmışsa haritayı yeniden dene.
-// 5.60.5: GEÇİCİ APRS çizim ölçümü (sonraki istemde kaldırılacak; AGENTS.md bölüm 8). drawAprsScreen'in bölümleri
-// (us); showScreen hedef SCR_APRS iken "Sayfa gecisi" satırına ekler. Davranış değişmez.
-enum { AP_MAP, AP_COPY, AP_LAYERS, AP_STATIONS, AP_SCALE, AP_BUTTONS, AP_STATUS, AP_PUSH, AP_N };
-static const char* const AP_NAMES[AP_N] = { "harita kur", "taban kopya", "katmanlar", "istasyonlar", "olcek", "dugmeler",
-                                            "durum", "ekrana aktar" };
-static uint32_t apUs[AP_N];
-static bool     apMapBuilt = false;                     // son çizimde taban harita yeniden kuruldu mu
-
-static uint32_t apLap(int slot, uint32_t t0) {          // t0'dan bu yana geçeni bölüme ekler, yeni başlangıcı verir
-  const uint32_t t = micros();
-  apUs[slot] += t - t0;
-  return t;
-}
-
 static void drawAprsScreen(bool retry) {
   char buf[40];
-  memset(apUs, 0, sizeof(apUs));
-  uint32_t apT = micros();
   const bool stale = mapBuiltZoom != mapZoom || mapBuiltRot != displayRotation || mapBuiltDim != mapDimIdx ||
                      mapBuiltLat != mapCenterLat() || mapBuiltLon != mapCenterLon();
-  apMapBuilt = !mapSpritesOk || stale || (retry && mapError[0]);
-  if (apMapBuilt) mapBuild();
-  apT = apLap(AP_MAP, apT);
+  if (!mapSpritesOk || stale || (retry && mapError[0])) mapBuild();
   if (!mapSpritesOk) {
     showMessage(tr("MAP UNAVAILABLE"), mapError);
     return;
@@ -8716,7 +8677,6 @@ static void drawAprsScreen(bool retry) {
   // Taban haritanın üstüne: iki resim de aynı (fiziksel) yönde olduğundan düz kopya
   memcpy(aprsFrame.getBuffer(), mapSprite.getBuffer(), 480 * 480 * 2);
   aprsFrame.setRotation(displayRotation);
-  apT = apLap(AP_COPY, apT);
 
   // Merkez (ayarlardaki konum; ±180 boylam sarmalı)
   const double world = 256.0 * (double)(1L << mapZoom);
@@ -8733,11 +8693,10 @@ static void drawAprsScreen(bool retry) {
   }
 
   rfLinksDrawMap();                                     // RF bağlantı çizgileri (açıksa), simgelerin altında
+  siteDrawMap();                                        // istasyonun izi (81_site.ino)
   aprsXDrawMap();                                       // PHG dairesi, sıcaklık, tahmini yer (73_aprs_ag.ino)
-  apT = apLap(AP_LAYERS, apT);                          // (ev işareti de burada)
   aprsDrawStations();
   friendDrawMap();                                      // listedeki arkadaşların çevresinde halka (74_arkadas.ino)
-  apT = apLap(AP_STATIONS, apT);
 
   // Ölçek çubuğu: haritanın aktif merkez enlemini (mapCenterLat) kullanır
   static const int NICE[] = {1, 2, 5, 10, 20, 50, 100, 200, 500};
@@ -8762,7 +8721,6 @@ static void drawAprsScreen(bool retry) {
   aprsFrame.setTextDatum(bottom_right);
   aprsFrame.setTextColor(TFT_WHITE, TFT_BLACK);
   aprsFrame.drawString(tr(" (c) OpenStreetMap contributors "), 476, 476);
-  apT = apLap(AP_SCALE, apT);
 
   // Üst çubuk: mod, yakınlık, menü. Ortadaki yazıya dokunmak parlaklığı değiştirir.
   frameButton(LB_RADAR_X, LB_Y, LB_RADAR_W, LB_H, "HOME");
@@ -8781,7 +8739,6 @@ static void drawAprsScreen(bool retry) {
 
   frameButton(MAPB_LIST_X, MAPB_Y, MAPB_LIST_W, MAPB_H, "LIST");
   drawMessageButton();
-  apT = apLap(AP_BUTTONS, apT);
 
   // Okunmamış mesaj varsa haritanın altında şerit (dokununca mesajlar açılır)
   if (msgUnread() > 0) {
@@ -8808,13 +8765,11 @@ static void drawAprsScreen(bool retry) {
   }
   aprsDirty = false;
   aprsLastDrawMs = millis();
-  apT = apLap(AP_STATUS, apT);                          // (mesaj şeridi ve harita hatası da burada)
 
   // Çerçeve zaten fiziksel yönde: ekrana döndürmeden, satır satır kopyalanır
   lcd.setRotation(0);
   lcd.pushImage(0, 0, 480, 480, (const uint16_t*)aprsFrame.getBuffer());
   lcd.setRotation(displayRotation);
-  apLap(AP_PUSH, apT);
 }
 
 // ---------- APRS: bağlantının yürütülmesi (ana döngüden çağrılır) ----------
@@ -8980,7 +8935,8 @@ static void drawStationRows() {
   if (age < 120)       snprintf(v, sizeof(v), tr("%lu s ago"), (unsigned long)age);
   else if (age < 7200) snprintf(v, sizeof(v), tr("%lu min ago"), (unsigned long)(age / 60));
   else                 snprintf(v, sizeof(v), tr("%lu h ago"), (unsigned long)(age / 3600));
-  appendf(v, sizeof(v), "  (%u pkts)", (unsigned)st.packets);
+  if (st.packets == 0) appendf(v, sizeof(v), "  (site)");      // canlı duyulmadı, siteden biliniyor (81_site.ino)
+  else                 appendf(v, sizeof(v), "  (%u pkts)", (unsigned)st.packets);
   detailRow(row++, "LAST HEARD", v, TFT_WHITE);
 
   fmtDistance(a, sizeof(a), distanceKm(homeLat, homeLon, st.lat, st.lon));
@@ -9038,12 +8994,23 @@ static void drawStationRows() {
   }
 }
 
-// Hava istasyonu sayfasının düğmeleri: eşit genişlikte n düğme
+// İstasyon sayfasının eşit genişlikte düğmeleri: MESSAGE (nesne değilse), GRAPH (hava istasyonu), TRAIL (SITE DATA
+// açıksa), BACK. Yalnızca GRAPH ya da TRAIL varsa kullanılır; yoksa MESSAGE ve BACK eski yerlerindedir.
+enum { STB_MSG = 0, STB_GRAPH, STB_TRAIL, STB_BACK };
 static int stnBtnW(int n) { return (456 - (n - 1) * 8) / n; }
 static int stnBtnX(int k, int n) { return 12 + k * (stnBtnW(n) + 8); }
-static const char* stnBtnName(int k, int n) {
-  static const char* const THREE[3] = {"MESSAGE", "GRAPH", "BACK"};
-  return tr(n == 3 ? THREE[k] : (k == 0 ? "GRAPH" : "BACK"));
+static int stnBtnCount() {
+  return 1 + (selStation.isObject ? 0 : 1) + (selStation.hasWx ? 1 : 0) + (siteData ? 1 : 0);
+}
+static int stnBtnId(int k) {                            // k. düğme hangisi
+  if (!selStation.isObject && k-- == 0) return STB_MSG;
+  if (selStation.hasWx && k-- == 0) return STB_GRAPH;
+  if (siteData && k-- == 0) return STB_TRAIL;
+  return STB_BACK;
+}
+static const char* stnBtnName(int id) {
+  static const char* const NAME[4] = {"MESSAGE", "GRAPH", "TRAIL", "BACK"};
+  return tr(NAME[id]);
 }
 
 static void drawStation() {
@@ -9066,10 +9033,10 @@ static void drawStation() {
   aprsStationRepeater();                                // röle listesindeyse frekans bilgileri (72_rf_baglanti.ino)
   lcd.drawFastHLine(15, 130, 450, greenDark);
   drawStationRows();
-  // Nesnelere mesaj yazılmaz; gerçek istasyonlarda MESSAGE düğmesi de çıkar. Hava istasyonlarında GRAPH eklenir.
-  if (st.hasWx) {
-    const int n = st.isObject ? 2 : 3;
-    for (int k = 0; k < n; k++) uiButton(stnBtnX(k, n), DET_BTN_Y, stnBtnW(n), DET_BTN_H, stnBtnName(k, n), false);
+  // Nesnelere mesaj yazılmaz; gerçek istasyonlarda MESSAGE düğmesi de çıkar. Hava istasyonlarında GRAPH, SITE DATA açıksa TRAIL eklenir.
+  if (st.hasWx || siteData) {
+    const int n = stnBtnCount();
+    for (int k = 0; k < n; k++) uiButton(stnBtnX(k, n), DET_BTN_Y, stnBtnW(n), DET_BTN_H, stnBtnName(stnBtnId(k)), false);
     return;
   }
   if (!st.isObject) uiButton(DET_BACK_X, DET_BTN_Y, DET_BACK_W, DET_BTN_H, tr("MESSAGE"), false);
@@ -9917,6 +9884,7 @@ static bool audioInit() {
 // tampondan okuyup I2S'e gönderir (I2S yazımı beklettiği için ana döngüde yapılamaz).
 const uint32_t AUDIO_RING = 16384;        // 16 kHz örnek, yaklaşık 1 saniye (2'nin kuvveti olmalı)
 static int16_t* audioRing = nullptr;
+static volatile bool     rdTxOn = false;                 // telsize gönderiliyor (58_yardimci_telsiz.ino): mikrofon oraya akar, hoparlör susar
 static volatile uint32_t audioHead = 0, audioTail = 0;      // yazılan / okunan örnek sayacı
 static volatile uint32_t audioLastPushMs = 0;
 static TaskHandle_t audioTaskHandle = nullptr;
@@ -9997,6 +9965,13 @@ static bool audioTaskStep() {
     size_t w = 0;
     i2s_channel_write(audioTx, out, (size_t)n * sizeof(int16_t), &w, 500);
     return true;
+  }
+  if (rdTxOn) {                                         // telsize gönderiliyor: hoparlör sesi mikrofona girmesin
+    taskENTER_CRITICAL(&audioRingMux);
+    audioTail = audioHead;
+    taskEXIT_CRITICAL(&audioRingMux);
+    playing = false;
+    return false;
   }
   uint32_t n = 0;
   const uint32_t now = millis();
@@ -10202,6 +10177,8 @@ static void sstvProcess(const int16_t* s, int n) {
 
 // Örnekleri 4 ms'lik bölümlere ayırır; her bölüm için 9 frekansta (450-1650 Hz) Goertzel, en güçlüsü ve SNR alınır
 static void micProcess(const int16_t* s, int n) {
+  if (rdTxOn) { rdMicFeed(s, n); return; }
+  if (screen == SCR_RADIO) return;                      // yalnızca hız ölçümü için açık
   if (sstvOn) { sstvProcess(s, n); return; }
   if (dtmfOn) { dtmfProcess(s, n); return; }
   if (afskOn) { afskProcess(s, n); return; }
@@ -10557,7 +10534,7 @@ static void audioService(uint32_t now) {
 
 // Uyarı sesi çalmadan önce: ses yolunu açar, ses düzeyini yazar. Sessizdeyse false döner.
 static bool sndBegin() {
-  if (sndVol == 0 || sstvTxOn || sstvTxCountMs) return false;
+  if (sndVol == 0 || sstvTxOn || sstvTxCountMs || rdTxOn) return false;
   const bool dmrBusy = (dmrListen || dmrReplay.isPlaying()) && appMode == MODE_DMR && screen != SCR_SLEEP;      // konuşma sesi sürüyor: düzeyine dokunma
   if (!audioStart(dmrBusy)) return false;
   if (!dmrBusy) es8311Write(0x32, DMR_VOL[sndVol - 1]);
@@ -17199,17 +17176,21 @@ struct MeshNode {
   bool     hasPos, hasTemp, hasSnr;
 };
 // id: paket numarası; state: bizim gönderdiğimiz doğrudan mesajın durumu (0 yok, 1 onay bekliyor, 2 alıcı onayladı, 3 hata)
-struct MeshMsg { uint32_t from, to, unixTime; char text[124]; char chan[14]; uint8_t state; uint32_t id; };
+// replyTo: yanıtlanan mesajın paket numarası (0 yok); hops: geçide kadar atlama (-1 bilinmiyor); react / reacts: son emoji
+// tepkisi ve tepki sayısı; dirty: /meshmsg.dat dosyasına henüz yazılmadı. Yapı dosyaya olduğu gibi yazılır:
+// alan değişirse MESH_REC_MAGIC de değişmeli ve eski kayıtlar çevrilmeli.
+struct MeshMsg { uint32_t from, to, unixTime, id, replyTo; char text[248]; char chan[14]; char react[8]; uint8_t state, reacts, dirty; int8_t hops; };
+struct MeshMsgV2 { uint32_t from, to, unixTime; char text[124]; char chan[14]; uint8_t state; uint32_t id; };      // 5.62 ve öncesinin /mesh.dat kaydı
 enum { MESH_ACK_NONE = 0, MESH_ACK_WAIT, MESH_ACK_OK, MESH_ACK_FAIL };
 const uint32_t MESH_ACK_WAIT_S = 120;                   // bu kadar saniyede onay gelmezse "NO ACK" yazılır
 static bool meshPubWantAck = false;                     // sıradaki yayın alındı onayı istesin (doğrudan mesajlar)
-struct MeshPkt { uint32_t from, to, unixTime; uint8_t port; bool enc, hasSnr; float snr; };      // paket günlüğü satırı
+struct MeshPkt { uint32_t from, to, unixTime; uint8_t port; int8_t hops; bool enc, hasSnr; float snr; };      // paket günlüğü satırı
 const int MESH_PKTS = 60;
 static MeshPkt*  meshPkts = nullptr;                    // eskiden yeniye; saklanmaz
 static int       meshPktCount = 0, meshFeedPage = 0;
-// Mesajlar ve düğümler FFat'taki /mesh.dat dosyasında saklanır (NVS bölümü bunun için küçük). Flash'a yazmak
+// Düğümler FFat'taki /mesh.dat, mesajlar /meshmsg.dat dosyasında saklanır (NVS bölümü bunun için küçük). Flash'a yazmak
 // ekranı titrettiğinden kayıt, ekran zaten yeniden çizilirken (sayfa değişiminde) yapılır.
-static uint32_t  meshStoreDirtyMs = 0, meshStoreSavedMs = 0, meshNodeDirtyMs = 0, meshAllocFailMs = 0;
+static uint32_t  meshStoreDirtyMs = 0, meshStoreSavedMs = 0, meshNodeDirtyMs = 0, meshNodesSavedMs = 0, meshAllocFailMs = 0;
 static MeshNode* meshNodes = nullptr;
 static MeshMsg*  meshMsgs = nullptr;                    // eskiden yeniye
 static uint32_t  meshMsgSentMs[MESH_MSGS] = {0};        // unixTime == 0 iken MESH_ACK_WAIT zaman aşımı için
@@ -17349,6 +17330,35 @@ static void meshCopyText(char* dst, size_t n, const uint8_t* src, size_t len) {
   rptFold(dst, n, tmp);
 }
 
+// Mesaj listesinde yeni bir yer açar (doluysa en eskisi düşer) ve dizinini verir; yer sıfırlanmış, "yazılmadı" işaretlidir
+static int meshMsgPush() {
+  if (meshMsgCount == MESH_MSGS) {
+    memmove(&meshMsgs[0], &meshMsgs[1], sizeof(MeshMsg) * (MESH_MSGS - 1));
+    memmove(&meshMsgSentMs[0], &meshMsgSentMs[1], sizeof(uint32_t) * (MESH_MSGS - 1));
+    meshMsgCount--;
+    if (meshSelMsg > 0) meshSelMsg--;
+    else if (meshSelMsg == 0) meshSelMsg = -1;
+  }
+  const int idx = meshMsgCount++;
+  memset(&meshMsgs[idx], 0, sizeof(MeshMsg));
+  meshMsgs[idx].hops = -1;
+  meshMsgs[idx].dirty = 1;
+  meshMsgSentMs[idx] = 0;
+  return idx;
+}
+
+static int meshMsgById(uint32_t id) {                   // paket numarasıyla mesaj (en yeniden geriye); yoksa -1
+  for (int i = meshMsgCount - 1; id != 0 && i >= 0; i--) if (meshMsgs[i].id == id) return i;
+  return -1;
+}
+
+static void meshReactText(int index, char* buf, size_t n) {     // "(+1) x2"; tepki yoksa boş
+  const MeshMsg& m = meshMsgs[index];
+  if (m.reacts == 0)     buf[0] = 0;
+  else if (m.reacts > 1) snprintf(buf, n, "%s x%u", m.react, (unsigned)m.reacts);
+  else                   snprintf(buf, n, "%s", m.react);
+}
+
 static int meshNodeIndex(uint32_t id, bool create) {
   for (int i = 0; i < meshNodeCount; i++) if (meshNodes[i].id == id) return i;
   if (!create) return -1;
@@ -17368,9 +17378,19 @@ static int meshNodeIndex(uint32_t id, bool create) {
   return i;
 }
 
+// 5.63: /mesh.dat yalnızca düğümleri tutar (sürüm 3; 1 ve 2'de mesajlar da içindeydi). Mesajlar /meshmsg.dat
+// dosyasının sonuna sabit boylu kayıtlar olarak eklenir: yeni mesaj bir kayıttır; onayı ya da tepkisi değişen mesaj
+// aynı numarayla yeniden yazılır, okurken sonraki kayıt öncekinin yerine geçer. Dosya MESH_LOG_MAX kaydı aşınca ya da
+// içinde bozuk kayıt görülünce bir kez baştan yazılır (geçici dosya + yeniden adlandırma).
 struct MeshStoreHead { uint32_t magic; uint16_t version, msgSize, nodeSize, msgCount, nodeCount, reserved; };
+struct MeshRec { uint32_t magic; MeshMsg m; uint32_t crc; };
 const uint32_t MESH_STORE_MAGIC = 0x3148534DUL;         // "MSH1"
+const uint32_t MESH_REC_MAGIC = 0x31474D4DUL;           // "MMG1"
+const int      MESH_LOG_MAX = 200;
 const uint32_t MESH_STORE_MIN_GAP_MS = 60000UL, MESH_STORE_IDLE_MS = 600000UL;
+static bool    meshMsgLoaded = false;                   // dosya okundu: baştan yazmak artık güvenli
+static bool    meshMsgCompact = false;                  // sıradaki kayıtta dosyayı baştan yaz
+static bool    meshMigrate = false;                     // eski /mesh.dat okundu: mesajlar yazılmadan üstüne yazılmaz
 
 // Dosya bölümü daha önce bağlanmadıysa fsMount() üzerinden güvenle bağlar (boş flaşta biçimlendirir)
 static bool meshFsReady() {
@@ -17383,24 +17403,46 @@ static bool meshFsReady() {
   return fsReady;
 }
 
-static void meshStoreLoad() {
-  meshNodeId();                                         // yüklenen mesajlarda "ME" eşleşmesi için meshMyId hazır olsun
-  meshMsgCount = meshNodeCount = 0;
-  memset(meshMsgSentMs, 0, sizeof(meshMsgSentMs));
-  if (!meshFsReady()) return;
-  FsLockGuard guard;
-  if (!guard.locked) return;
+// Dosyadan okunan mesajı listeye koyar: aynı mesaj zaten varsa onun yerine, yoksa sona. (v2: eski biçimden geldi)
+static void meshMsgRestore(const uint8_t* raw, bool v2) {
+  static MeshMsg* t = nullptr;
+  if (t == nullptr) t = (MeshMsg*)ps_malloc(sizeof(MeshMsg));
+  if (t == nullptr) return;
+  if (v2) {
+    MeshMsgV2 o;
+    memcpy(&o, raw, sizeof(o));
+    memset(t, 0, sizeof(MeshMsg));
+    t->from = o.from; t->to = o.to; t->unixTime = o.unixTime; t->id = o.id; t->state = o.state; t->hops = -1;
+    memcpy(t->text, o.text, sizeof(o.text) - 1);
+    memcpy(t->chan, o.chan, sizeof(o.chan) - 1);
+  } else {
+    memcpy(t, raw, sizeof(MeshMsg));
+  }
+  t->text[sizeof(t->text) - 1] = t->chan[sizeof(t->chan) - 1] = t->react[sizeof(t->react) - 1] = 0;
+  t->dirty = v2 ? 1 : 0;
+  int i = meshMsgCount - 1;
+  for (; i >= 0; i--) {
+    const MeshMsg& m = meshMsgs[i];
+    if (m.from == t->from && m.id == t->id && (t->id != 0 || (m.unixTime == t->unixTime && !strcmp(m.text, t->text)))) break;
+  }
+  if (i < 0) i = meshMsgPush();
+  memcpy(&meshMsgs[i], t, sizeof(MeshMsg));
+}
+
+// /mesh.dat: düğümler; sürüm 1 ve 2'de önce mesajlar
+static bool meshNodesLoad() {
   File f = FFat.open("/mesh.dat", "r");
-  if (!f) return;
+  if (!f) return true;
   MeshStoreHead h;
   bool ok = false;
-  if (f.read((uint8_t*)&h, sizeof(h)) == sizeof(h) && h.magic == MESH_STORE_MAGIC &&
-      (h.version == 1 || h.version == 2) && h.msgSize == sizeof(MeshMsg) && h.nodeSize == sizeof(MeshNode) &&
-      h.msgCount <= MESH_MSGS && h.nodeCount <= MESH_NODES) {
-    const size_t mb = sizeof(MeshMsg) * h.msgCount;
+  uint8_t* old = nullptr;
+  if (f.read((uint8_t*)&h, sizeof(h)) == sizeof(h) && h.magic == MESH_STORE_MAGIC && h.version >= 1 && h.version <= 3 &&
+      h.nodeSize == sizeof(MeshNode) && h.nodeCount <= MESH_NODES && h.msgCount <= (h.version == 3 ? 0 : MESH_MSGS) &&
+      (h.version == 3 || h.msgSize == sizeof(MeshMsgV2))) {
+    const size_t mb = sizeof(MeshMsgV2) * h.msgCount;
     const size_t nb = sizeof(MeshNode) * h.nodeCount;
-    if ((mb == 0 || f.read((uint8_t*)meshMsgs, mb) == mb) &&
-        (nb == 0 || f.read((uint8_t*)meshNodes, nb) == nb)) {
+    if (mb > 0) old = (uint8_t*)ps_malloc(mb);
+    if ((mb == 0 || (old != nullptr && f.read(old, mb) == mb)) && (nb == 0 || f.read((uint8_t*)meshNodes, nb) == nb)) {
       if (h.version == 1) {
         ok = true;                                      // eski v1 biçimi (CRC yok)
       } else {
@@ -17408,7 +17450,7 @@ static void meshStoreLoad() {
         if (f.read((uint8_t*)&storedCrc, sizeof(storedCrc)) == sizeof(storedCrc)) {
           uint32_t crc = hamCrc32Init();
           crc = hamCrc32Step(crc, &h, sizeof(h));
-          crc = hamCrc32Step(crc, meshMsgs, mb);
+          if (mb > 0) crc = hamCrc32Step(crc, old, mb);
           crc = hamCrc32Step(crc, meshNodes, nb);
           ok = (hamCrc32Final(crc) == storedCrc);
         }
@@ -17416,41 +17458,129 @@ static void meshStoreLoad() {
     }
   }
   f.close();
-  if (!ok) { Serial.println("Mesh kaydi: dosya okunamadi ya da eski surum, yok sayildi"); return; }
-  meshMsgCount = h.msgCount;
-  meshNodeCount = h.nodeCount;
-  const uint32_t bootMs = millis() ? millis() : 1;
-  for (int i = 0; i < meshMsgCount; i++) {
-    meshMsgs[i].text[sizeof(meshMsgs[i].text) - 1] = 0;
-    meshMsgs[i].chan[sizeof(meshMsgs[i].chan) - 1] = 0;
-    if (meshMsgs[i].state == MESH_ACK_WAIT && meshMsgs[i].unixTime == 0) meshMsgSentMs[i] = bootMs;
+  if (ok) {
+    meshNodeCount = h.nodeCount;
+    for (int i = 0; i < meshNodeCount; i++) { MeshNode& nd = meshNodes[i]; nd.longName[sizeof(nd.longName) - 1] = nd.shortName[sizeof(nd.shortName) - 1] = nd.gateway[sizeof(nd.gateway) - 1] = 0; }
+    if (h.version < 3) {
+      for (int i = 0; i < (int)h.msgCount; i++) meshMsgRestore(old + sizeof(MeshMsgV2) * i, true);
+      meshMigrate = true;
+    }
   }
-  for (int i = 0; i < meshNodeCount; i++) { MeshNode& nd = meshNodes[i]; nd.longName[sizeof(nd.longName) - 1] = nd.shortName[sizeof(nd.shortName) - 1] = nd.gateway[sizeof(nd.gateway) - 1] = 0; }
+  if (old != nullptr) free(old);
+  return ok;
+}
+
+// /meshmsg.dat: kayıtlar sırayla; bozuk kayıt atlanır, yarım kalan son kayıt (güç kesintisi) yok sayılır
+static bool meshMsgsLoad() {
+  File f = FFat.open("/meshmsg.dat", "r");
+  if (!f) return true;
+  MeshRec* r = (MeshRec*)ps_malloc(sizeof(MeshRec));
+  if (r == nullptr) { f.close(); return false; }
+  const size_t size = f.size();
+  int good = 0, bad = size % sizeof(MeshRec) != 0 ? 1 : 0;
+  for (size_t k = 0; k < size / sizeof(MeshRec); k++) {
+    if (f.read((uint8_t*)r, sizeof(MeshRec)) != sizeof(MeshRec)) { bad++; break; }
+    if (r->magic != MESH_REC_MAGIC || r->crc != hamCrc32Final(hamCrc32Step(hamCrc32Init(), &r->m, sizeof(MeshMsg)))) { bad++; continue; }
+    meshMsgRestore((const uint8_t*)&r->m, false);
+    good++;
+  }
+  f.close();
+  free(r);
+  if (bad > 0) {
+    meshMsgCompact = true;
+    Serial.printf("Mesh kaydi: mesaj dosyasinda %d bozuk kayit atlandi\n", bad);
+    if (good == 0 && !FFat.exists("/meshmsg.bad")) FFat.rename("/meshmsg.dat", "/meshmsg.bad");      // hiç okunamadı: üstüne yazma
+  }
+  return true;
+}
+
+static void meshStoreLoad() {
+  meshNodeId();                                         // yüklenen mesajlarda "ME" eşleşmesi için meshMyId hazır olsun
+  meshMsgCount = meshNodeCount = 0;
+  memset(meshMsgSentMs, 0, sizeof(meshMsgSentMs));
+  meshMsgLoaded = meshMsgCompact = meshMigrate = false;
+  if (!meshFsReady()) return;
+  FsLockGuard guard;
+  if (!guard.locked) return;
+  if (!meshNodesLoad()) Serial.println("Mesh kaydi: dugum dosyasi okunamadi ya da eski surum, yok sayildi");
+  meshMsgLoaded = meshMsgsLoad();
+  if (meshMigrate) {                                    // eski dosyadaki mesajlar ilk kayıtta yeni dosyaya geçer
+    if (meshMsgCount > 0) { meshMsgCompact = true; meshStoreDirty = true; }
+    meshMarkNodesDirty();
+  }
+  const uint32_t bootMs = millis() ? millis() : 1;
+  for (int i = 0; i < meshMsgCount; i++) if (meshMsgs[i].state == MESH_ACK_WAIT && meshMsgs[i].unixTime == 0) meshMsgSentMs[i] = bootMs;
   Serial.printf("Mesh kaydi: %d mesaj, %d dugum yuklendi\n", meshMsgCount, meshNodeCount);
 }
 
-static bool meshStoreSave() {
+// Yalnızca yazılmamış mesajları dosyanın sonuna ekler; gerekiyorsa dosyayı baştan yazar. Yazılamayan mesajın işareti
+// durur, sonraki kayıtta yeniden denenir.
+static bool meshMsgsSave() {
   meshStoreDirty = false;                               // başarısızsa da yeniden denemek için yeni mesaj beklenir
   meshStoreDirtyMs = 0;
   meshStoreSavedMs = millis() ? millis() : 1;
-  meshNodesDirty   = false;                             // 5.60.5: düğümler de yazıldı
+  if (meshMsgs == nullptr || !meshFsReady()) return false;
+  int pending = 0;
+  for (int i = 0; i < meshMsgCount; i++) if (meshMsgs[i].dirty) pending++;
+  if (pending == 0 && !meshMsgCompact) return true;
+  FsLockGuard guard;
+  if (!guard.locked) return false;
+  MeshRec* r = (MeshRec*)ps_malloc(sizeof(MeshRec));
+  if (r == nullptr) return false;
+  const uint32_t t0 = millis();
+  size_t size = 0;
+  bool have = false;
+  { File f = FFat.open("/meshmsg.dat", "r"); if (f) { have = true; size = f.size(); f.close(); } }
+  const bool whole = meshMsgLoaded && (!have || meshMsgCompact || size % sizeof(MeshRec) != 0 || size / sizeof(MeshRec) + pending > (size_t)MESH_LOG_MAX);
+  // Sırayla: baştan yazarken hepsi, eklerken yalnızca yazılmamışlar
+  auto put = [&](auto& f) -> bool {
+    for (int i = 0; i < meshMsgCount; i++) {
+      if (!whole && !meshMsgs[i].dirty) continue;
+      r->magic = MESH_REC_MAGIC;
+      memcpy(&r->m, &meshMsgs[i], sizeof(MeshMsg));
+      r->m.dirty = 0;
+      r->crc = hamCrc32Final(hamCrc32Step(hamCrc32Init(), &r->m, sizeof(MeshMsg)));
+      if (!storage_atomic_detail::writeAllExact(f, r, sizeof(MeshRec))) return false;
+    }
+    return true;
+  };
+  bool ok = false;
+  if (whole) {
+    ok = fsAtomicWriteChunked(FFat, "/meshmsg.dat", put);
+  } else if (size % sizeof(MeshRec) == 0) {
+    File f = FFat.open("/meshmsg.dat", "a");
+    if (f) { ok = put(f); f.flush(); f.close(); }
+    File c = FFat.open("/meshmsg.dat", "r");            // gerçekten yazıldı mı (disk dolu olabilir)
+    ok = ok && c && c.size() == size + sizeof(MeshRec) * pending;
+    if (c) c.close();
+  }
+  free(r);
+  meshMsgCompact = !ok || (meshMsgCompact && !whole);   // yarım kalan ekleme: sonraki kayıtta baştan yaz
+  if (ok) for (int i = 0; i < meshMsgCount; i++) meshMsgs[i].dirty = 0;
+  Serial.printf("Mesh mesaj kaydi: %d mesaj %s, %lu ms %s\n", whole ? meshMsgCount : pending, whole ? "(bastan yazildi)" : "eklendi", (unsigned long)(millis() - t0), ok ? "saklandi" : "SAKLANAMADI");
+  return ok;
+}
+
+static bool meshNodesSave() {
+  if (meshMigrate && meshMsgCount > 0 && !meshMsgsSave()) return false;      // eski dosyadaki mesajlar kaybolmasın
+  meshNodesDirty   = false;
   meshNodeDirtyMs  = 0;
+  meshNodesSavedMs = millis() ? millis() : 1;
   if (meshNodes == nullptr || !meshFsReady()) return false;
-  MeshStoreHead h = {MESH_STORE_MAGIC, 2, (uint16_t)sizeof(MeshMsg), (uint16_t)sizeof(MeshNode), (uint16_t)meshMsgCount, (uint16_t)meshNodeCount, 0};
-  const size_t mb = sizeof(MeshMsg) * (size_t)meshMsgCount;
+  MeshStoreHead h = {MESH_STORE_MAGIC, 3, 0, (uint16_t)sizeof(MeshNode), 0, (uint16_t)meshNodeCount, 0};
   const size_t nb = sizeof(MeshNode) * (size_t)meshNodeCount;
   uint32_t crc = hamCrc32Init();
   crc = hamCrc32Step(crc, &h, sizeof(h));
-  crc = hamCrc32Step(crc, meshMsgs, mb);
   crc = hamCrc32Step(crc, meshNodes, nb);
   const uint32_t finalCrc = hamCrc32Final(crc);
+  const uint32_t t0 = millis();
   const bool ok = fsAtomicWriteChunked(FFat, "/mesh.dat", [&](auto& f) -> bool {
     if (!storage_atomic_detail::writeAllExact(f, &h, sizeof(h))) return false;
-    if (mb > 0 && !storage_atomic_detail::writeAllExact(f, meshMsgs, mb)) return false;
     if (nb > 0 && !storage_atomic_detail::writeAllExact(f, meshNodes, nb)) return false;
     return storage_atomic_detail::writeAllExact(f, &finalCrc, sizeof(finalCrc));
   });
-  Serial.printf("Mesh kaydi: %d mesaj, %d dugum %s\n", meshMsgCount, meshNodeCount, ok ? "saklandi" : "SAKLANAMADI");
+  if (ok) meshMigrate = false;
+  Serial.printf("Mesh dugum kaydi: %d dugum, %lu ms %s\n", meshNodeCount, (unsigned long)(millis() - t0), ok ? "saklandi" : "SAKLANAMADI");
   return ok;
 }
 
@@ -17466,7 +17596,8 @@ static bool meshNodesDue(uint32_t now) {
 
 // 5.60.5: yeniden başlatma / güncelleme öncesi: kirli ne varsa aralığa bakmadan yaz
 static void meshStoreFlush() {
-  if ((meshStoreDirty || meshNodesDirty) && meshNodes != nullptr) meshStoreSave();
+  if (meshStoreDirty && meshNodes != nullptr) meshMsgsSave();
+  if (meshNodesDirty && meshNodes != nullptr) meshNodesSave();
 }
 
 // Ana döngüden: on dakikadır saklanamayan yeni mesaj varsa ekranı yeniden çizerek sakla
@@ -17475,11 +17606,8 @@ static void meshStoreService(uint32_t now) {
   if (now - lastCheckMs < 2000) return;                 // (işaretsiz: saat geri giderse de bekletmez)
   lastCheckMs = now;
   if (screen == SCR_SLEEP) {
-    if (meshNodesDirty && (meshStoreSavedMs == 0 || (int32_t)(now - meshStoreSavedMs) >= 60000)) {
-      meshStoreDirty = true;
-      meshNodesDirty = false;
-    }
-    if (meshStoreDue()) meshStoreSave();                // ekran kapalı: titreme görünmez, hemen sakla
+    if (meshStoreDue()) meshMsgsSave();                 // ekran kapalı: titreme görünmez, hemen sakla
+    if (meshNodesDirty && meshNodes != nullptr && (meshNodesSavedMs == 0 || (int32_t)(now - meshNodesSavedMs) >= 60000)) meshNodesSave();
     return;
   }
   // 5.60.5: yalnızca düğümler kirli ve 15 dakika doldu: sayfa değişmediyse ekranı yeniden çizerek sakla
@@ -17547,8 +17675,8 @@ static void meshEnvelope(const uint8_t* data, size_t len) {
   size_t decLen = 0;
   const uint8_t* encData = nullptr;
   size_t encLen = 0;
-  bool encrypted = false, hasSnr = false, wantAck = false, wantResp = false;
-  uint32_t reqId = 0;
+  bool encrypted = false, hasSnr = false, wantAck = false, wantResp = false, hasBits = false, isEmoji = false;
+  uint32_t reqId = 0, replyId = 0, hopLimit = 0, hopStart = 0;
   float snr = 0;
   p = pkt;
   while (pbNext(p, pkt + pktLen, g)) {                  // MeshPacket
@@ -17558,7 +17686,9 @@ static void meshEnvelope(const uint8_t* data, size_t len) {
     else if (g.num == 5 && g.wire == 2)  { encrypted = true; encData = g.data; encLen = g.len; }
     else if (g.num == 6)                 id = (uint32_t)g.val;
     else if (g.num == 8 && g.wire == 5)  { snr = pbFloat(g.val); hasSnr = true; }
+    else if (g.num == 9)                 hopLimit = (uint32_t)g.val;
     else if (g.num == 10)                wantAck = g.val != 0;
+    else if (g.num == 15)                hopStart = (uint32_t)g.val;
   }
   if (from == 0) return;
   for (int i = 0; i < MESH_SEEN_N; i++) if (meshSeenFrom[i] == from && meshSeenId[i] == id && id != 0) return;      // başka geçitten gelen kopya
@@ -17570,6 +17700,7 @@ static void meshEnvelope(const uint8_t* data, size_t len) {
   if (meshPktCount == MESH_PKTS) { memmove(&meshPkts[0], &meshPkts[1], sizeof(MeshPkt) * (MESH_PKTS - 1)); meshPktCount--; }
   MeshPkt& pk = meshPkts[meshPktCount++];
   pk.from = from; pk.to = to; pk.unixTime = now > 1700000000 ? (uint32_t)now : 0; pk.port = 0; pk.enc = encrypted; pk.hasSnr = hasSnr; pk.snr = snr;
+  pk.hops = hopStart > 0 && hopStart <= 7 && hopLimit <= hopStart ? (int8_t)(hopStart - hopLimit) : (int8_t)-1;
   MeshNode& nd = meshNodes[meshNodeIndex(from, true)];
   nd.lastUnix = now > 1700000000 ? (uint32_t)now : nd.lastUnix + 1;
   nd.packets++;
@@ -17605,8 +17736,12 @@ static void meshEnvelope(const uint8_t* data, size_t len) {
     else if (d.num == 2 && d.wire == 2) { pay = d.data; payLen = d.len; }
     else if (d.num == 3)                { if (d.val) wantResp = true; }
     else if (d.num == 6)                reqId = (uint32_t)d.val;
-    else if (d.num == 9)                { if (d.val & 2) wantResp = true; }
+    else if (d.num == 7)                replyId = (uint32_t)d.val;
+    else if (d.num == 8)                isEmoji = d.val != 0;
+    else if (d.num == 9)                { hasBits = true; if (d.val & 2) wantResp = true; }
   }
+  // Başlangıç sınırı 0 ise bunu yalnızca bit alanı da varsa "doğrudan" say: eski yazılımlar alanı hiç doldurmaz
+  if (hopStart == 0 && hopLimit == 0 && hasBits) pk.hops = 0;
   pk.port = port > 255 ? 255 : (uint8_t)port;
   if (meshMyId != 0 && to == meshMyId && from != meshMyId) {       // doğrudan bize gelen paket: gerçek bir düğüm gibi yanıtla
     if (wantAck && id != 0) for (int i = 0; i < 4; i++) if (meshAckTo[i] == 0) { meshAckTo[i] = from; meshAckId[i] = id; break; }
@@ -17617,22 +17752,28 @@ static void meshEnvelope(const uint8_t* data, size_t len) {
   PbField u, m;
   p = pay;
   if (port == 1) {                                      // metin mesajı
-    if (meshMsgCount == MESH_MSGS) {
-      memmove(&meshMsgs[0], &meshMsgs[1], sizeof(MeshMsg) * (MESH_MSGS - 1));
-      memmove(&meshMsgSentMs[0], &meshMsgSentMs[1], sizeof(uint32_t) * (MESH_MSGS - 1));
-      meshMsgCount--;
-      if (meshSelMsg > 0) meshSelMsg--;
-      else if (meshSelMsg == 0) meshSelMsg = -1;
+    if (isEmoji && replyId != 0) {                      // tepki: ayrı satır değil, tepki verilen mesajın yanında
+      const int ti = meshMsgById(replyId);
+      if (ti >= 0) {
+        MeshMsg& t = meshMsgs[ti];
+        meshCopyText(t.react, sizeof(t.react), pay, payLen);
+        if (!t.react[0]) snprintf(t.react, sizeof(t.react), "*");
+        if (t.reacts < 255) t.reacts++;
+        t.dirty = 1;
+        meshStoreDirty = true;
+        return;
+      }
     }
-    const int idx = meshMsgCount++;
+    const int idx = meshMsgPush();
     MeshMsg& mm = meshMsgs[idx];
-    memset(&mm, 0, sizeof(mm));
     mm.from = from;
     mm.to = to;
     mm.unixTime = now > 1700000000 ? (uint32_t)now : 0;
     meshCopyText(mm.text, sizeof(mm.text), pay, payLen);
     snprintf(mm.chan, sizeof(mm.chan), "%s", chan);
     mm.id = id;
+    mm.replyTo = replyId;
+    mm.hops = pk.hops;
     mm.state = (from == meshMyId && to != 0xFFFFFFFFUL && wantAck) ? MESH_ACK_WAIT : MESH_ACK_NONE;
     meshMsgSentMs[idx] = (mm.state == MESH_ACK_WAIT) ? (millis() ? millis() : 1) : 0;
     if (from != meshMyId && (to == 0xFFFFFFFFUL || to == meshMyId) && meshUnread < 999) meshUnread++;
@@ -17677,6 +17818,7 @@ static void meshEnvelope(const uint8_t* data, size_t len) {
         if (s.from != meshMyId || s.id != reqId || s.state != MESH_ACK_WAIT) continue;
         if (err == 0 && from != s.to) break;
         s.state = err == 0 ? MESH_ACK_OK : MESH_ACK_FAIL;
+        s.dirty = 1;
         meshStoreDirty = true;
         Serial.printf("Mesh onay: %08lx mesaji %s (kod %lu)\n", (unsigned long)reqId, err == 0 ? "aliciya ulasti" : "iletilemedi", (unsigned long)err);
         break;
@@ -18078,16 +18220,8 @@ static bool meshSendText(const char* text) {
       meshSeenPos = (meshSeenPos + 1) % MESH_SEEN_N;
     }
     if (meshMsgs != nullptr) {
-      if (meshMsgCount == MESH_MSGS) {
-        memmove(&meshMsgs[0], &meshMsgs[1], sizeof(MeshMsg) * (MESH_MSGS - 1));
-        memmove(&meshMsgSentMs[0], &meshMsgSentMs[1], sizeof(uint32_t) * (MESH_MSGS - 1));
-        meshMsgCount--;
-        if (meshSelMsg > 0) meshSelMsg--;
-        else if (meshSelMsg == 0) meshSelMsg = -1;
-      }
-      const int idx = meshMsgCount++;
+      const int idx = meshMsgPush();
       MeshMsg& mm = meshMsgs[idx];
-      memset(&mm, 0, sizeof(mm));
       mm.from = me;
       mm.to = meshReplyTo;
       const time_t now = time(nullptr);
@@ -18190,8 +18324,10 @@ static void drawMeshRows() {
     meshNodeLabel(m.to, b, sizeof(b));
     meshAge(m.unixTime, when, sizeof(when));
     const int ni = meshNodeIndex(m.from, false);
-    if (m.state != MESH_ACK_NONE) snprintf(buf, sizeof(buf), "%-4.4s > %-4.4s %s", a, b, meshAckText(idx));       // kendi doğrudan mesajımız: ad yerine durumu
-    else                          snprintf(buf, sizeof(buf), "%-4.4s > %-4.4s %.18s", a, b, ni >= 0 ? meshNodes[ni].longName : "");
+    char react[16];
+    meshReactText(idx, react, sizeof(react));
+    if (m.state != MESH_ACK_NONE) snprintf(buf, sizeof(buf), "%-4.4s > %-4.4s %s %s", a, b, meshAckText(idx), react);       // kendi doğrudan mesajımız: ad yerine durumu
+    else                          snprintf(buf, sizeof(buf), "%-4.4s > %-4.4s %.18s", a, b, react[0] ? react : ni >= 0 ? meshNodes[ni].longName : "");      // tepki varsa uzun ad yerine
     lcd.drawFastHLine(15, y, 450, greenDark);
     lcd.setTextSize(2);
     lcd.setTextDatum(top_left);
@@ -18202,10 +18338,19 @@ static void drawMeshRows() {
     lcd.drawString(when, 462, y + 5);
     lcd.setTextDatum(top_left);
     lcd.setTextColor(TFT_WHITE, TFT_BLACK);
-    snprintf(buf, sizeof(buf), "%.37s", m.text);
+    char line[80];                                      // iki satıra sığan kısım; yanıtsa başında kime yazıldığı
+    size_t ln = 0;
+    if (m.replyTo != 0) {
+      const int ti = meshMsgById(m.replyTo);
+      if (ti >= 0) { meshNodeLabel(meshMsgs[ti].from, a, sizeof(a)); snprintf(line, sizeof(line), "[re %s] ", a); }
+      else         snprintf(line, sizeof(line), "[re] ");
+      ln = strlen(line);
+    }
+    snprintf(line + ln, sizeof(line) - ln, "%s", m.text);
+    snprintf(buf, sizeof(buf), "%.37s", line);
     lcd.drawString(buf, 18, y + 25);
-    if (strlen(m.text) > 37) {
-      snprintf(buf, sizeof(buf), strlen(m.text) > 74 ? "%.34s..." : "%.37s", m.text + 37);
+    if (strlen(line) > 37) {
+      snprintf(buf, sizeof(buf), strlen(line) > 74 ? "%.34s..." : "%.37s", line + 37);
       lcd.drawString(buf, 18, y + 44);
     }
   }
@@ -18236,7 +18381,7 @@ static void drawMeshScreen() {
 }
 
 static void drawMeshMsg() {
-  char buf[64], a[8], b[8], when[12];
+  char buf[96], a[8], b[8], when[12];
   if (meshMsgs == nullptr || meshSelMsg < 0 || meshSelMsg >= meshMsgCount) { uiTitle(tr("MESSAGE")); uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, tr("BACK"), false); return; }
   const MeshMsg& m = meshMsgs[meshSelMsg];
   meshNodeLabel(m.from, a, sizeof(a));
@@ -18256,8 +18401,28 @@ static void drawMeshMsg() {
   lcd.drawFastHLine(15, 82, 450, greenDark);
   lcd.setTextDatum(top_left);
   lcd.setTextColor(TFT_WHITE, TFT_BLACK);
-  const char* p = m.text;
   int y = 94;
+  if (m.replyTo != 0) {                                 // hangi mesaja yanıt
+    const int ti = meshMsgById(m.replyTo);
+    if (ti >= 0) { meshNodeLabel(meshMsgs[ti].from, a, sizeof(a)); snprintf(buf, sizeof(buf), tr("reply to %s: %.50s"), a, meshMsgs[ti].text); }
+    else         snprintf(buf, sizeof(buf), "%s", tr("reply to a message that is not on this device"));
+    lcd.setTextSize(1);
+    lcd.setTextColor(green, TFT_BLACK);
+    lcd.drawString(buf, 18, 88);
+    y = 104;
+  }
+  if (m.reacts > 0) {
+    char react[16];
+    meshReactText(meshSelMsg, react, sizeof(react));
+    snprintf(buf, sizeof(buf), tr("reactions: %s"), react);
+    lcd.setTextSize(1);
+    lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
+    lcd.drawString(buf, 18, y - 6);
+    y += 10;
+  }
+  lcd.setTextSize(2);
+  lcd.setTextColor(TFT_WHITE, TFT_BLACK);
+  const char* p = m.text;
   while (*p && y < 380) {                               // sözcük sınırından bölerek, satırda 37 harf
     int n = (int)strlen(p);
     if (n > 37) { n = 37; for (int k = 37; k > 20; k--) if (p[k] == ' ') { n = k; break; } }
@@ -18271,6 +18436,11 @@ static void drawMeshMsg() {
   lcd.setTextDatum(top_center);
   lcd.setTextColor(greenDim, TFT_BLACK);
   snprintf(buf, sizeof(buf), "channel %s - node !%08lx", m.chan[0] ? m.chan : "?", (unsigned long)m.from);
+  if (m.from != meshMyId && m.hops >= 0) {              // paketi MQTT'ye aktaran geçide kadar
+    const size_t bl = strlen(buf);
+    if (m.hops == 0) snprintf(buf + bl, sizeof(buf) - bl, " - %s", tr("direct to the gateway"));
+    else             snprintf(buf + bl, sizeof(buf) - bl, tr(" - hops to the gateway: %d"), (int)m.hops);
+  }
   lcd.drawString(buf, 240, 388);
   if (m.state != MESH_ACK_NONE) {                       // doğrudan mesajımız: alıcı onayladı mı
     lcd.setTextSize(2);
@@ -18371,15 +18541,18 @@ static void drawMeshFeed() {
     lcd.setTextDatum(top_right);
     lcd.setTextColor(greenBright, TFT_BLACK);
     lcd.drawString(when, 462, y + 4);
-    if (pk.hasSnr) {
-      snprintf(buf, sizeof(buf), "%+.0f dB", pk.snr);
+    if (pk.hasSnr || pk.hops >= 0) {
+      buf[0] = 0;
+      if (pk.hops >= 0) snprintf(buf, sizeof(buf), "%d hop ", (int)pk.hops);
+      const size_t bl = strlen(buf);
+      if (pk.hasSnr) snprintf(buf + bl, sizeof(buf) - bl, "%+.0f dB", pk.snr);
       lcd.setTextSize(1);
       lcd.setTextColor(green, TFT_BLACK);
       lcd.drawString(buf, 404, y + 8);
     }
     lcd.drawFastHLine(18, y + MF_H - 6, 444, greenDark);
   }
-  snprintf(buf, sizeof(buf), tr("page %d/%d - newest first - dB: signal at the gateway"), meshFeedPage + 1, pages);
+  snprintf(buf, sizeof(buf), tr("page %d/%d - newest first - hop, dB: as heard by the gateway"), meshFeedPage + 1, pages);
   lcd.setTextSize(1);
   lcd.setTextDatum(top_center);
   lcd.setTextColor(greenDim, TFT_BLACK);
@@ -19094,80 +19267,29 @@ static uint32_t lastFetchReqMs = 0;       // son veri isteğinin zamanı
 
 // (Web paneli ve Web OTA kodu 80_web.ino dosyasındadır)
 
-// ---------- 5.60.4: GEÇİCİ sayfa geçişi ölçümü (sonraki istemde kaldırılacak; AGENTS.md bölüm 8) ----------
-// showScreen toplam süreyi, içindeki dosya kayıtlarını (adlarıyla) ve radardan çıkışta tuvalin bırakılmasını ölçer;
-// geçiş ssLogMinUs'tan (150 ms) uzun sürdüyse tek satır yazar. Davranış değişmez; yalnızca ölçer.
-static uint32_t ssLogMinUs = 150000;                    // (simülatör testi eşiği düşürür)
-static uint32_t ssSaveUs = 0, ssFreeUs = 0;
-static bool     ssFreed = false;
-static char     ssSaveNames[32];
-static uint8_t  ssDepth = 0;                            // iç içe showScreen çağrısı dıştakinin ölçümüne katılır
-
-static void ssSaveDone(const char* name, uint32_t t0) {
-  ssSaveUs += micros() - t0;
-  const size_t n = strlen(ssSaveNames);
-  snprintf(ssSaveNames + n, sizeof(ssSaveNames) - n, "%s%s", n ? ", " : "", name);
-}
-
-static void showScreenBody(int id);
-
 static void showScreen(int id) {
-  if (ssDepth > 0) {                                    // içteki geçiş: dıştakinin süresine katılır
-    showScreenBody(id);
-    return;
-  }
-  const int from = screen;
-  ssSaveUs = 0; ssFreeUs = 0; ssFreed = false; ssSaveNames[0] = 0;
-  ssDepth++;
-  const uint32_t t0 = micros();
-  showScreenBody(id);
-  const uint32_t total = micros() - t0;
-  ssDepth--;
-  if (total < ssLogMinUs) return;
-  char freeTxt[32] = "";
-  if (ssFreed) snprintf(freeTxt, sizeof(freeTxt), "; tuval birak %lu ms", (unsigned long)(ssFreeUs / 1000));
-  const uint32_t draw = total - ssSaveUs - ssFreeUs;
-  char apTxt[200] = "";                                 // 5.60.5: APRS çiziminin bölümleri (geçici)
-  if (id == SCR_APRS) {
-    int len = snprintf(apTxt, sizeof(apTxt), "; APRS (ms):");
-    for (int k = 0; k < AP_N && len < (int)sizeof(apTxt) - 24; k++)
-      len += snprintf(apTxt + len, sizeof(apTxt) - len, "%s %s %lu", k ? "," : "", AP_NAMES[k], (unsigned long)(apUs[k] / 1000));
-    if (len < (int)sizeof(apTxt) - 24) snprintf(apTxt + len, sizeof(apTxt) - len, "; harita %s", apMapBuilt ? "yeniden kuruldu" : "hazirdi");
-  }
-  Serial.printf("Sayfa gecisi %d > %d: %lu ms (kayit %lu ms: %s%s; cizim %lu ms)%s\n", from, id, (unsigned long)(total / 1000),
-                (unsigned long)(ssSaveUs / 1000), ssSaveNames[0] ? ssSaveNames : "yok", freeTxt, (unsigned long)(draw / 1000), apTxt);
-}
-
-static void showScreenBody(int id) {
   if (screen == SCR_SLEEP && id != SCR_SLEEP) lastActivityMs = millis();      // başka bir yoldan uyandı
   if (id == SCR_RADAR) radarCanvasEnsure();
-  else {                                                // 5.58: radar tuvali yalnızca radar ekranında bellekte
-    const uint32_t tf = micros();                       // 5.60.4: bırakma ayrı ölçülür
-    ssFreed = ssFreed || (radarCanvas.getBuffer() != nullptr && !splitScreen);
-    radarCanvasFree();
-    ssFreeUs += micros() - tf;
-  }
+  else radarCanvasFree();                               // 5.58: radar tuvali yalnızca radar ekranında bellekte
   screen = id;
   const bool quiet = htFlashQuiet();                    // 5.59: bağlantıdan ses akarken flaşa yazma ertelenir (58_yardimci_ses.ino)
   if (!quiet && msgNeedsSave()) {                       // mesajlar değişti: ekran zaten yeniden çizilecek, şimdi sakla
-    const uint32_t ts = micros();                       // 5.60.4: kayıt süresi (geçici ölçüm)
     lcd.fillScreen(TFT_BLACK);
     msgSave();
-    ssSaveDone("mesaj", ts);
   }
   if (qsoDirty && id != SCR_KEYBOARD && !quiet) {       // defter değişti (dosyaya)
-    const uint32_t ts = micros();
     lcd.fillScreen(TFT_BLACK);
     qsoSave();
-    ssSaveDone("defter", ts);
   }
-  // MESH (dosyaya): yazılı mesaj değiştiyse hemen; yalnızca düğümler değiştiyse 15 dakikada bir ya da uykuya girerken
+  // MESH (dosyaya): yazılı mesaj değiştiyse hemen (5.63: yalnızca yeni kayıtlar eklenir); yalnızca düğümler değiştiyse 15 dakikada bir ya da uykuya girerken
   // (5.60.5; ses akarken düğüm kaydı ertelenir)
-  if (meshStoreDue() || (!quiet && meshNodesDirty && meshNodes != nullptr && (id == SCR_SLEEP || meshNodesDue(millis())))) {
-    const uint32_t ts = micros();
+  if (meshStoreDue()) {
     lcd.fillScreen(TFT_BLACK);
-    meshStoreSave();
-    ssSaveDone("mesh", ts);
+    meshMsgsSave();
+  }
+  if (!quiet && meshNodesDirty && meshNodes != nullptr && (id == SCR_SLEEP || meshNodesDue(millis()))) {
+    lcd.fillScreen(TFT_BLACK);
+    meshNodesSave();
   }
   if (id == SCR_SLEEP) {                                // uyku: siyah ekran (bekleyen kayıtlar yukarıda yapıldı)
     uiTitledScreen = -1;
@@ -19246,6 +19368,7 @@ static void showScreenBody(int id) {
   else if (id == SCR_HELPER)     drawHelper();
   else if (id == SCR_ACCOUNTS)   drawAccounts();
   else if (id == SCR_HELPER_TEST) drawHelperTest();
+  else if (id == SCR_RADIO)      drawRadio();
   else if (id == SCR_HAM_OPEN_DET) drawOpenDetail();
   else if (id == SCR_AIR_XTRA)   drawAirXtra();
   else if (id == SCR_SONDE_TRACK) drawSondeTrack();
@@ -19675,6 +19798,7 @@ static void settingTap(int row) {
       }
       case ASET_LABELS: aprsLabels = !aprsLabels;                       break;
       case ASET_LINKS:  rfLinksMap = !rfLinksMap;                       break;
+      case ASET_SITE:   siteData = !siteData; siteReset();              break;
       default:          aprsKeepIdx = (uint8_t)((aprsKeepIdx + 1) & 3); break;
     }
     saveSettings();
@@ -20041,14 +20165,16 @@ static void handleTap(int x, int y) {
 
     case SCR_STATION:
       if (aprsXStationTap(x, y)) break;                   // TELEMETRY satırı (73_aprs_ag.ino)
-      if (selStation.hasWx) {                             // hava istasyonu: MESSAGE (nesne değilse) | GRAPH | BACK
-        const int n = selStation.isObject ? 2 : 3;
+      if (selStation.hasWx || siteData) {                 // MESSAGE (nesne değilse) | GRAPH (hava) | TRAIL (site verisi) | BACK
+        const int n = stnBtnCount();
         for (int k = 0; k < n; k++) {
           if (!inRect(x, y, stnBtnX(k, n), DET_BTN_Y, stnBtnW(n), DET_BTN_H)) continue;
-          const char* name = stnBtnName(k, n);
-          if (name[0] == 'M')      composeMessage(selStation.name);
-          else if (name[0] == 'G') showScreen(SCR_APRS_WX);
-          else                     showScreen(stationFromList ? SCR_STATIONS : SCR_APRS);
+          switch (stnBtnId(k)) {
+            case STB_MSG:   composeMessage(selStation.name); break;
+            case STB_GRAPH: showScreen(SCR_APRS_WX); break;
+            case STB_TRAIL: siteTrackOpen(); break;
+            default:        showScreen(stationFromList ? SCR_STATIONS : SCR_APRS); break;
+          }
           break;
         }
         break;
@@ -20123,6 +20249,10 @@ static void handleTap(int x, int y) {
 
     case SCR_ACCOUNTS:
       accountsTap(x, y);
+      break;
+
+    case SCR_RADIO:
+      radioTap(x, y);                                     // 58_yardimci_telsiz.ino
       break;
 
     case SCR_HELPER_TEST:
@@ -20419,6 +20549,9 @@ static void pollInput(uint32_t now) {
   if (down) {
     touchToScreen(x, y);
     if (screen == SCR_TOUCH_TEST) touchTestPoint(x, y);
+    touchHeldMs = now;                                  // bas-konuş: parmak hâlâ düğmede mi
+    touchHeldX = x;
+    touchHeldY = y;
     lastActivityMs = now;
     if (!wasDown && now - lastUpMs > 40) {
       Serial.printf("Dokunma: x=%d y=%d (ekran %d)\n", x, y, screen);
@@ -20565,6 +20698,8 @@ static void memInitAll() {
   memInit_EVBoard_AirRadar();
   memInit_57_aprs_rf();
   memInit_58_yardimci_kart();
+  memInit_58_yardimci_ses();
+  memInit_58_yardimci_telsiz();
   memInit_60_sstv();
   memInit_65_qr();
   memInit_66_planor_balon();
@@ -20716,6 +20851,7 @@ void loop() {
   hkService(now);                                       // yardımcı kart bağlantısı (58_yardimci_kart.ino)
   memFailService();                                     // bellek alınamadıysa kim, kaç bayt istedi
   htService(now);                                       // hat ses sınaması (58_yardimci_ses.ino)
+  rdService(now);                                       // telsize gönderme (58_yardimci_telsiz.ino)
   accService(now);                                      // ACCOUNTS sayfası açıkken durumları yeniler (59_hesaplar.ino)
   cwService(now);
   wxService(now);
@@ -20741,6 +20877,7 @@ void loop() {
   wifiRoamService(now);
 
   aprsService(now);
+  siteService(now);
   dmrService(now);
   otService(now);
   dmrReplayService();
@@ -20802,13 +20939,8 @@ void loop() {
 
   if (radarVisible() && radarCanvasEnsure()) {
     frameMs = now;
-    const uint32_t rkT0 = micros();                     // 5.60.4: geçici radar karesi ölçümü
     drawRadarFrame();
-    const uint32_t rkT1 = micros();
     presentRadar();
-    rkLap(RK_PUSH, rkT1);
-    rkLap(RK_N, rkT0);
-    rkFrames++;
     frameCount++;
   }
 

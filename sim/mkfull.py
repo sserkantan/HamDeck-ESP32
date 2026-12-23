@@ -7,6 +7,18 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 main = 'EVBoard_AirRadar.ino'
 tabs = sorted(f for f in os.listdir(SK) if f.endswith('.ino') and f != main)
 src = ''.join(open(os.path.join(SK, f), encoding='utf-8').read().rstrip('\n') + '\n' for f in [main] + tabs)
+# Arduino'nun prototip aracı, dosya düzeyindeki bir bildirim satırında (yorumunda bile) "(işlev)" ya da "&işlev" görürse onu işlev göstericisi
+# sanar ve bütün prototipleri o SATIR NUMARASINA koyar; numara hangi sekmenin olduğuna bakmaz. Ana dosyanın ilk işlevinden küçükse derleme bozulur.
+FN = re.compile(r'^(?!(?:if|for|while|switch|else|return|struct|class|enum|typedef|namespace|using|template)\b)[A-Za-z_][\w:<>*&\s,]*?[\s*&]([A-Za-z_]\w*)\s*\([^;=]*\)\s*\{')
+rows = {f: open(os.path.join(SK, f), encoding='utf-8').read().split('\n') for f in [main] + tabs}
+fns = {m.group(1) for r in rows.values() for l in r for m in [FN.match(l)] if m}
+first = next(n for n, l in enumerate(rows[main], 1) if FN.match(l))
+for f, r in rows.items():
+    for n, l in enumerate(r[:first - 1], 1):
+        if not re.match(r'[A-Za-z_]', l): continue
+        own = FN.match(l)
+        bad = [x for x in re.findall(r'\((\w+)\)', l) + re.findall(r'&(\w+)', l) if x in fns and not (own and own.group(1) == x)]
+        if bad: sys.exit('%s:%d: bildirim satirinda "(%s)" ya da "&%s": Arduino prototipleri yanlis yere koyar' % (f, n, bad[0], bad[0]))
 src = src.replace('#include <lgfx/v1/platforms/esp32s3/Panel_RGB.hpp>', '').replace('#include <lgfx/v1/platforms/esp32s3/Bus_RGB.hpp>', '')
 i = src.index('class LGFX_EVBoard : public lgfx::LGFX_Device {'); j = src.index('\n};', i) + 3
 lines_removed = src[i:j].count('\n')

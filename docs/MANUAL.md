@@ -1,6 +1,6 @@
 # User manual
 
-For HamDeck ESP32 (formerly EVBoard AirRadar) v5.51.1. Button and row names are written as they appear on the screen.
+For HamDeck ESP32 (formerly EVBoard AirRadar) v5.65.3. Button and row names are written as they appear on the screen.
 
 [Home](../README.en.md) · [Türkçe kılavuz](KULLANIM.md) · [Changelog](../CHANGELOG.md)
 
@@ -253,7 +253,10 @@ SETTINGS > C6 BOARD > **TEST**. Measures the audio path between the two boards b
 
 - **C6 > S3:** the C6 sends a 1000 Hz test tone for ten seconds; the display board plays it on the speaker (not with SOUND at 0, but it still measures) and measures the incoming stream.
 - **S3 > C6:** the display board sends the tone for ten seconds; the C6 measures and reports once a second. The transmitter is never requested in this test.
+- **LISTEN** (version 5.61, C6 0.5.0): the sound of a radio connected to the IO0 input of the C6 is played live on the speaker of the display board. There is no time limit; STOP, BACK or leaving the page ends it. Receive only: the transmitter is never requested. The sound is about 0.2 seconds behind. The `LEVEL` row shows the audio voltage at the input: `good level` is right, `quiet` is silence, `TOO LOUD` is clipping (turn the radio down). Since version 5.64 the speaker is silent while the input is below 20 mV and the row says `speaker muted`: a weak steady tone at the input is not heard between calls. Speech opens it by itself; if it does not, turn the radio up.
 - While running, the same button is **STOP**.
+
+> Do not connect the speaker output of a radio straight to IO0: it needs an isolating transformer, a 1.65 V bias, a 1 kΩ series resistor and two protection diodes (`docs/BAGLANTI_PROTOKOLU.md`, section 5.1).
 
 | On the row | Meaning |
 |---|---|
@@ -269,6 +272,27 @@ SETTINGS > C6 BOARD > **TEST**. Measures the audio path between the two boards b
 
 <table><tr>
 <td align="center"><img src="img/manual/audio-test.png" width="240" alt="Link audio test"><br>LINK AUDIO TEST</td>
+</tr></table>
+
+#### RADIO: talking through the radio (version 5.65, C6 0.6.0)
+
+SETTINGS > C6 BOARD > **RADIO**. Selects the channel of the radio connected to the C6 and transmits from the microphone of the board. While the page is open the radio is heard by itself.
+
+- **< / >:** channel 1-16. Yellow text means that the C6 has not confirmed the channel yet; nothing is transmitted then. The channel knob of the radio must stay at position 1. The device knows only the channel number; the frequency is what the radio is programmed with.
+- **HOLD TO TALK:** transmits while held, stops when released. It also stops if the finger slides off or the page changes. One transmission lasts 10 seconds at most; then the page says `10 s limit reached`: release and press again.
+- **- / + (MIC LEVEL):** level of the outgoing audio, 1-10. Raise it if the other side hears you weakly, lower it if you sound distorted.
+- **TEST TONE:** when on, the button sends a tone that warbles between 800 and 1300 Hz instead of speech, for setting the level. Leaving the page switches it off.
+- After release the top line says what was sent: the test tone, or the microphone and its loudest level.
+- **LISTEN:** turns the automatic listening on or off.
+- The LED of the C6 is red while transmitting.
+
+The C6 releases the transmitter if the audio stops for half a second or the display board is silent for 2 seconds. The 10 kΩ resistor between the OE pin of the 74HC595 and 3V3 is required: it keeps the transmitter off while the C6 starts or restarts.
+
+> The button really puts the radio on the air. The transmission is your responsibility: give your callsign, and test with a dummy load or at low power.
+
+<table><tr>
+<td align="center"><img src="img/manual/radio.png" width="240" alt="Radio page"><br>RADIO</td>
+<td align="center"><img src="img/manual/radio-tx.png" width="240" alt="Transmitting"><br>Transmitting</td>
 </tr></table>
 
 #### Updating the C6 through the display board (version 5.54)
@@ -506,12 +530,25 @@ MENU > APRS SETTINGS (two pages; switch with `<` and `>`).
 | MAP BRIGHTNESS | Brightness of the map |
 | CALLSIGN LABELS | Callsign next to each station |
 | RF LINKS ON MAP | Coloured lines for direct radio links on the map (see NETWORK > RF LINKS) |
+| SITE DATA | Data from the project's site (version 5.62; **OFF** by default, on page 2 of the settings). See [SITE DATA](#site-data-data-from-the-site-version-562) |
 | KEEP STATIONS | How long a station that is no longer heard stays on the map |
 | STAY CONNECTED | Keeps the APRS connection open in other modes (OFF / IN ALL MODES); details in the [MESH section](#8b-mesh-meshtastic) |
 | APRS SERVER | APRS-IS server host (default `rotate.aprs2.net`; reconnects on change) |
 | PORT | APRS-IS port number (default `14580`) |
 | CLEAR MESSAGES | Deletes APRS messages stored in NVS; a second tap confirms |
 | CLEAR MAP CACHE | Deletes only the map tiles stored in FFat; APRS messages (in NVS) as well as the logbook, MESH messages/nodes, weather history and the 24-picture SSTV gallery (stored atomically in FFat via `.tmp` + `rename`) are kept. If storage cannot be opened it shows "STORAGE ERROR" and erases nothing; only FACTORY RESET formats it. Shows how full the storage is; a second tap confirms |
+
+### SITE DATA: data from the site (version 5.62)
+
+The project's site (hamdeck.serkantan.com.tr) listens to the APRS traffic of Türkiye all the time. With `APRS SETTINGS > SITE DATA` on, the device takes three things from it:
+
+- **The map fills at once.** On entering APRS the nearest 100 stations appear on the map and in the list with their real age. When a station is heard live, the live packet takes over. LAST HEARD says `(site)` for a station known only from the site. Records from the site never raise an alert (FRIENDS, PROXIMITY, emergency).
+- **TRAIL.** A new button on the station page: the map centres on the station and draws where it went in the last 24 hours as a pink line. The text below it gives the number of points and the time span (`TA6SST-9 45 pts 6h`). CENTER ends it.
+- **MY PACKETS** starts with who heard you by radio in the last 7 days and **FARTHEST**, the most distant station that heard you without a digipeater. White rows are direct, green ones came through a relay. Your call sign and your other SSIDs seen on the map are asked for (three names at most).
+
+**What is sent:** nothing while the setting is off. When on: your position rounded to about 1 km and the radius for the map, the name of the station for TRAIL, your call sign for MY PACKETS. No password is sent.
+
+**When the site does not answer** the device works from live APRS-IS as before; the setting row says `ON, no answer` and it tries again at growing intervals.
 
 ### Position reporting (BEACON)
 
@@ -706,7 +743,7 @@ Shows the traffic that Meshtastic nodes forward to an MQTT server and sends mess
 <td align="center"><img src="img/manual/mesh-settings.png" width="240" alt="Mesh settings"><br>MESH SETTINGS</td>
 </tr></table>
 
-- **Main screen:** channel messages, newest first. Each row starts with the short names of the sender and the recipient (ALL: everyone). Tapping a message opens the full text.
+- **Main screen:** channel messages, newest first. Each row starts with the short names of the sender and the recipient (ALL: everyone). Tapping a message opens the full text. A message written as a reply starts with `[re NAME]`, and its page shows which message it answers. Emoji reactions do not open a row of their own; they stand next to the name on the message they belong to (`(+1) x2`: two reactions, the last one a like). The bottom of the message page shows how many hops the message took to the MQTT gateway (when reported).
 - **NODES:** the nodes heard, most recent first. Tapping one opens its details: position, distance from you, locator, battery, temperature, signal at the gateway.
 - **Status line at the top:** connection state, packet and node counts. If you see "login refused", check the user name and password.
 - **MAP:** nodes that report a position, on a map of Turkey (when your location is outside Turkey, automatically switches to a centred regional lat/lon grid map). Tapping the map zooms into that area; tapping a node opens its details, tapping an edge scrolls the map.
@@ -722,11 +759,11 @@ Shows the traffic that Meshtastic nodes forward to an MQTT server and sends mess
 
 <img src="img/manual/home-new-messages.png" width="240" alt="New message count on the home screen">
 
-- **PACKET LOG:** MENU > PACKET LOG lists the last 60 packets from the network, newest first: sender, recipient, packet type (TEXT, POSITION, NODE INFO, TELEMETRY, ENCRYPTED...) and, where known, the signal at the gateway that heard it (dB). Handy for seeing whether the network is alive.
+- **PACKET LOG:** MENU > PACKET LOG lists the last 60 packets from the network, newest first: sender, recipient, packet type (TEXT, POSITION, NODE INFO, TELEMETRY, ENCRYPTED...) and, where known, the signal at the gateway that heard it (dB) and the hops up to that gateway. Handy for seeing whether the network is alive.
 
 <img src="img/manual/mesh-packets.png" width="240" alt="Packet log">
 
-- **Messages and nodes are kept:** the last 40 messages and 80 nodes are written atomically (`.tmp` + `rename`) to FFat (`/mesh.dat`) and come back after a power cycle. Both messages and node updates are saved periodically. FACTORY RESET erases this record too; CLEAR MAP CACHE does not.
+- **Messages and nodes are kept:** the last 40 messages (`/meshmsg.dat`) and 80 nodes (`/mesh.dat`) are written to FFat and come back after a power cycle. New messages are appended to their file at a page change; nodes are written at most every 15 minutes. FACTORY RESET erases this record too; CLEAR MAP CACHE does not.
 - **How sending works:** the device appears on the network as a virtual node with your callsign. A message goes to the MQTT server; whether it reaches the radio side depends on a gateway node forwarding it. To send, the channel name (MESH SETTINGS > CHANNEL) and, on encrypted networks, the PSK key must match the network's.
 - Only traffic forwarded to MQTT is visible; encrypted channels cannot be read without the matching PSK key.
 

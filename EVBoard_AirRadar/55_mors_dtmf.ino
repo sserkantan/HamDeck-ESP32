@@ -590,7 +590,7 @@ static void drawHamCwRx() {
 
 // Ana döngüden: sayfa açıkken mikrofonu dinler ve ekranı tazeler; sayfadan çıkılınca dinleme durur
 static void cwService(uint32_t now) {
-  if (screen != SCR_HAM_CWRX) { if (screen != SCR_HAM_DTMF && screen != SCR_HAM_SSTV && screen != SCR_APRS_RF) micStop(); return; }
+  if (screen != SCR_HAM_CWRX) { if (screen != SCR_HAM_DTMF && screen != SCR_HAM_SSTV && screen != SCR_APRS_RF && screen != SCR_RADIO) micStop(); return; }
   if (!micReady) return;
   static bool rateSaid = false;
   if (!rateSaid && micStride != 0) { rateSaid = true; Serial.printf("Mikrofon: saniyede %lu ornek geliyor, %s\n", (unsigned long)micRate, micStride == 2 ? "iki kanal sirayla (biri alinir)" : "tek kanal"); }

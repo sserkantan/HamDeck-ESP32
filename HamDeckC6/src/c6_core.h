@@ -157,6 +157,163 @@ struct C6Core {
     audTxOn = false;
   }
 
+  // Telsizden gelen ses (SINAMA kip 2): kart ses girişini 16 kHz'e indirip micRead ile verir, burada 5 ms'lik parçalara
+  // bölünüp S3'e akıtılır. S3 isteği yinelemezse (sayfadan çıktı, sustu) süre dolunca kendiliğinden durur.
+  // micStart boşsa "ses girişi" özelliği duyurulmaz ve kip 2 geri çevrilir.
+  bool (*micStart)(void* ctx) = nullptr;
+  void (*micStop)(void* ctx) = nullptr;
+  int  (*micRead)(int16_t* out, int maxSamples, void* ctx) = nullptr;      // hazır örnek sayısı; yoksa 0 (beklemez)
+  bool     micOn = false;
+  uint32_t micEndMs = 0, micCounter = 0, micFrames = 0;
+  int16_t  micBuf[lk::AUDIO_FRAME];
+  int      micFill = 0;
+
+  void micEnd() {
+    if (micOn && micStop) micStop(ctx);
+    micOn = false;
+  }
+
+  uint8_t micBegin(uint32_t secs, uint32_t nowMs) {
+    if (!micStart || !micRead) return 2;                 // bu kartta ses girişi yok
+    if (updating || ptt || secs < 1 || secs > 60) return 1;
+    micEndMs = nowMs + secs * 1000;
+    if (micOn) return 0;                                 // zaten akıyor: yalnızca süre uzadı
+    audTxStop();
+    micCounter = micFrames = 0;
+    micFill = 0;
+    if (!micStart(ctx)) return 3;                        // ses girişi açılamadı
+    micOn = true;
+    return 0;
+  }
+
+  void micTick(uint32_t nowMs) {
+    if (!micOn) return;
+    if (!linked || updating || (int32_t)(nowMs - micEndMs) >= 0) { micEnd(); return; }
+    for (int burst = 0; burst < 16; burst++) {
+      const int n = micRead(micBuf + micFill, lk::AUDIO_FRAME - micFill, ctx);
+      if (n <= 0) return;
+      micFill += n;
+      if (micFill < lk::AUDIO_FRAME) continue;
+      uint8_t p[180], pcm[lk::AUDIO_FRAME * 2];
+      for (int i = 0; i < lk::AUDIO_FRAME; i++) { pcm[2 * i] = (uint8_t)micBuf[i]; pcm[2 * i + 1] = (uint8_t)((uint16_t)micBuf[i] >> 8); }
+      lk::Writer w(p, sizeof(p));
+      w.u32(lk::AUD_COUNTER, micCounter);
+      w.put(lk::AUD_PCM, pcm, sizeof(pcm));
+      send(lk::T_STREAM, lk::M_RADIO, lk::RADIO_AUDIO_RX, audSeq++, p, w.len, false);
+      micCounter += lk::AUDIO_FRAME;
+      micFrames++;
+      micFill = 0;
+    }
+  }
+
+  // Telsize gönderme (bölüm 5.3 ve 6). Kurallar BURADA uygulanır, S3'e güvenilmez:
+  //   - PTT yalnızca PTT bayraklı ses parçasıyla basılır; bayrak 0 gelince (kuyruktaki son ses çalınıp) bırakılır;
+  //   - tek gönderim en çok RADIO_TOT_MS; süre dolunca S3 bayrağı bırakmadan (ya da susmadan) yeniden basılmaz;
+  //   - ses 500 ms kesilirse, S3'ten 2 saniye istek gelmezse ya da güncelleme başlarsa hemen bırakılır;
+  //   - kanal yalnızca PTT kapalıyken değişir.
+  // radioSet ya da txWrite boşsa özellik duyurulmaz, PTT hiçbir zaman istenmez.
+  bool (*radioSet)(uint8_t channel, bool pttOn, void* ctx) = nullptr;      // false: ses çıkışı açılamadı, PTT basılmadı
+  int  (*txWrite)(const int16_t* s, int n, void* ctx) = nullptr;           // kabul edilen örnek sayısı (beklemez)
+  static constexpr uint32_t TX_RING = 4096, TX_PREFILL = 1280;             // 256 ms / çalmaya başlamadan önce 80 ms
+  static constexpr uint32_t TX_GAP_MS = 500, TX_LINK_MS = 2000, TX_OUT_MS = 45;      // TX_OUT_MS: çıkış sürücüsündeki ses
+  int16_t  txRing[TX_RING];
+  uint32_t txHead = 0, txTail = 0, txNextCounter = 0, txStartMs = 0, txLastMs = 0, txCloseMs = 0, txStateMs = 0;
+  uint32_t txLost = 0, txUnder = 0;
+  uint8_t  radioCh = 1, txWhy = lk::TXW_NONE, txStateLeft = 0;
+  bool     txClosing = false, txLocked = false, txPlaying = false;
+
+  bool radioReady() const { return radioSet != nullptr && txWrite != nullptr; }
+
+  void txState(uint32_t nowMs) {
+    const uint32_t used = nowMs - txStartMs;
+    uint8_t p[24];
+    lk::Writer w(p, sizeof(p));
+    w.u8(lk::RST_PTT, ptt);
+    w.u16(lk::RST_LEFT_MS, (uint16_t)(ptt && used < lk::RADIO_TOT_MS ? lk::RADIO_TOT_MS - used : 0));
+    w.u8(lk::RST_CHANNEL, radioCh);
+    w.u8(lk::RST_WHY, txWhy);
+    txStateMs = nowMs;
+    send(lk::T_EVENT, lk::M_RADIO, lk::RADIO_STATE, evSeq++, p, w.len, false);
+  }
+
+  void txOff(uint8_t why, uint32_t nowMs) {
+    if (!ptt) return;
+    ptt = 0;
+    radioSet(radioCh, false, ctx);                       // önce verici bırakılır, sonra ötekiler
+    txHead = txTail = 0;
+    txClosing = txPlaying = false;
+    txWhy = why;
+    txLocked = why != lk::TXW_NONE;
+    txStateLeft = 2;                                     // olay onaysızdır: iki kez daha yinelenir
+    txState(nowMs);
+    char t[80];
+    snprintf(t, sizeof(t), "gonderme bitti (neden %u): %lu ms, kayip %lu, kesinti %lu", (unsigned)why, (unsigned long)(nowMs - txStartMs), (unsigned long)txLost, (unsigned long)txUnder);
+    log(t);
+  }
+
+  void txFrame(bool want, uint32_t counter, const uint8_t* pcm, size_t n, uint32_t nowMs) {
+    if (!want) {
+      txLocked = false;
+      if (ptt && !txClosing) {                           // son sözcük kesilmesin: kuyrukta kalan ses kadar bekle
+        txClosing = true;
+        txPlaying = true;
+        txCloseMs = nowMs + (txHead - txTail) / (lk::AUDIO_RATE / 1000) + TX_OUT_MS;
+      }
+      return;
+    }
+    const uint32_t before = txLastMs;
+    txLastMs = nowMs;
+    if (txLocked) {                                      // süre dolduktan sonra: S3 yarım saniye susmadan yeniden basılmaz
+      if (nowMs - before <= TX_GAP_MS) return;
+      txLocked = false;
+    }
+    if (!linked || updating || restartAsked || nowMs - lastReqMs > TX_LINK_MS) return;
+    if (!ptt) {
+      audTxStop();
+      micEnd();                                          // yarı çift yönlü: gönderirken alım sesi akmaz
+      txHead = txTail = 0;
+      txLost = txUnder = 0;
+      txPlaying = false;
+      txNextCounter = counter;
+      txStartMs = nowMs;
+      txWhy = lk::TXW_NONE;
+      if (!radioSet(radioCh, true, ctx)) {
+        txLocked = true;                                 // S3 bırakıp yeniden basana dek denenmez
+        log("gonderme baslamadi: ses cikisi (GPIO18) acilamadi");
+        return;
+      }
+      ptt = 1;
+      txState(nowMs);
+    }
+    txClosing = false;
+    if (counter != txNextCounter) txLost += (counter - txNextCounter) / lk::AUDIO_FRAME;
+    txNextCounter = counter + (uint32_t)(n / 2);
+    for (size_t i = 0; i + 1 < n && txHead - txTail < TX_RING; i += 2) txRing[txHead++ % TX_RING] = (int16_t)((uint16_t)pcm[i] | ((uint16_t)pcm[i + 1] << 8));
+  }
+
+  void txTick(uint32_t nowMs) {
+    if (!ptt) {
+      if (txStateLeft && (int32_t)(nowMs - txStateMs) >= 150) { txStateLeft--; txState(nowMs); }
+      return;
+    }
+    if (nowMs - txStartMs >= lk::RADIO_TOT_MS) { txOff(lk::TXW_TIMEOUT, nowMs); return; }
+    if (updating || restartAsked) { txOff(lk::TXW_UPDATE, nowMs); return; }
+    if (nowMs - lastReqMs > TX_LINK_MS) { txOff(lk::TXW_LINK, nowMs); return; }
+    if (txClosing && (int32_t)(nowMs - txCloseMs) >= 0) { txOff(lk::TXW_NONE, nowMs); return; }
+    if (!txClosing && nowMs - txLastMs > TX_GAP_MS) { txOff(lk::TXW_NO_AUDIO, nowMs); return; }
+    if (!txPlaying && txHead - txTail >= TX_PREFILL) txPlaying = true;
+    while (txPlaying && txHead != txTail) {
+      const uint32_t at = txTail % TX_RING;
+      uint32_t n = txHead - txTail;
+      if (n > TX_RING - at) n = TX_RING - at;
+      const int took = txWrite(txRing + at, (int)n, ctx);
+      if (took <= 0) break;                              // çıkış dolu
+      txTail += (uint32_t)took;
+    }
+    if (txPlaying && txHead == txTail && !txClosing) { txPlaying = false; txUnder++; }      // ses gecikti: yeniden dolana dek sessizlik
+    if ((int32_t)(nowMs - txStateMs) >= 250) txState(nowMs);
+  }
+
   void audStats(bool done) {
     uint8_t p[64];
     lk::Writer w(p, sizeof(p));
@@ -173,11 +330,19 @@ struct C6Core {
 
   // S3'ten gelen ses parçası (akış, onaysız)
   void audOnFrame(const lk::Frame& f, uint32_t nowMs) {
-    uint32_t counter = 0, ptt = 0;
+    uint32_t counter = 0, want = 0;
     const uint8_t* pcm = nullptr;
     size_t n = 0;
-    if (!lk::tlvU32(f.payload, f.len, lk::AUD_COUNTER, &counter) || !lk::tlvFind(f.payload, f.len, lk::AUD_PCM, &pcm, &n) || n < 2 || (n & 1)) return;
-    if (lk::tlvU32(f.payload, f.len, lk::AUD_PTT, &ptt) && ptt != 0 && audPttAsked++ == 0) log("ses: PTT istendi ama bu yazilimda telsiz yok; yok sayildi");
+    lk::tlvU32(f.payload, f.len, lk::AUD_PTT, &want);
+    if (want == 0 && this->ptt) { txFrame(false, 0, nullptr, 0, nowMs); return; }          // PTT bırakıldı
+    if (!lk::tlvU32(f.payload, f.len, lk::AUD_COUNTER, &counter) || !lk::tlvFind(f.payload, f.len, lk::AUD_PCM, &pcm, &n) || n < 2 || (n & 1)) {
+      if (want == 0) txLocked = false;
+      return;
+    }
+    if (want != 0) {
+      if (radioReady()) { txFrame(true, counter, pcm, n, nowMs); return; }
+      if (audPttAsked++ == 0) log("ses: PTT istendi ama bu kartta telsiz yok; yok sayildi");
+    }
     if (!audRx.active) { audRxStatMs = nowMs; audRxLogged = false; }
     audRx.onFrame(counter, pcm, n, nowMs);
   }
@@ -278,8 +443,10 @@ struct C6Core {
       lk::tlvU32(f.payload, f.len, lk::AUT_FREQ, &freq);
       lk::tlvU32(f.payload, f.len, lk::AUT_SECONDS, &secs);
       uint8_t st = 0;
-      if (mode == 0) audTxStop();
+      if (mode == 0) { audTxStop(); micEnd(); }
+      else if (mode == 2) st = micBegin(secs, nowMs);
       else if (mode == 1 && freq >= 100 && freq <= 4000 && secs >= 1 && secs <= 60) {
+        micEnd();
         audTone.begin(freq, 6000);
         audTxOn = true;
         audTxFrames = 0;
@@ -289,6 +456,19 @@ struct C6Core {
       uint8_t q[8];
       lk::Writer wq(q, sizeof(q));
       wq.u8(lk::AUT_STATUS, st);
+      send(lk::T_RESPONSE, f.module, f.msg, f.seq, q, wq.len, true);
+      return;
+    }
+    if (f.module == lk::M_RADIO && f.msg == lk::RADIO_CHANNEL && radioReady()) {
+      uint32_t ch = 0;
+      uint8_t st = 0;
+      if (!lk::tlvU32(f.payload, f.len, lk::RCH_CHANNEL, &ch) || ch < 1 || ch > (uint32_t)lk::RADIO_CHANNELS) st = 1;
+      else if (ptt) st = 2;
+      else { radioCh = (uint8_t)ch; radioSet(radioCh, false, ctx); }
+      uint8_t q[8];
+      lk::Writer wq(q, sizeof(q));
+      wq.u8(lk::RCH_STATUS, st);
+      wq.u8(lk::RCH_NOW, radioCh);
       send(lk::T_RESPONSE, f.module, f.msg, f.seq, q, wq.len, true);
       return;
     }
@@ -304,6 +484,7 @@ struct C6Core {
         uint32_t size = 0;
         const uint8_t* sha = nullptr;
         size_t shaLen = 0;
+        txOff(lk::TXW_UPDATE, nowMs);                    // bölümün silinmesi sürer: verici ondan önce bırakılır
         if (updating) updStop(lk::U_OK);                 // yeni BAŞLA yarım kalanı siler
         updDone = false;
         updVersion[0] = 0;
@@ -380,7 +561,7 @@ struct C6Core {
         w.u8(lk::HELLO_PROTO, lk::PROTO_VERSION);
         w.str(lk::HELLO_FW, fwVersion);
         w.u16(lk::HELLO_MODULES, modules);
-        w.u32(lk::HELLO_FEATURES, features | (updBegin ? lk::FEAT_UPDATE : 0u) | lk::FEAT_AUDIO_TEST);
+        w.u32(lk::HELLO_FEATURES, features | (updBegin ? lk::FEAT_UPDATE : 0u) | lk::FEAT_AUDIO_TEST | (micStart ? lk::FEAT_AUDIO_IN : 0u) | (radioReady() ? lk::FEAT_RADIO_TX : 0u));
         w.str(lk::HELLO_BOARD, boardName);
         linked = true;
         send(lk::T_RESPONSE, f.module, f.msg, f.seq, p, w.len, true);
@@ -392,6 +573,7 @@ struct C6Core {
       case lk::SYS_RESTART: {
         uint32_t how = 0;
         lk::tlvU32(f.payload, f.len, 1, &how);           // alan 1: 0 olağan, 1 önyükleyiciye
+        txOff(lk::TXW_UPDATE, nowMs);
         restartAsked = true;
         restartToLoader = how == 1;
         send(lk::T_RESPONSE, f.module, f.msg, f.seq, nullptr, 0, true);
@@ -410,8 +592,10 @@ struct C6Core {
   // Ana döngüden: saniyede bir nabız olayı; S3 3 saniye susarsa "bağlı değil"
   void tick(uint32_t nowMs) {
     if (linked && (int32_t)(nowMs - lastReqMs) > 3000) linked = false;
+    txTick(nowMs);                                       // önce: verici her turda denetlenir
     gpsTick(nowMs);
     audTick(nowMs);
+    micTick(nowMs);
     if (updating && (int32_t)(nowMs - updLastMs) > (int32_t)UPD_IDLE_MS) {     // S3 yarıda bıraktı: eski yazılım yerinde, yarım olan atılır
       updStop(lk::U_TIMEOUT);
       log("guncelleme yarida kaldi (veri gelmedi); eski yazilim yerinde");

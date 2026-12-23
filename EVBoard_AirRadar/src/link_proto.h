@@ -55,14 +55,22 @@ enum : uint8_t { GPSS_BAUD = 1, GPSS_GOOD = 2, GPSS_BAD = 3, GPSS_LOCKED = 4, GP
 // Telsiz modülü (MODÜL 1): ses akışı (bölüm 5.1). 16 kHz, 16 bit, tek kanal; 5 ms'lik parça = 80 örnek = 160 bayt.
 // Akış parçaları onaylanmaz; kaybolan parça yinelenmez. Alan 1 = örnek sayacı (parçanın ilk örneğinin sırası).
 enum : uint8_t { RADIO_AUDIO_RX = 0x30, RADIO_AUDIO_TX = 0x31, RADIO_AUDIO_TEST = 0x3E, RADIO_AUDIO_STATS = 0x3F };
+enum : uint8_t { RADIO_CHANNEL = 0x17, RADIO_STATE = 0x20 };                            // kanal isteği; gönderme durumu olayı
+enum : uint8_t { RCH_CHANNEL = 1, RCH_STATUS = 1, RCH_NOW = 2 };                         // KANAL: istek 1 = kanal (1..16); yanıt 1 = durum (0 tamam, 1 sınır dışı, 2 gönderme sürüyor), 2 = şimdiki kanal
+enum : uint8_t { RST_PTT = 1, RST_LEFT_MS = 2, RST_CHANNEL = 3, RST_WHY = 4 };           // DURUM olayı: değişince ve gönderirken 250 ms'de bir
+enum : uint8_t { TXW_NONE = 0, TXW_TIMEOUT = 1, TXW_NO_AUDIO = 2, TXW_LINK = 3, TXW_UPDATE = 4 };      // gönderme neden bitti (0: S3 bıraktı)
+const uint32_t RADIO_TOT_MS = 10000;                     // tek gönderim en çok bu kadar sürer (kullanıcı kararı, 2026-12-23); C6 uygular
+const int      RADIO_CHANNELS = 16;
 enum : uint8_t { AUD_COUNTER = 1, AUD_PCM = 2, AUD_PTT = 3 };                             // ses parçası (0x30 / 0x31)
-enum : uint8_t { AUT_MODE = 1, AUT_FREQ = 2, AUT_SECONDS = 3, AUT_STATUS = 1 };           // SINAMA isteği (0x3E): kip 0 dur, 1 C6 ton yollasın
+enum : uint8_t { AUT_MODE = 1, AUT_FREQ = 2, AUT_SECONDS = 3, AUT_STATUS = 1 };           // SINAMA isteği (0x3E): kip 0 dur, 1 C6 ton yollasın, 2 C6 ses girişini (ADC) yollasın; kip 2 yinelenince süresi uzar
 enum : uint8_t { AUS_FRAMES = 1, AUS_LOST = 2, AUS_UNDER = 3, AUS_GAP_MS = 4, AUS_LEVEL_MIN = 5, AUS_PEAK = 6, AUS_FREQ = 7, AUS_DONE = 8 };   // C6'nın aldığı sesin dökümü (0x3F, saniyede bir)
 const int AUDIO_RATE = 16000, AUDIO_FRAME = 80, AUDIO_FRAME_MS = 5;
 
 // TANIŞMA yanıtındaki özellik bitleri (HELLO_FEATURES)
 const uint32_t FEAT_UPDATE = 1u << 0;                    // C6 bu hattan güncellenebilir (bölüm 8.1)
 const uint32_t FEAT_AUDIO_TEST = 1u << 1;                // C6 hat üzerinden ses sınamasını bilir (ton yollar, gelen sesi ölçer)
+const uint32_t FEAT_AUDIO_IN = 1u << 2;                  // C6'nın telsizden ses girişi var (kip 2)
+const uint32_t FEAT_RADIO_TX = 1u << 3;                  // C6 telsizin kanalını ve PTT'sini sürer, giden sesi mikrofon girişine verir
 
 // ---------- C6'nın S3 üzerinden güncellenmesi (bölüm 8.1) ----------
 // BAŞLA  isteği: TLV  1 = boyut (u32), 2 = SHA-256 (32 bayt), 3 = sürüm metni.   Yanıt: UPD_STATUS, UPD_CHUNK.
