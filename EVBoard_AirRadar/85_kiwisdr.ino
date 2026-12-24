@@ -7,7 +7,7 @@
 // Alıcı listesi: rx.linkfanel.net/kiwisdr_com.js (açık dosya, ~880 kB). Yalnızca sayfa açılınca ve liste yoksa ya da 24 saatten
 // eskiyse istenir; UPDATE ile en çok saatte bir. Akış satır satır çözülür (ortak tampona sığmaz). Saklanan: FFat /kiwi.dat (CRC'li).
 //
-// Uyulan kurallar (değiştirmeden önce AGENTS.md bölüm 5'i oku):
+// Uyulan kurallar:
 // - *.proxy*.kiwisdr.com alıcılarına HİÇ bağlanılmaz: oraya bağlanan izinsiz uygulamaların IP adresi 24 saat engelleniyor.
 // - Yol "/<zaman>/SND" biçimindedir: sunucu bizi "Kiwi dışı uygulama" sayar ve alıcı sahibinin uygulama sınırı işler. Sunucunun
 //   "/ws/kiwi/..." ve "/kiwi/..." yolları kendi web sayfası içindir; onları kullanmak o sınırı aşmak olur, kullanılmaz.

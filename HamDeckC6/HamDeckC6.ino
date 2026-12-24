@@ -16,7 +16,7 @@
 //
 // Geri dönüş: güncellemeden sonra yeni yazılım 90 saniye içinde S3 ile tanışamazsa ya da üç kez üst üste
 // tanışamadan yeniden başlarsa C6 kendiliğinden önceki yazılıma döner (önceki yazılım öbür bölümde durur).
-// Protokol: docs/BAGLANTI_PROTOKOLU.md. Mantık src/c6_core.h içindedir (simülatörde de aynı kod çalışır).
+// Protokol: src/link_proto.h. Mantık src/c6_core.h içindedir (simülatörde de aynı kod çalışır).
 //
 // Bağlantı (3 tel, 3,3 V düzeyi):
 //   C6 GPIO22 (TX) -> S3 GPIO19 (RX)
@@ -95,7 +95,7 @@ static void gpsPort(uint32_t baud, void*) {
 }
 
 // ---------- telsizden gelen ses (0.5.0): GPIO0 = ADC1 kanal 0 ----------
-// Devre: telsiz hoparlörü -> 600:600 trafo -> 1,65 V orta gerilim -> GPIO0 (docs/BAGLANTI_PROTOKOLU.md). ADC 48 kHz'de
+// Devre: telsiz hoparlörü -> 600:600 trafo -> 1,65 V orta gerilim -> GPIO0. ADC 48 kHz'de
 // sürekli çevirir, üç örneğin ortalaması 16 kHz'lik bir örnek olur. Orta gerilim yavaş bir süzgeçle izlenip çıkarılır.
 const int      PIN_AUDIO_IN = 0;
 const uint32_t MIC_ADC_HZ = 48000;

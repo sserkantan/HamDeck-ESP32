@@ -6,7 +6,7 @@ Kullanım: check_ram_budget.py <derleme çıktısı dosyası> <bütçe dosyası>
 Neden: sabit (global / static) diziler ESP32'nin iç RAM'inde durur. Orası Wi-Fi, TLS ve görev yığınlarıyla
 paylaşılır; 5.44 - 5.48'de yeni tablolar iç RAM'i tüketti ve cihaz hiçbir yere bağlanamadı. Simülatör bunu
 göremez. Bu denetim, sabit değişkenlerin toplamı bütçeyi aşınca derlemeyi kırmızıya çevirir.
-Aşılırsa: yeni tabloyu PSRAM'e alın (işaretçi + memTab, AGENTS.md "iç RAM" kuralı); bütçeyi büyütmek son çaredir.
+Aşılırsa: yeni tabloyu PSRAM'e alın (işaretçi + memTab); bütçeyi büyütmek son çaredir.
 """
 import re
 import sys
@@ -25,7 +25,7 @@ def main() -> int:
     used = int(found[-1])
     print(f"Sabit değişkenler: {used} bayt; bütçe {budget} bayt; pay {budget - used} bayt")
     if used > budget:
-        print("HATA: iç RAM bütçesi aşıldı. Yeni tabloyu PSRAM'e taşıyın (AGENTS.md, 'iç RAM' kuralı).")
+        print("HATA: iç RAM bütçesi aşıldı. Yeni tabloyu PSRAM'e taşıyın.")
         return 1
     return 0
 

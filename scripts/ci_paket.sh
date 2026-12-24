@@ -4,7 +4,7 @@
 # boot_app0 (0xe000) kartı birinci uygulama bölümünden başlatır: kart daha önce web panelinden ya da bağlantıdan
 # güncellendiyse ikinci bölümden açılıyor olabilir ve 0x10000'e yazılan yeni uygulama hiç çalışmaz. Ayarlara dokunmaz.
 # Birleşik (merged / factory) dosya, bootloader ve bölüm tablosu pakete GİRMEZ: birleşik dosya 0x0'a yazılır ve
-# 0x9000'deki ayarları (NVS) siler; ESP32-S3 ve C6'da bootloader'ın adresi de 0x0'dır (AGENTS.md, kural 2026-12-18).
+# 0x9000'deki ayarları (NVS) siler; ESP32-S3 ve C6'da bootloader'ın adresi de 0x0'dır.
 set -e
 B=$1; O=$2; AD=$3; V=$4
 echo "--- derleme klasorundeki dosyalar ($B):"; ls -l "$B"

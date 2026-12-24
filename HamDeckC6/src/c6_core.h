@@ -5,7 +5,7 @@
 // Donanıma dokunmaz: baytlar onByte() ile girer, write geri çağrısıyla çıkar, saat dışarıdan verilir.
 // Bu sayede aynı kod hem kartta (HamDeckC6.ino) hem bilgisayardaki simülatörde ("sahte C6") çalışır;
 // S3 yazılımının testleri gerçek C6 mantığına karşı koşar.
-// Tasarım: docs/BAGLANTI_PROTOKOLU.md bölüm 4, 5 (sistem modülü), 7 ve 8.1 (bu hattan güncelleme).
+// Protokol tasarımındaki karşılığı: bölüm 4, 5 (sistem modülü), 7 ve 8.1 (bu hattan güncelleme).
 // =====================================================================================================
 #ifndef HAMDECK_C6_CORE_H
 #define HAMDECK_C6_CORE_H
