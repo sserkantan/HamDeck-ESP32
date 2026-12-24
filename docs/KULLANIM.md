@@ -298,7 +298,7 @@ SETTINGS > C6 BOARD > **TEST**. Telsiz daha bağlı değilken iki kart arasında
 - **LISTEN** (sürüm 5.61, C6 0.5.0): C6'nın IO0 girişine bağlı telsizin sesi ekran kartının hoparlöründen canlı çalınır. Süre sınırı yoktur; STOP, BACK ya da sayfadan çıkmak durdurur. Yalnızca alımdır, verici hiçbir zaman istenmez. Ses yaklaşık 0,2 saniye geriden gelir. `LEVEL` satırı girişteki ses gerilimini gösterir: `good level` uygun, `quiet` sessiz, `TOO LOUD` kırpılıyor (telsizin sesini kısın). Sürüm 5.64'ten beri ses 20 mV'nin altındayken hoparlör susar ve satırda `speaker muted` yazar: girişteki zayıf ton konuşma yokken duyulmaz. Konuşma gelince kendiliğinden açılır; açılmıyorsa telsizin sesini yükseltin.
 - Çalışırken aynı düğme **STOP** olur.
 
-> Telsizin hoparlör çıkışını IO0'a doğrudan bağlamayın: ayırıcı trafo, 1,65 V orta gerilim, 1 kΩ seri direnç ve iki koruma diyodu gerekir (`docs/BAGLANTI_PROTOKOLU.md`, bölüm 5.1).
+> Telsizin hoparlör çıkışını IO0'a doğrudan bağlamayın: ayırıcı trafo, 1,65 V orta gerilim, 1 kΩ seri direnç ve iki koruma diyodu gerekir.
 
 | Satırda | Anlamı |
 |---|---|

@@ -1,4 +1,4 @@
-// HamDeck ESP32 - Türkçe çeviri tablosu; 82_dil.ino içine alınır. ELLE DÜZENLENMEZ: kaynağı dil/tr.txt, scripts/dil_uret.py üretir.
+// HamDeck ESP32 - Türkçe çeviri tablosu; 82_dil.ino içine alınır. ELLE DÜZENLENMEZ, betikle üretilir.
 { "(anon) >", "(anonim) >" },
 { "(empty)", "(boş)" },
 { "(no landing estimate: the balloon is not coming down)", "(iniş tahmini yok: balon alçalmıyor)" },

@@ -7,7 +7,7 @@
 // hafızalar, ama ses doğrudan C6'daki telsize gider: PTT'yi ve parçaları 58_yardimci_telsiz.ino yürütür (rdKeyStart /
 // rdPump), burası sesi verir (kyRadioPart). Tek dokunuş gönderir, en çok 30 saniye (kullanıcı kararı, 2026-12-24). Anahtar (KEY) ve PTT
 // hattı, maniple girişi ve iambic zamanlama yardımcı kartta (ESP32-C6) olacak; protokol taslağı
-// docs/BAGLANTI_PROTOKOLU.md bölüm 5.2. O gelince kyService'in ürettiği öğeler hoparlör yerine C6'ya
+// protokol tasarımı bölüm 5.2. O gelince kyService'in ürettiği öğeler hoparlör yerine C6'ya
 // gider; sayfa ve hafızalar aynı kalır.
 //
 // Bellek: metinler ve çalma tamponu PSRAM'dedir (kyMem); ses dosyaları FFat'ta durur (/key1.pcm ..

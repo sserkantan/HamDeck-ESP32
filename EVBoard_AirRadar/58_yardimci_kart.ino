@@ -1,6 +1,6 @@
 // =====================================================================================================
 // MODÜL: Yardımcı kart (ESP32-C6) bağlantısı, S3 tarafı                                   sürüm 5.53
-// Tasarım ve mesajlar: docs/BAGLANTI_PROTOKOLU.md; ortak kod src/link_proto.h (C6 yazılımıyla birebir aynı
+// Tasarım ve mesajlar: ortak kod src/link_proto.h (C6 yazılımıyla birebir aynı
 // dosya). C6 yazılımı depoda HamDeckC6/ klasöründedir.
 //
 // 5.53: bağlantıyı kurar ve izler: tanışma (C6'nın yazılım ve protokol sürümü, takılı modüller), saniyede bir

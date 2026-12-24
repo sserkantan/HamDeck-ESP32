@@ -7,7 +7,7 @@
 // Kurallar:
 // - Yalnızca kodda yazılı SABİT metinler tr()'den geçirilir. Ağdan ya da kullanıcıdan gelen metin (çağrı işareti, mesaj,
 //   ağ adı, yorum) geçirilmez: "HOME" adlı bir Wi-Fi ağı "ANA" diye gösterilmemelidir.
-// - Biçim metinlerinde (snprintf) Türkçe karşılık aynı % belirteçlerini AYNI SIRAYLA taşır; scripts/dil_uret.py
+// - Biçim metinlerinde (snprintf) Türkçe karşılık aynı % belirteçlerini AYNI SIRAYLA taşır; üretici betik
 //   ve simülatör bunu denetler. Sıra değişmesi gerekiyorsa çeviri yapılmaz, koda ayrı bir dal yazılır.
 // - Türkçe metin İngilizcesinden uzun olmamalı (harf sayısı): yazı tipi sabit genişlikte olduğu için bu, İngilizcenin
 //   sığdığı her yere sığacağını garanti eder. Daha uzun olması gerekiyorsa o sayfa simülatörde gözle denetlenir;
@@ -24,9 +24,9 @@
 // - Türkçe harfler UTF-8'de iki bayttır: çevrilen metin dar bir char dizisine yazılıyorsa harfin ortasından kesilebilir.
 //   Simülatör Türkçe gezintide bunu denetler ("no text is cut in the middle of a letter").
 // - "tr" adında yerel değişken tanımlanmaz (işlevi gölgeler, derleme "cannot be used as a function" diye durur).
-// - Çeviriler dil/tr.txt dosyasında durur; src/dil_tr.h ondan scripts/dil_uret.py ile üretilir, elle düzeltilmez.
-//   Yeni metinleri tr() ile saran betikler: scripts/dil_sar.py (çizim çağrıları), dil_sar2.py (snprintf biçimleri),
-//   dil_sar3.py (snprintf satırındaki öteki sabit metinler; satır sonuna "dil:yok" yazılan satıra dokunmaz).
+// - Çeviriler çeviri listesinde durur; src/dil_tr.h ondan betikle üretilir, elle düzeltilmez.
+//   Yeni metinleri tr() ile saran betikler: dil_sar (çizim çağrıları), dil_sar2 (snprintf biçimleri),
+//   dil_sar3 (snprintf satırındaki öteki sabit metinler; satır sonuna "dil:yok" yazılan satıra dokunmaz).
 //
 // Ana dosyayla bağlantısı: uiLang / LANG_NAME / TrFont (ana dosyanın başı), langLoad (setup), langNext (DISPLAY sayfası).
 

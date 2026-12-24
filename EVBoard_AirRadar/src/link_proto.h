@@ -6,7 +6,7 @@
 //   EVBoard_AirRadar/src/link_proto.h   (ESP32-S3, ekran kartı)
 //   HamDeckC6/src/link_proto.h          (ESP32-C6, yardımcı kart)
 // Otomatik derleme ikisini karşılaştırır; birini değiştirince ötekine kopyalayın.
-// Tasarım: docs/BAGLANTI_PROTOKOLU.md. Arduino'ya bağımlı değildir (simülatörde de derlenir).
+// Arduino'ya bağımlı değildir (simülatörde de derlenir).
 //
 // Çerçeve (bölüm 3):   ham = TÜR MODÜL MESAJ SIRA [TLV alanları ...] CRC_L CRC_H
 //                      hat = COBS(ham) 0x00

@@ -298,7 +298,7 @@ SETTINGS > C6 BOARD > **TEST**. Measures the audio path between the two boards b
 - **LISTEN** (version 5.61, C6 0.5.0): the sound of a radio connected to the IO0 input of the C6 is played live on the speaker of the display board. There is no time limit; STOP, BACK or leaving the page ends it. Receive only: the transmitter is never requested. The sound is about 0.2 seconds behind. The `LEVEL` row shows the audio voltage at the input: `good level` is right, `quiet` is silence, `TOO LOUD` is clipping (turn the radio down). Since version 5.64 the speaker is silent while the input is below 20 mV and the row says `speaker muted`: a weak steady tone at the input is not heard between calls. Speech opens it by itself; if it does not, turn the radio up.
 - While running, the same button is **STOP**.
 
-> Do not connect the speaker output of a radio straight to IO0: it needs an isolating transformer, a 1.65 V bias, a 1 kΩ series resistor and two protection diodes (`docs/BAGLANTI_PROTOKOLU.md`, section 5.1).
+> Do not connect the speaker output of a radio straight to IO0: it needs an isolating transformer, a 1.65 V bias, a 1 kΩ series resistor and two protection diodes.
 
 | On the row | Meaning |
 |---|---|

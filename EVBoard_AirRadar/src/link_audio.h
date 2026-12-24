@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// link_audio.h - S3 ile yardımcı kart arasındaki ses akışının ölçümü ve sınama tonu (docs/BAGLANTI_PROTOKOLU.md 5.1)
+// link_audio.h - S3 ile yardımcı kart arasındaki ses akışının ölçümü ve sınama tonu
 // İki taraf da aynı kodu kullanır. Bu dosya EVBoard_AirRadar/src/ ve HamDeckC6/src/ altında BİREBİR AYNI durur.
 #ifndef HAMDECK_LINK_AUDIO_H
 #define HAMDECK_LINK_AUDIO_H
