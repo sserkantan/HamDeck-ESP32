@@ -9,11 +9,11 @@
   <sub><a href="https://www.e-komponent.com/esp32-s3-lcd-ev-board">Türkiye'de satış: e-komponent</a></sub>
 </p>
 
-**v5.59.6** · [English](README.en.md) · [Kullanım kılavuzu](docs/KULLANIM.md) · [Sürüm geçmişi](CHANGELOG.md)
+**v5.68.0** · [English](README.en.md) · [Kullanım kılavuzu](docs/KULLANIM.md) · [Sürüm geçmişi](CHANGELOG.md)
 
 ## Tarayıcıda deneyin
 
-**▶ [HamDeck ESP32 web simülatörü](https://hamdeck.serkantan.com.tr/)**. Kart olmadan dokunmatik arayüzü kullanabilirsiniz: uçak radarı, APRS haritası, DMR, uydular, MESH ve HAM RADIO araçları. Örnek verilerle çalışır; BOOT düğmesi radar ile uçak listesi arasında geçiş yapar.
+**▶ [HamDeck ESP32 web simülatörü](https://hamdeck.serkantan.com.tr/)**. Kart olmadan dokunmatik arayüzü kullanabilirsiniz: uçak radarı, APRS haritası, DMR, uydular, MESH, HAM RADIO araçları, KiwiSDR dinleme ve telsiz sayfası. Örnek verilerle ve sessiz çalışır; BOOT düğmesi radar ile uçak listesi arasında geçiş yapar.
 
 ## Ekran görüntüleri
 
@@ -77,6 +77,11 @@
     <td align="center"><img src="docs/img/manual/ham-sstv.png" width="250" alt="SSTV alıcı"><br>SSTV alıcı</td>
     <td align="center"><img src="docs/img/manual/ham-sstv-gallery.png" width="250" alt="SSTV galeri"><br>SSTV galeri</td>
     <td align="center"><img src="docs/img/manual/ham-sstv-send.png" width="250" alt="SSTV gönderme"><br>SSTV gönderme</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/img/manual/radio.png" width="250" alt="Telsizle konuşma (RADIO)"><br>Telsizle konuşma (RADIO)</td>
+    <td align="center"><img src="docs/img/manual/radio-log.png" width="250" alt="Telsiz kaydı"><br>Telsiz kaydı</td>
+    <td align="center"><img src="docs/img/manual/kiwi-listen.png" width="250" alt="KiwiSDR ile HF dinleme"><br>KiwiSDR ile HF dinleme</td>
   </tr>
 </table>
 
@@ -145,14 +150,20 @@ APRS haritası dışındaki görüntüler bilgisayardaki simülasyondan alındı
 - APRS RF çözücü (5.22): telsizin hoparlöründen gelen 1200 baud AFSK sesini mikrofondan çözer; internet olmadan APRS paketlerini listeler ve haritaya ekler. Yalnızca dinler.
 - VHF DX (5.21): 6 m ve 2 m'de Sporadik-E / tropo takibi. PSK Reporter'dan bölgenize ait canlı duyumlar (QUIET / ACTIVE / OPEN), Open-Meteo tahmininden tropo göstergesi ve 72 saatlik grafik, APRS'te aktarıcısız uzak duyumlar; bant açılınca sesli uyarı.
 - Araçlar: lokatora mesafe ve yön, anten ve RF hesaplayıcı, fonetik alfabe, Q kodları, RST, önekten ülke bulma; **Farnsworth** aralıklı ve **Koch (`L1..L40`)** yöntemli Mors çalıştırıcı, kodlayıcı (hoparlör) ve 450–1650 Hz canlı ton/SNR çubuklu çözücü (mikrofon); DTMF tuş takımı ve çözücü; **10 modlu SSTV** alıcı ve verici (Martin M1/M2, Scottie S1/S2/DX, Robot 36/72, PD 90/120/180; elle RX mod/`FORCE START`/eğiklik ayarı, isteğe bağlı `CW ID` kuyruğu, 24 resimli galeri, web panelinden resim yükleme ve gönderim isteği).
-- **Hafızalı keyer** (TOOLS > KEYER): beş CW metni ve beş ses kaydı tek dokunuşla; çıkış hoparlörden, telsiz VOX ile gönderir (anahtar ve PTT hattı yardımcı kartla gelecek). Metinler ve ses dosyaları web panelinden yüklenir.
+- **Hafızalı keyer** (TOOLS > KEYER): beş CW metni ve beş ses kaydı tek dokunuşla; çıkış hoparlörden, telsiz VOX ile gönderir. Yardımcı karta bağlı telsizde aynı kayıtlar RADIO > KEYER'dan doğrudan telsize gider (5.68). Metinler ve ses dosyaları web panelinden yüklenir.
 - DX CLUSTER: telnet DX kümesinden canlı spotlar (10,5 GHz'e kadar), isteğe bağlı RBN skimmer spotları; bant ve mod süzgeci, **WATCH** uyarı listesi (çağrı işareti, önek ve `?IOTA` gibi spot yorumunda geçen sözcük), cihazın kendi defterine göre **yeni ülke / yeni bant** işareti ve **NEW** süzgeci (hesap ve internet sorgusu yok), ülke, bant planı bölümü, tek dokunuşla deftere yazma.
+- KIWISDR (5.67): dünyadaki herkese açık KiwiSDR alıcılarından internet üzerinden HF dinleme (AM, LSB, USB, CW); liste uzaklığa göre sıralı ve dinleyen sayısıyla. DX CLUSTER spotu LISTEN ile seçtiğiniz alıcıda açılır.
 - POTA spotları: parklardan yayında olanlar; süzgeç, uzaklık, `WATCH` vurgusu ve tek dokunuşla deftere yazma. SOTA sekmesi hazır ama SOTA yönetiminden veri izni gelene kadar kapalıdır (`SOTA (OFF)`, sota.org.uk'a bağlanılmaz).
 - Görüşme defteri (LOGBOOK): en çok 500 QSO; anlık atomik kayıt, UTC tarih/saat düzenleme, `FIND` arama, `DUPE` uyarısı, `STATS` istatistikleri ve web panelinden ADIF 3.1.4 dışa aktarım (`D-STAR`, `2190m`/`630m`, POTA/SOTA `SIG`/`SIG_INFO`).
 - Acil durum frekansları (EMERGENCY): Sağlık Bakanlığı afet ve sağlık haberleşme frekansları (standart ondalıklı CTCSS tonlarıyla) ve yeni **IARU / INTL** sekmesi (IARU R1 HF CoA, VHF/UHF çağrı, Deniz Kanal 16, Havacılık 121.5 MHz — yalnızca dinleme için başvuru).
 
+**Telsiz (RADIO, yardımcı kartla)**
+- Yardımcı karta (ESP32-C6) bağlı el telsiziyle ekrandan konuşma (5.65): bas-konuş (HOLD TO TALK), 16 kanal, mikrofon düzeyi, deneme tonu. Bir gönderim en çok 10 saniyedir; düğme bırakılınca ya da bağlantı kopunca yardımcı kart göndermeyi keser. TYT-5000 ile denendi: bas-konuş, kanal seçimi ve deneme tonu çalışıyor, gönderilen konuşmada parazit var.
+- Hafızalı keyer doğrudan telsizden (5.68): RADIO > KEYER'da tek dokunuş, en çok 30 saniye. Kanal listesi (16 kanala ad ve frekans notu) ve ayarlanabilen hoparlör eşiği.
+- Telsiz kaydı (5.66): gelen her konuşma tarih, saat, kanal ve süreyle listelenir (son 200 satır); son 10 konuşma hoparlörden yeniden dinlenir, ses cihaz kapanınca silinir.
+
 **Genel**
-- Açılışta kutu düzeninde HOME ekranı: beş mod, HAM RADIO, istasyon saati, GPS ve ortak ayarlar.
+- Açılışta kutu düzeninde HOME ekranı: beş mod, HAM RADIO, telsiz, istasyon saati, GPS ve ortak ayarlar.
 - Kurulum tamamen dokunmatik ekrandan: WiFi ağı ve şifresi, konum, çağrı işareti, birimler, **zaman dilimi / yaz saati (`TIMEZONE`)**, ekran yönü.
 - Canlı sistem tanı sayfası (`HOME > SETTINGS`, alttaki `SYS INFO` düğmesi ve `/api/diag`): bellek/DMA, PSRAM, yığın payı, FFat doluluğu, WiFi ve GPS/NMEA durumu.
 - WiFi: üç ağ şifreleriyle saklanır, menzildekine kendiliğinden bağlanılır; ağa göre konum ve veri tasarrufu seçenekleri.
@@ -198,7 +209,8 @@ EVBoard_AirRadar/
 ├── 56_keyer.ino          (memory keyer: five CW texts and five voice recordings through the speaker output; HAM RADIO > TOOLS > KEYER)
 ├── 58_yardimci_kart.ino  (link to the helper board (ESP32-C6): handshake, pulse, C6 log; SETTINGS > C6 BOARD)
 ├── 58_yardimci_ses.ino   (audio over the link: LINK AUDIO TEST page; SETTINGS > C6 BOARD > TEST)
-├── 58_yardimci_telsiz.ino (radio on the helper board: channel, push to talk; SETTINGS > C6 BOARD > RADIO)
+├── 58_yardimci_telsiz.ino (radio on the helper board: channel list, push to talk, speaker threshold, keyer; HOME > RADIO)
+├── 58_yardimci_telsiz_kayit.ino (recording and log of what the radio receives; HOME > RADIO > LOG)
 ├── 59_hesaplar.ino       (SETTINGS > ACCOUNTS: every login on one page, each row opens its own page)
 ├── 57_aprs_rf.ino        (APRS RF decoder: 1200 baud AFSK / AX.25 from the microphone)
 ├── 60_sstv.ino           (SSTV module: receiver, gallery, transmit, screens)
@@ -223,6 +235,7 @@ EVBoard_AirRadar/
 ├── 79_yayilim_ozet.ino   (propagation ALL VIEW, Moon / EME, index cards)
 ├── 80_web.ino            (web panel and web OTA)
 ├── 81_site.ino           (optional data from the project site: map fill, station trail, who heard me)
+├── 85_kiwisdr.ino       (HF listening through public KiwiSDR receivers: receiver list, connection, sound)
 └── src/
     ├── ambe/              (DMR voice decoder, mbelib-neo, GPL-2.0-or-later)
     ├── audio_dsp.h        (11-tap FIR upsampler & DMR replay buffer)
@@ -312,6 +325,7 @@ Bu proje aşağıdaki servislerin verisini kullanır. Her birinin kendi kullanı
 | [Open-Meteo](https://open-meteo.com) | Röleye görüş hattı ve istasyon yüksekliği için arazi yüksekliği (Copernicus DEM GLO-90); VHF DX tropo göstergesi için basınç seviyesi tahmini; WEATHER sayfası, HOME / saat hava satırı ve yıldırım uyarısı için hava tahmini | Ticari olmayan kullanım ücretsiz, CC BY 4.0 (sayfada "Open-Meteo.com" yazar); profil başına tek istek, yükseklik için konum başına tek istek, tropo için 3 saatte bir, hava tahmini için yalnızca WEATHER / HOME / saat açıkken ya da uyarı açıkken 30 dakikada bir |
 | [PSK Reporter](https://pskreporter.info) (Philip Gladstone N1DQ), [MQTT akışı](https://mqtt.pskreporter.info) Tom Fanning M0LTE | VHF DX: 6 m ve 2 m duyum raporları | Yalnızca kendi lokatör karesi ve 8 komşusu, tek bağlantı; koparsa 2 dakikaya kadar artan aralıkla yeniden dener |
 | [DXMAPS DX cluster](https://dxmaps.com/dxcluster.html) | DX CLUSTER spotları, RBN skimmer spotları | Telnet, kayıtsız okuma; cihaz spot göndermez. Başka bir küme seçilebilir |
+| [rx.linkfanel.net](http://rx.linkfanel.net) (Pierre Ynard) ve [KiwiSDR](http://kiwisdr.com) alıcıları | HF dinleme: alıcı listesi ve ses (yalnızca KIWISDR sayfası açıkken) | Liste: sayfa açılınca 24 saatten eskiyse, elle en çok saatte bir. Ses: aynı anda tek alıcı, sayfadan çıkınca ya da 30 dakika dokunulmayınca kapanır. `*.proxy.kiwisdr.com` alıcılarına bağlanılmaz; sahibinin uygulamalara koyduğu sınıra uyulur |
 | [Natural Earth](https://www.naturalearthdata.com) | Dünya haritasının kara sınırları, Türkiye il sınırları | Kamu malı |
 | [NOAA SWPC](https://www.swpc.noaa.gov) | Güneş akısı, Kp, güneş rüzgârı; GOES X-ışını sınıfı ve son patlama (`xray-flares-latest.json`) | Kamuya açık veri; dosya biçimi Mart 2026'da değişti, cihaz iki biçimi de okur; X-ışını dosyası ötekilerle birlikte, sayfa açıkken 30 dakikada bir |
 | [WA7BNM Contest Calendar](https://www.contestcalendar.com) RSS akışı | CONTESTS sayfası için yarışma adları ve saatleri | Koşul otomatik erişimi, saydığı kullanımlar dışında yazılı izne bağlıyor; RSS için saydığı kullanım kulüp ve kâr amacı gütmeyen siteler (etiket ve bağlantıyla). Cihaz kullanımı açıkça yer almıyor: **proje sahibinin kararıyla açık**, izin istenmesi öneriliyor. Tek dosya, yalnızca sayfa açıkken ve liste 12 saatten eskiyse; elle en çok saatte bir. `CONTEST_RSS_ALLOWED 0` ile kapatılır |
@@ -351,7 +365,7 @@ Bu proje aşağıdaki servislerin verisini kullanır. Her birinin kendi kullanı
 
 ## Nasıl sınandı
 
-Kod, donanımı ve ağ servislerini taklit eden bir bilgisayar simülasyonunda çalıştırıldı ([`sim/`](sim/README.md) klasörü; GitHub Actions her gönderimde çalıştırır): 5.65.3'te 2344 denetimin tamamı geçti (dokunmatik akışlar, kayıt dosyaları ve elektrik kesintisinden kurtarma, CW / DTMF / SSTV çözücüleri, AMBE+2 çözücünün bilgisayardaki referans çözümle karşılaştırılması, web paneli). 5.30.0'a kadar ESP32-S3 araç zinciriyle (kart paketi 4.0.0, Arduino IDE'nin otomatik prototip kuralıyla) yerelde de hatasız derlendi; 5.31.0'dan bu yana derlemeyi yalnızca GitHub Actions yapar. 5.31 arkadaş uyarısı, 5.32 hava durumu, 5.33 yaklaşma alarmı, 5.34 X-ışını / iyonosonda ve 5.35 DX CLUSTER ekleri (yeni ülke işareti, yorum sözcüğü) 2026-12-14'te kartta denendi ve çalıştığı görüldü. **5.35.1 ALL VIEW düzeltmesi, 5.36 açılış listesi / ayrıntı sayfası, 5.37–5.38 açılışlardaki istasyon yerleri (APRS-IS süzgeci) ve 5.39–5.40 planörler / balonlar / balon izleme (OGN, SondeHub; gerçek sunucularla denenmedi) yalnızca simülasyonda sınandı; APRS RF çözücü gerçek telsiz sesiyle henüz denenemedi.** APRS paket çözücü `aprslib`, uydu yörünge hesabı `sgp4` ve `skyfield` ile karşılaştırıldı; röle listesi `scripts/validate_repeaters.py` ile denetlendi. 5.19.1'e kadarki özellikler ESP32-S3 EV Board v1.5 kartta doğrulandı. 5.22.0 sürümü SUB2 (480×480) kartta denendi (2026-12-09): eski kayıtların açılması, bölünen modüller, VHF DX, APRS RF çözücü ve 5.20.1 düzeltmeleri. **5.23 tema ve sayfa döngüsü ile 5.24 kutulu menüler ve 5.25 yayılım özeti / Ay sayfası yalnızca simülasyonda sınandı. SUB3 (800×480) dokunmatik desteği yalnızca derlendi; hiçbir kartta denenmedi.** GitHub Actions her gönderimde kodu `arduino-cli` ile SUB2 ve SUB3 için derler.
+Kod, donanımı ve ağ servislerini taklit eden bir bilgisayar simülasyonunda çalıştırıldı ([`sim/`](sim/README.md) klasörü; GitHub Actions her gönderimde çalıştırır): 5.68.0'da 2517 denetimin tamamı geçti (dokunmatik akışlar, kayıt dosyaları ve elektrik kesintisinden kurtarma, CW / DTMF / SSTV çözücüleri, AMBE+2 çözücünün bilgisayardaki referans çözümle karşılaştırılması, web paneli). 5.30.0'a kadar ESP32-S3 araç zinciriyle (kart paketi 4.0.0, Arduino IDE'nin otomatik prototip kuralıyla) yerelde de hatasız derlendi; 5.31.0'dan bu yana derlemeyi yalnızca GitHub Actions yapar. 5.31 arkadaş uyarısı, 5.32 hava durumu, 5.33 yaklaşma alarmı, 5.34 X-ışını / iyonosonda ve 5.35 DX CLUSTER ekleri (yeni ülke işareti, yorum sözcüğü) 2026-12-14'te kartta denendi ve çalıştığı görüldü. **5.35.1 ALL VIEW düzeltmesi, 5.36 açılış listesi / ayrıntı sayfası, 5.37–5.38 açılışlardaki istasyon yerleri (APRS-IS süzgeci) ve 5.39–5.40 planörler / balonlar / balon izleme (OGN, SondeHub; gerçek sunucularla denenmedi) yalnızca simülasyonda sınandı; APRS RF çözücü gerçek telsiz sesiyle henüz denenemedi.** APRS paket çözücü `aprslib`, uydu yörünge hesabı `sgp4` ve `skyfield` ile karşılaştırıldı; röle listesi `scripts/validate_repeaters.py` ile denetlendi. 5.19.1'e kadarki özellikler ESP32-S3 EV Board v1.5 kartta doğrulandı. 5.22.0 sürümü SUB2 (480×480) kartta denendi (2026-12-09): eski kayıtların açılması, bölünen modüller, VHF DX, APRS RF çözücü ve 5.20.1 düzeltmeleri. **5.23 tema ve sayfa döngüsü ile 5.24 kutulu menüler ve 5.25 yayılım özeti / Ay sayfası yalnızca simülasyonda sınandı. SUB3 (800×480) dokunmatik desteği yalnızca derlendi; hiçbir kartta denenmedi.** GitHub Actions her gönderimde kodu `arduino-cli` ile SUB2 ve SUB3 için derler.
 
 ## Yapılması planlananlar
 
@@ -373,7 +387,8 @@ Yazılım tarafı önce bitirilecek, ek donanım en sona bırakıldı. Sıra de�
 - **Kod düzeni:** ana dosyanın modüllere ayrılmasının sürdürülmesi (LOGBOOK, DX CLUSTER, HAM araçları, METAR; sonra röleler, yayılım, uydu hesap çekirdeği, MESH, APRS, DMR, WiFi).
 - **Web paneli:** defterde QSO düzeltme ve silme, ADIF içe aktarma.
 - **Ekranda QR kod:** ilk kurulumda cihazın Wi-Fi ağına katılmak için ve WEB sayfasında panelin adresi için telefonla okutulacak QR kod (ricmoo/QRCode, MIT, ya da ESP-IDF'nin `qrcode` bileşeni). Fikir: HamClock-CYD (abruster).
-- **Yardımcı kart (ESP32-C6), sürüyor:** bağlantının ilk aşaması 5.53'te geldi (üç tel, tanışma, nabız; C6 için temel yazılım `HamDeckC6/` klasöründe; SETTINGS > C6 BOARD). 5.54'te C6'nın bu kart üzerinden güncellenmesi eklendi (C6 yazılımı bu yazılımın içine gömülür, SHA-256 doğrulaması, geri dönüş). 5.55'te GPS alıcısı C6'ya taşındı (C6 IO10; cümleler bağlantıdan akar). 5.57 – 5.59'da bağlantıdan ses geldi (16 kHz, kartta kayıpsız). Sırada: telsiz modülü, keyer çıkışı, kurtarma hatları (EN / BOOT). Tasarımın tamamı: modüller (telsiz, GPS, sensörler, ölçüm) bir ESP32-C6'ya bağlanacak; C6 hesaplar, bu kart gösterir. Aralarında tek UART üzerinde ikili çerçeve protokolü (COBS + CRC16, etiketli alanlar), C6'da kendi güvenlik kuralları (S3 susarsa göndermeyi keser) ve C6'nın bu kart üzerinden programlanması. Kutu kapalıyken dışarıya yalnızca bu kartın USB'si açık olacak. Tasarım taslağı: [docs/BAGLANTI_PROTOKOLU.md](docs/BAGLANTI_PROTOKOLU.md).
+- **Yardımcı kart (ESP32-C6), sürüyor:** bağlantının ilk aşaması 5.53'te geldi (üç tel, tanışma, nabız; C6 için temel yazılım `HamDeckC6/` klasöründe; SETTINGS > C6 BOARD). 5.54'te C6'nın bu kart üzerinden güncellenmesi eklendi (C6 yazılımı bu yazılımın içine gömülür, SHA-256 doğrulaması, geri dönüş). 5.55'te GPS alıcısı C6'ya taşındı (C6 IO10; cümleler bağlantıdan akar). 5.57 – 5.59'da bağlantıdan ses geldi (16 kHz, kartta kayıpsız). 5.65'te el telsiziyle konuşma, 5.66'da gelen konuşmaların kaydı, 5.68'de keyer'in doğrudan telsizden gönderilmesi eklendi (HOME > RADIO). Sırada: gönderilen seste paraziti giderme (yeni devre kartıyla), kurtarma hatları (EN / BOOT). Tasarımın tamamı: modüller (telsiz, GPS, sensörler, ölçüm) bir ESP32-C6'ya bağlanacak; C6 hesaplar, bu kart gösterir. Aralarında tek UART üzerinde ikili çerçeve protokolü (COBS + CRC16, etiketli alanlar), C6'da kendi güvenlik kuralları (S3 susarsa göndermeyi keser) ve C6'nın bu kart üzerinden programlanması. Kutu kapalıyken dışarıya yalnızca bu kartın USB'si açık olacak. Tasarım taslağı: [docs/BAGLANTI_PROTOKOLU.md](docs/BAGLANTI_PROTOKOLU.md).
+- **Telsiz kaydının devamı (konuşuldu, 2026-12-23):** kayıtları yazıya dönüştürme (site üzerinden konuşma tanıma servisi; ücretli, varsayılan kapalı), başka sayfadayken arka planda dinleme ve kayıt, kayıtları web panelinden dinleme / indirme, telsiz sesinden SSTV alma.
 - **SI4732 alıcı modülü ile internetsiz HF / FM dinleme:** LW, MW, SW ve FM; SSB yama ile. Yönetim I2C'den, ses analog. Çıplak çip yerine kristali üstünde hazır modül. Kütüphane adayı PU2CLR SI4735; lisansı eklemeden önce okunacak.
 - **Havadan meteoroloji sondası çözme:** RS41 ve benzerleri, 400-406 MHz. RTL-SDR işine bağlı; şu an sondalar yalnızca SondeHub üzerinden gösteriliyor.
 - **ESP32-HAM-CLOCK 1.3'ten fikirler:** gece kendiliğinden kısılan ekran; HamAlert (hesap ister: eklenirse ACCOUNTS sayfasına satır gelir).
@@ -385,7 +400,8 @@ Yazılım tarafı önce bitirilecek, ek donanım en sona bırakıldı. Sıra de�
 - **Resmî hava uyarıları:** bulunduğunuz il için Meteoroloji (MGM) ya da MeteoAlarm uyarıları (sarı / turuncu / kırmızı); yıldırım uyarısıyla aynı yerde gösterilir. Kaynak ve kullanım koşulu doğrulanacak. Fikir: HamDash, DX Live Panel (YO2CR).
 - **Ev hava istasyonu:** evdeki Wi-Fi hava istasyonunun (Ecowitt / Wunderground "özel sunucu" biçimi; Sainlogic, Froggit, Misol gibi WS View Plus modelleri) gönderdiği ölçümleri karta almak; sıcaklık, basınç, nem, rüzgâr, yağış ekranda ve APRS hava durumu paketi olarak yayında. Ek sensör takmadan. Fikir: MeteoFrame (YO2CR).
 - **Beni kim duyuyor (HF):** PSK Reporter MQTT akışında kendi çağrı işaretiniz (`/P`, `/M` dahil) için gelen duyum raporları; liste (bant, SNR, uzaklık) ve gece-gündüz haritasında noktalar. MQTT bağlantısı VHF DX için zaten var. Fikir: microHAMCLOCK.
-- **HF dinleme (KiwiSDR):** dünyadaki herkese açık KiwiSDR alıcılarından internet üzerinden HF dinleme (AM, LSB, USB, CW); alıcı listesi uzaklığa göre sıralı, boş yer sayısıyla (kiwisdr.com/public, yedek rx.linkfanel.net). Asıl kazanç: DX CLUSTER ya da POTA spotuna dokununca istasyonun duyulabileceği en yakın alıcıda o frekansı açmak. Şelale (waterfall), sinyale dokunarak ayar, mevcut CW çözücüyle mors okuma; sonra FT8 çözme (ft8_lib, MIT). Ses yolu DMR dinlemeyle ortak (IMA-ADPCM, 12 kHz), bu yüzden DMR ile aynı anda çalışmaz. Alıcı sahiplerinin az yeri var: dinlenmiyorsa bağlantı kendiliğinden kapanır, alıcının süre sınırına uyulur, `too_busy` / şifre / bakım yanıtları ekranda açıkça yazar. Fikir ve protokol notları: Esp32-KiwiSDR-client (Edunts5962, MIT; protokol jks-prv/kiwiclient'tan; kendi belgesine göre henüz gerçek kartta ve gerçek bir KiwiSDR'da denenmemiş).
+- **HF dinleme (KiwiSDR), kalanlar:** dinleme 5.67.0'da geldi. Sırada: gerçek alıcılarla kart denemesi, POTA spotundan dinleme, spotu duyabilecek alıcıyı kendiliğinden önerme, şelale (waterfall), kullanıcının kendi eklediği alıcı, mevcut CW çözücüyle mors okuma; sonra FT8 çözme (ft8_lib, MIT). Fikir: Esp32-KiwiSDR-client (Edunts5962, MIT), ESP32_KiwiSDR (radiolab81), ESPica32 (rbnpou); kod alınmadı.
+- **İnternet radyosu (RADYO sayfası):** istasyon listesi, çal / durdur, ses düzeyi, çalan parçanın adı. Fikir: yoRadio (e2002, GPL-3.0); kodu alınmaz (eski I2S sürücüsü yenisiyle çakışır, içindeki Helix MP3 / AAC çözücülerin lisansı GPL ile bağdaşmıyor). Çözücü adayı minimp3 (CC0): ilk sürüm yalnızca MP3 yayınları. Ses yolu 16 kHz mono; DMR, telsiz dinleme ve SSTV ile aynı anda çalışmaz.
 - **Uydu üzerinden APRS:** APRS-IS'te RS0ISS (ISS) ve diğer APRS uydularından (ör. DP0SNX, YB0X-1) aktarılan paketler; geçiş sırasında kimin çalıştığı ve uydu geçiş alarmıyla birlikte gösterim. Fikir: ESP32-satellite-aprs-bot (rberaldo).
 - **Balonlar için kendiliğinden uyarı:** "yakında bir balon iniyor" uyarısı düzenli sorgu gerektirir; önce SondeHub'a yazılacak (düzenli sorgu istemiyorlar). 5.42.0'da seçilen balonun tahmini yalnızca kullanıcı isteyince alınıyor.
 - **Kanalın taşıyacağı bantlar:** 5.43.0 kanalın tabanını, tavanını ve gücünü buluyor ama hangi bantları taşıyacağını hesaplamıyor; kesim dalga boyu formülü güvenilir bir kaynaktan doğrulanınca eklenecek.
@@ -400,7 +416,7 @@ Yazılım tarafı önce bitirilecek, ek donanım en sona bırakıldı. Sıra de�
   - Açık sorular: NanoVNA modeli (H / H4 metin komutlu, V2 / LiteVNA ikili protokol); USB hatları (GPIO19/20) GPS ile aynı pini kullandığı için ikisi aynı anda çalışamaz, ya paylaşılacak ya GPS başka pine taşınacak; kartın NanoVNA'ya 5 V verip veremeyeceği.
   - USB tarafı simülatörde sınanamaz; cihaz elde iken kart başında adım adım yapılacak.
 - **Sabit istasyon için GPS:** konum ortalamasıyla ev konumunu kesinleştirme (yükseklik 5.26 ile yapıldı).
-- **Hafızalı keyer'in kalanları:** CW metinleri ve hızın yedek dosyasına girmesi; yardımcı kart gelince gerçek çıkış (VHF / UHF modülle FM'de ses hafızası ve ton olarak CW; harici HF telsiz için KEY, PTT ve maniple uçları). Tasarım: [docs/BAGLANTI_PROTOKOLU.md](docs/BAGLANTI_PROTOKOLU.md) bölüm 5.2.
+- **Hafızalı keyer'in kalanları:** CW metinleri ve hızın yedek dosyasına girmesi; harici HF telsiz için KEY, PTT ve maniple uçları (FM'de ses hafızası ve ton olarak CW 5.68'de geldi). Tasarım: [docs/BAGLANTI_PROTOKOLU.md](docs/BAGLANTI_PROTOKOLU.md) bölüm 5.2.
 - **Balon kayıt defteri:** izlenen balonların kalıcı listesi (seri no, tarih, patlama yüksekliği, tahmini ve gerçek iniş yeri).
 - **Kandilli depremleri:** AFAD'ın yanında ikinci kaynak; sayfanın kullanım koşulları okunabildiğinde.
 - **Başka yayıncıların Türkçe kısa dalga yayınları:** SWL listesi şimdilik yalnızca TRT; güvenilir ve kullanılabilir bir çizelge kaynağı bulununca.

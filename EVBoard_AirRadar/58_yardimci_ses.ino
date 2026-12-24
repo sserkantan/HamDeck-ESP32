@@ -29,12 +29,11 @@ static uint32_t htLvN = 0, htRenewMs = 0;
 static volatile uint32_t htLvMax = 0, htLvPeak = 0, htSkips = 0, htDups = 0;
 static uint32_t htShowMv = 0, htShowPeak = 0;
 // Sessizlik kapısı (5.64): girişte sürekli duran zayıf ton (kartta 9-11 mV) konuşma yokken hoparlöre verilmez.
-// Son 40 ms'nin etkin değeri HT_GATE_OPEN_MV'yi geçince açılır, HT_GATE_CLOSE_MV'nin altında HT_GATE_HOLD kadar kalınca
+// Son 40 ms'nin etkin değeri eşiği (htGateMv; 5.68'den beri RADIO sayfasında ayarlanır) geçince açılır, eşiğin dörtte üçünün altında HT_GATE_HOLD kadar kalınca
 // kapanır. Ses kapıdan 40 ms gecikmeli geçer: karar verildiğinde konuşmanın başı daha çalınmamıştır, kesilmez.
-// Ölçümde her örnek 60 mV'de sınırlanır (çalınan ses değil): girişteki ~2 saniyede bir, birkaç ms'lik tıklar kapıyı açmaz.
+// Ölçümde her örnek eşiğin üç katında (20 mV'de 60 mV) sınırlanır (çalınan ses değil): girişteki ~2 saniyede bir, birkaç ms'lik tıklar kapıyı açmaz.
 // Kapalıyken sıfır çalınır (kuyruk ve saat düzeltmesi aynı sürer). LEVEL satırı ve ölçümler kapıdan ÖNCEKİ sestir.
-const uint32_t HT_GATE_OPEN_MV = 20, HT_GATE_CLOSE_MV = 15;
-const int32_t  HT_GATE_CLIP = 60 * 32768 / 1650;         // 60 mV
+const uint8_t  HT_GATE_MV = 20, HT_GATE_MV_MIN = 2, HT_GATE_MV_MAX = 150;      // hazır değer ve sınırlar
 const uint32_t HT_GATE_N = 640;                          // 40 ms: hem ölçüm penceresi hem gecikme
 const uint32_t HT_GATE_HOLD = 8000;                      // 500 ms (sözcük araları)
 const int32_t  HT_GATE_UP = 32768 / 80, HT_GATE_DOWN = 32768 / 480;       // örnek başına kazanç adımı: 5 ms'de açılır, 30 ms'de kapanır
@@ -43,17 +42,20 @@ static uint64_t htGateSum = 0;                           // penceredeki kareleri
 static uint32_t htGatePos = 0, htGateLeft = 0;
 static int32_t  htGateGain = 0;                          // 0 .. 32768
 static volatile bool     htGateOpen = false;
+static volatile uint8_t  htGateMv = HT_GATE_MV;          // ana döngü yazar (NVS: rdgt), okuma görevi okur
+static uint8_t  htGateNow = 0;                           // htGateSum'ın hesaplandığı eşik
 static volatile uint32_t htGateOpens = 0;
 static uint32_t htC6Frames = 0, htC6Lost = 0, htC6Under = 0, htC6Gap = 0, htC6Level = 0, htC6Peak = 0, htC6Freq = 0;     // S3 > C6: C6'nın ölçtüğü
 
-static uint64_t htGateLimit(uint32_t mv) {
-  const uint64_t rms = (uint64_t)mv * 32768 / 1650;      // tam ölçek +-1,65 V = +-32768
+static uint64_t htGateLimit(uint32_t mv4) {
+  const uint64_t rms = (uint64_t)mv4 * 8192 / 1650;      // çeyrek mV; tam ölçek +-1,65 V = +-32768
   return rms * rms * HT_GATE_N;
 }
 
 static void htGateReset() {
   memset(htGateBuf, 0, HT_GATE_N * sizeof(int16_t));
   htGateSum = 0;
+  htGateNow = htGateMv;
   htGatePos = htGateLeft = 0;
   htGateGain = 0;
   htGateOpen = false;
@@ -62,14 +64,21 @@ static void htGateReset() {
 
 // Parçayı yerinde işler (bağlantı okuma görevinde çalışır: yalnızca hesap)
 static void htGateRun(int16_t* s, int n) {
-  const uint64_t openAt = htGateLimit(HT_GATE_OPEN_MV), closeAt = htGateLimit(HT_GATE_CLOSE_MV);
+  const uint8_t mv = htGateMv;
+  const uint64_t openAt = htGateLimit(4UL * mv), closeAt = htGateLimit(3UL * mv);
+  const int32_t clip = 3L * mv * 32768 / 1650;
+  if (mv != htGateNow) {                                 // eşik değişti: penceredeki toplam yeni sınırla baştan
+    htGateNow = mv;
+    htGateSum = 0;
+    for (uint32_t i = 0; i < HT_GATE_N; i++) { const int32_t c = constrain((int32_t)htGateBuf[i], -clip, clip); htGateSum += (uint64_t)(c * c); }
+  }
   bool open = htGateOpen;
   for (int i = 0; i < n; i++) {
     const int32_t in = s[i], old = htGateBuf[htGatePos];
     htGateBuf[htGatePos] = (int16_t)in;
     if (++htGatePos >= HT_GATE_N) htGatePos = 0;
-    const int32_t a = constrain(in, -HT_GATE_CLIP, HT_GATE_CLIP), b = constrain(old, -HT_GATE_CLIP, HT_GATE_CLIP);
-    htGateSum += (uint64_t)(a * a);                      // en çok 1191 x 1191
+    const int32_t a = constrain(in, -clip, clip), b = constrain(old, -clip, clip);
+    htGateSum += (uint64_t)(a * a);                      // en çok 8936 x 8936 (150 mV)
     htGateSum -= (uint64_t)(b * b);
     if (htGateSum >= openAt) {
       if (!open) { open = true; htGateOpens = htGateOpens + 1; }
@@ -144,7 +153,7 @@ static void htStart(uint8_t dir, uint32_t now) {
   hkOvfLogN = 0;
   const bool fromC6 = dir == HT_C6_TO_S3 || dir == HT_LISTEN;
   if (fromC6) audDiagStart(now);
-  if (dir == HT_LISTEN) { htLvSum = 0; htLvN = 0; htLvMax = htLvPeak = htSkips = htDups = 0; htShowMv = htShowPeak = 0; htRenewMs = now; htGateReset(); }
+  if (dir == HT_LISTEN) { rlBegin(); htLvSum = 0; htLvN = 0; htLvMax = htLvPeak = htSkips = htDups = 0; htShowMv = htShowPeak = 0; htRenewMs = now; htGateReset(); }
   if (fromC6) htRx.reset();                  // (ölçer, yön yayımlanmadan önce sıfırlanır: okuma görevi yarım durumu görmesin)
   htDir = dir;
   if (dir == HT_LISTEN) {
@@ -198,13 +207,14 @@ static void htHandle(const lk::Frame& f, uint32_t now) {
         htLvN = 0;
       }
       htGateRun(s, k);
-      if (htPlay) {
+      rlFeed(s, k);                                      // 5.66: kayıt (58_yardimci_telsiz_kayit.ino)
+      if (htPlay && !rlMuted()) {
         const uint32_t q = audioHead - audioTail;
         if (q > HT_Q_HIGH) { k--; htSkips = htSkips + 1; }
         else if (q < HT_Q_LOW) { s[k] = s[k - 1]; k++; htDups = htDups + 1; }
       }
     }
-    if (htPlay) audioPush(s, k);
+    if (htPlay && !(htDir == HT_LISTEN && rlMuted())) audioPush(s, k);
     return;
   }
   if (f.type == lk::T_EVENT && f.msg == lk::RADIO_AUDIO_STATS) {
@@ -242,7 +252,7 @@ static void htService(uint32_t now) {
   if (htDir != HT_IDLE) {
     if (hkState != HK_ONLINE) htStop("link lost");
     else if (htDir == HT_LISTEN) {
-      if (screen != SCR_HELPER_TEST && screen != SCR_RADIO) htStop("stopped");
+      if (screen != SCR_HELPER_TEST && !rdPage(screen)) htStop("stopped");
       else if ((int32_t)(now - htRenewMs) >= (int32_t)HT_RENEW_MS) { htRenewMs = now; htAskC6(2); }
     }
     else if ((int32_t)(now - htEndMs) >= 0) htStop("done");
@@ -263,6 +273,13 @@ static void htService(uint32_t now) {
     if ((int32_t)(now - htNextMs) > 400) htNextMs = now;                               // çok geride: yetişmeye çalışma
   }
   if (screen == SCR_HELPER_TEST && (int32_t)(now - htDrawMs) >= 500) drawHelperTestBody();
+}
+
+// Son çağrıdan beri ölçülen en yüksek düzey (htShowMv, htShowPeak); LISTEN sırasında, sayfa yenilenirken
+static void htLevelTake() {
+  const uint32_t rms = htLvMax, pk = htLvPeak;
+  htLvMax = htLvPeak = 0;
+  if (rms || pk) { htShowMv = rms * 1650 / 32768; htShowPeak = pk; }
 }
 
 static void drawHelperTestBody() {
@@ -296,9 +313,7 @@ static void drawHelperTestBody() {
     snprintf(buf, sizeof(buf), "longest gap %lu ms   buffer low %ld ms", (unsigned long)htRx.gapMaxMs, htRx.levelMin == 0x7FFFFFFF ? 0L : (long)(htRx.levelMin / 16));
     row(3, "", buf, TFT_WHITE);
     if (htDir == HT_LISTEN) {
-      const uint32_t rms = htLvMax, pk = htLvPeak;
-      htLvMax = htLvPeak = 0;
-      if (rms || pk) { htShowMv = rms * 1650 / 32768; htShowPeak = pk; }
+      htLevelTake();
       snprintf(buf, sizeof(buf), "%lu mV   %s   %s %s", (unsigned long)htShowMv, htShowPeak >= 30000 ? tr("TOO LOUD") : htShowMv < 25 ? tr("quiet") : tr("good level"), tr("speaker"), !htPlay ? "off (SOUND is 0)" : htGateOpen ? tr("on") : tr("muted"));
     } else snprintf(buf, sizeof(buf), "tone %lu Hz   peak %lu   speaker %s", (unsigned long)htRx.freq(), (unsigned long)htRx.peak, htPlay ? tr("on") : "off (SOUND is 0)");
     row(4, htDir == HT_LISTEN ? tr("LEVEL") : "", buf, htDir == HT_LISTEN && htShowPeak >= 30000 ? (uint16_t)TFT_YELLOW : (uint16_t)TFT_WHITE);

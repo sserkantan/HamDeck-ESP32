@@ -129,7 +129,7 @@
 #include "src/mesh_crypto.h"              // Meshtastic AES-128/256-CTR PSK crypto
 
 
-#define FW_VERSION "5.65.3"
+#define FW_VERSION "5.68.0"
 
 // ============================================================================
 // [1] KULLANICI AYARLARI
@@ -447,6 +447,7 @@ static volatile bool dxcJob = false, losJob = false;
 // Kutu menülerin simgeleri (78_kutu_menuler.ino çizer; 73_aprs_ag.ino da kullanır)
 enum { TI_WIFI = 0, TI_PIN, TI_CALL, TI_UNITS, TI_TZ, TI_SCREEN, TI_THEME, TI_SOUND, TI_INFO,
        TI_HOME, TI_GEAR, TI_MAIL, TI_WAVE, TI_LIST, TI_CLOUD, TI_SUN, TI_OPEN, TI_VHF, TI_AURORA, TI_ALL, TI_MOON, TI_LINK };
+static volatile bool kwJob = false, kwListJob = false;   // KiwiSDR bağlantısı ve alıcı listesi (85_kiwisdr.ino)
 static volatile bool altJob = false;                    // konum yüksekliği (48_konum.ino)
 static volatile bool vhfJob = false, vhfWxJob = false;   // VHF DX modülü (70_vhfdx.ino)
 static volatile bool siteJob = false;                   // site verisi (81_site.ino)
@@ -4655,6 +4656,14 @@ static void fetchTask(void*) {
       dxcJob = false;
       dxcConnect();
     }
+    if (kwJob) {                                        // KiwiSDR alıcısına bağlan (85_kiwisdr.ino)
+      kwJob = false;
+      kwConnect();
+    }
+    if (kwListJob) {                                    // KiwiSDR alıcı listesi (kendi tamponuna, satır satır)
+      kwListJob = false;
+      kwListRun();
+    }
     if (vhfJob) {
       vhfJob = false;
       vhfConnect();
@@ -5049,7 +5058,7 @@ bool splitScreen = false;             // true: radar + liste aynı anda (800x480
 // 480x480'de o an gösterilen ekran
 enum { SCR_RADAR = 0, SCR_LIST, SCR_MENU, SCR_WIFI_LIST, SCR_KEYBOARD, SCR_WIFI_RESULT, SCR_TOUCH_TEST,
        SCR_SETTINGS, SCR_LOCATION, SCR_DETAIL, SCR_APRS, SCR_STATION, SCR_BEACON, SCR_MESSAGES, SCR_STATIONS, SCR_DMR, SCR_DMR_ACCOUNT, SCR_SAT,
-       SCR_HOME, SCR_COMMON, SCR_RESET, SCR_SYSINFO, SCR_SAT_INFO, SCR_SAT_PASS, SCR_SAT_PICK, SCR_HAM, SCR_HAM_CLOCK, SCR_HAM_BEACONS, SCR_HAM_BAND, SCR_HAM_SEG, SCR_HAM_RPT, SCR_HAM_RPTMAP, SCR_HAM_RPTINFO, SCR_HAM_PROP, SCR_MSG_VIEW, SCR_MSG_QUICK, SCR_MESH, SCR_MESH_MSG, SCR_MESH_NODES, SCR_MESH_NODE, SCR_MESH_MAP, SCR_MESH_FEED, SCR_SLEEP, SCR_SCREEN_LED, SCR_WIFI, SCR_WIFI_NET, SCR_HAM_TOOLS, SCR_HAM_GRID, SCR_HAM_CALC, SCR_HAM_REF, SCR_SAT_DOPPLER, SCR_WEB, SCR_SOUND, SCR_LOG, SCR_LOG_QSO, SCR_HAM_PREFIX, SCR_HAM_MORSE, SCR_HAM_CWRX, SCR_APRS_WX, SCR_SPOTS, SCR_SPOT, SCR_GPS, SCR_HAM_EMG, SCR_HAM_OPEN, SCR_HAM_DTMF, SCR_METAR, SCR_METAR_LIST, SCR_HAM_LOS, SCR_DXC, SCR_DXC_SPOT, SCR_GPS_SKY, SCR_HAM_AURORA, SCR_HAM_SSTV, SCR_SSTV_GAL, SCR_SSTV_VIEW, SCR_SSTV_SEND, SCR_HAM_VHFDX, SCR_APRS_RF, SCR_THEME, SCR_PROP_MENU, SCR_PROP_ALL, SCR_MOON, SCR_PROP_INFO, SCR_SAT_MAP, SCR_RF_LINKS, SCR_APRS_NET, SCR_APRS_FRIENDS, SCR_FORECAST, SCR_APRS_PROX, SCR_IONO, SCR_HAM_OPEN_DET, SCR_AIR_XTRA, SCR_SONDE_TRACK, SCR_HAM_CONTEST, SCR_QUAKE, SCR_DX_MENU, SCR_KEYER, SCR_HELPER, SCR_ACCOUNTS, SCR_HELPER_TEST, SCR_RADIO };
+       SCR_HOME, SCR_COMMON, SCR_RESET, SCR_SYSINFO, SCR_SAT_INFO, SCR_SAT_PASS, SCR_SAT_PICK, SCR_HAM, SCR_HAM_CLOCK, SCR_HAM_BEACONS, SCR_HAM_BAND, SCR_HAM_SEG, SCR_HAM_RPT, SCR_HAM_RPTMAP, SCR_HAM_RPTINFO, SCR_HAM_PROP, SCR_MSG_VIEW, SCR_MSG_QUICK, SCR_MESH, SCR_MESH_MSG, SCR_MESH_NODES, SCR_MESH_NODE, SCR_MESH_MAP, SCR_MESH_FEED, SCR_SLEEP, SCR_SCREEN_LED, SCR_WIFI, SCR_WIFI_NET, SCR_HAM_TOOLS, SCR_HAM_GRID, SCR_HAM_CALC, SCR_HAM_REF, SCR_SAT_DOPPLER, SCR_WEB, SCR_SOUND, SCR_LOG, SCR_LOG_QSO, SCR_HAM_PREFIX, SCR_HAM_MORSE, SCR_HAM_CWRX, SCR_APRS_WX, SCR_SPOTS, SCR_SPOT, SCR_GPS, SCR_HAM_EMG, SCR_HAM_OPEN, SCR_HAM_DTMF, SCR_METAR, SCR_METAR_LIST, SCR_HAM_LOS, SCR_DXC, SCR_DXC_SPOT, SCR_GPS_SKY, SCR_HAM_AURORA, SCR_HAM_SSTV, SCR_SSTV_GAL, SCR_SSTV_VIEW, SCR_SSTV_SEND, SCR_HAM_VHFDX, SCR_APRS_RF, SCR_THEME, SCR_PROP_MENU, SCR_PROP_ALL, SCR_MOON, SCR_PROP_INFO, SCR_SAT_MAP, SCR_RF_LINKS, SCR_APRS_NET, SCR_APRS_FRIENDS, SCR_FORECAST, SCR_APRS_PROX, SCR_IONO, SCR_HAM_OPEN_DET, SCR_AIR_XTRA, SCR_SONDE_TRACK, SCR_HAM_CONTEST, SCR_QUAKE, SCR_DX_MENU, SCR_KEYER, SCR_HELPER, SCR_ACCOUNTS, SCR_HELPER_TEST, SCR_RADIO, SCR_RADIO_LOG, SCR_KIWI_LIST, SCR_KIWI, SCR_RADIO_KEYER, SCR_RADIO_CHANS };
 int screen = SCR_RADAR;
 static uint32_t touchHeldMs = 0;                          // ekrana en son ne zaman, nerede dokunulduğu (basılı tutma)
 static int      touchHeldX = 0, touchHeldY = 0;
@@ -7511,7 +7520,7 @@ static void screenWake() {
 
 static void sleepService(uint32_t now) {
   if (SLEEP_MIN[sleepIdx] == 0 || screen == SCR_SLEEP || splitScreen || wifiSetupActive) return;
-  if (screen == SCR_KEYBOARD || screen == SCR_TOUCH_TEST || screen == SCR_WEB || screen == SCR_HAM_CWRX || screen == SCR_HAM_DTMF || screen == SCR_HAM_SSTV || screen == SCR_APRS_RF || screen == SCR_KEYER || screen == SCR_RADIO || sstvTxOn || sstvTxCountMs) { lastActivityMs = now; return; }      // yazarken / test ederken kapanmaz
+  if (screen == SCR_KEYBOARD || screen == SCR_TOUCH_TEST || screen == SCR_WEB || screen == SCR_HAM_CWRX || screen == SCR_HAM_DTMF || screen == SCR_HAM_SSTV || screen == SCR_APRS_RF || screen == SCR_KEYER || rdPage(screen) || kwLive() || sstvTxOn || sstvTxCountMs) { lastActivityMs = now; return; }      // yazarken / test ederken kapanmaz
   // (lastActivityMs, döngünün başında alınan "now"dan sonra yazılmış olabilir: dokunuşla uyanırken screenWake millis()'i yazar.
   //  İşaretsiz çıkarma o zaman taşar ve ekran uyanır uyanmaz yeniden kapanıyordu.)
   if ((int32_t)(now - lastActivityMs) < 0) return;
@@ -7645,7 +7654,7 @@ static void drawWifiList() {
 // 27 DEL, 28 harf/rakam geçişi, 29 boşluk, 30 CANCEL, 31 OK
 const int KB_KEYS = 32;
 enum { KEY_NONE = 0, KEY_SHIFT = -1, KEY_DEL = -2, KEY_MODE = -3, KEY_CANCEL = -4, KEY_OK = -5 };
-enum { KB_WIFI_PASS = 1, KB_LOC_NAME, KB_LOC_LAT, KB_LOC_LON, KB_CALLSIGN, KB_BCN_COMMENT, KB_BCN_STATUS, KB_MSG_TO, KB_MSG_TEXT, KB_DMR_TG, KB_DMR_ID, KB_DMR_PASS, KB_DMR_MASTER, KB_RPT_NAME, KB_RPT_FREQ, KB_RPT_TONE, KB_QUICK_CALL, KB_QUICK_PREFIX, KB_QUICK_TEXT, KB_MESH_HOST, KB_MESH_USER, KB_MESH_PASS, KB_MESH_ROOT, KB_MESH_CHAN, KB_MESH_TEXT, KB_WIFI_SSID, KB_GRID, KB_CALC_FREQ, KB_CALC_PWR, KB_CALC_SWR, KB_LOG_CALL, KB_LOG_FREQ, KB_LOG_RSTS, KB_LOG_RSTR, KB_LOG_NOTE, KB_LOG_TIME, KB_LOG_FIND, KB_PREFIX, KB_MORSE_TEXT, KB_METAR, KB_DXC_HOST, KB_DXC_WATCH, KB_ADSB_URL, KB_SAT_CATNR, KB_MESH_PORT, KB_MESH_PSK, KB_APRS_SERVER, KB_APRS_PORT, KB_LOC_ALT, KB_SAT_DX, KB_FRIEND, KB_KEYER };   // klavyenin ne için açıldığı
+enum { KB_WIFI_PASS = 1, KB_LOC_NAME, KB_LOC_LAT, KB_LOC_LON, KB_CALLSIGN, KB_BCN_COMMENT, KB_BCN_STATUS, KB_MSG_TO, KB_MSG_TEXT, KB_DMR_TG, KB_DMR_ID, KB_DMR_PASS, KB_DMR_MASTER, KB_RPT_NAME, KB_RPT_FREQ, KB_RPT_TONE, KB_QUICK_CALL, KB_QUICK_PREFIX, KB_QUICK_TEXT, KB_MESH_HOST, KB_MESH_USER, KB_MESH_PASS, KB_MESH_ROOT, KB_MESH_CHAN, KB_MESH_TEXT, KB_WIFI_SSID, KB_GRID, KB_CALC_FREQ, KB_CALC_PWR, KB_CALC_SWR, KB_LOG_CALL, KB_LOG_FREQ, KB_LOG_RSTS, KB_LOG_RSTR, KB_LOG_NOTE, KB_LOG_TIME, KB_LOG_FIND, KB_PREFIX, KB_MORSE_TEXT, KB_METAR, KB_DXC_HOST, KB_DXC_WATCH, KB_ADSB_URL, KB_SAT_CATNR, KB_MESH_PORT, KB_MESH_PSK, KB_APRS_SERVER, KB_APRS_PORT, KB_LOC_ALT, KB_SAT_DX, KB_FRIEND, KB_KEYER, KB_KIWI_FREQ, KB_RADIO_NAME, KB_RADIO_FREQ };   // klavyenin ne için açıldığı
 
 // ---------- WIFI sayfası: kayıtlı ağlar ----------
 const int WN_ROW_Y0 = 128, WN_ROW_H = 64;
@@ -10178,7 +10187,7 @@ static void sstvProcess(const int16_t* s, int n) {
 // Örnekleri 4 ms'lik bölümlere ayırır; her bölüm için 9 frekansta (450-1650 Hz) Goertzel, en güçlüsü ve SNR alınır
 static void micProcess(const int16_t* s, int n) {
   if (rdTxOn) { rdMicFeed(s, n); return; }
-  if (screen == SCR_RADIO) return;                      // yalnızca hız ölçümü için açık
+  if (rdPage(screen)) return;      // yalnızca hız ölçümü için açık
   if (sstvOn) { sstvProcess(s, n); return; }
   if (dtmfOn) { dtmfProcess(s, n); return; }
   if (afskOn) { afskProcess(s, n); return; }
@@ -10604,7 +10613,7 @@ static void sndMessage(bool mesh) {
 
 // Dokunma sesi: 10 ms'lik kısa bir tık
 static void sndKeyClick() {
-  if (!sndClick || sndVol == 0 || sstvTxOn || sstvTxCountMs || (dmrListen && appMode == MODE_DMR) || screen == SCR_HAM_CWRX || sndQuietNow()) return;
+  if (!sndClick || sndVol == 0 || sstvTxOn || sstvTxCountMs || (dmrListen && appMode == MODE_DMR) || screen == SCR_HAM_CWRX || kwLive() || sndQuietNow()) return;
   if (!sndBegin()) return;
   int16_t chunk[160];
   for (int i = 0; i < 160; i++) {
@@ -14993,8 +15002,9 @@ static void drawDxcSpot() {
     lcd.setTextColor(nw >= DXN_NEW_BAND ? dxnColor(nw) : green, TFT_BLACK);
     lcd.drawString(buf, 240, 341);
   }
-  uiButton(SATP_BACK_X, SATB_Y, SATP_BTN_W, SATB_H, tr("LOG QSO"), false);
-  uiButton(SATP_ALARM_X, SATB_Y, SATP_BTN_W, SATB_H, tr("BACK"), false);
+  uiButton(SP3_BACK_X, SATB_Y, SP3_W, SATB_H, tr("LOG QSO"), false);
+  if (s.hz <= 30000000ULL) uiButton(SP3_DOP_X, SATB_Y, SP3_W, SATB_H, tr("LISTEN"), false);     // KiwiSDR ile (85_kiwisdr.ino)
+  uiButton(SP3_ALARM_X, SATB_Y, SP3_W, SATB_H, tr("BACK"), false);
 }
 
 static void dxcSaveSettings() {
@@ -15008,7 +15018,11 @@ static void dxcSaveSettings() {
 
 static void dxcTap(int x, int y) {
   if (screen == SCR_DXC_SPOT) {
-    if (inRect(x, y, SATP_BACK_X, SATB_Y, SATP_BTN_W, SATB_H) && dxcHasCurSpot) {   // deftere yaz (sabit kopyadan)
+    if (inRect(x, y, SP3_DOP_X, SATB_Y, SP3_W, SATB_H) && dxcHasCurSpot && dxcCurSpot.hz <= 30000000ULL) {
+      kwOpenAt((uint32_t)dxcCurSpot.hz, dxcInferQsoMode(dxcCurSpot));
+      return;
+    }
+    if (inRect(x, y, SP3_BACK_X, SATB_Y, SP3_W, SATB_H) && dxcHasCurSpot) {   // deftere yaz (sabit kopyadan)
       const DxSpot& s = dxcCurSpot;
       char err[64] = "", callBuf[12];
       size_t ck = 0;
@@ -18996,7 +19010,7 @@ static void meshKeyboardDone(bool ok) {
 // ---------- Açılış ekranı (HOME) ----------
 // Üçer kutuluk üç sıra.
 const int HOME_COLS = 3, HOME_TILES = 9, HOME_X0 = 13, HOME_W = 146, HOME_DX = 154, HOME_Y0 = 50, HOME_H = 108, HOME_DY = 114;
-enum { HT_RADAR = 0, HT_APRS, HT_DMR, HT_SAT, HT_MESH, HT_HAM, HT_CLOCK, HT_GPS, HT_SETTINGS };
+enum { HT_RADAR = 0, HT_APRS, HT_DMR, HT_SAT, HT_MESH, HT_HAM, HT_CLOCK, HT_RADIO, HT_SETTINGS };
 static int homeTileX(int i) { return HOME_X0 + (i % HOME_COLS) * HOME_DX; }
 static int homeTileY(int i) { return HOME_Y0 + (i / HOME_COLS) * HOME_DY; }
 
@@ -19053,6 +19067,14 @@ static void drawHomeIcon(int item, int cx, int cy, uint16_t c) {
       lcd.drawArc(cx, cy - 13, 9, 8, 120, 240, c);
       lcd.drawArc(cx, cy - 13, 15, 14, 310, 50, c);
       lcd.drawArc(cx, cy - 13, 15, 14, 130, 230, c);
+      break;
+    case 12:                                            // RADIO: el mikrofonu ve ses dalgaları
+      lcd.fillRoundRect(cx - 14, cy - 18, 16, 24, 7, c);
+      for (int k = 0; k < 3; k++) lcd.drawFastHLine(cx - 10, cy - 11 + k * 4, 8, TFT_BLACK);
+      lcd.fillRect(cx - 8, cy + 8, 4, 10, c);
+      lcd.fillRect(cx - 13, cy + 16, 14, 3, c);
+      lcd.drawArc(cx - 4, cy - 7, 13, 12, 310, 50, c);
+      lcd.drawArc(cx - 4, cy - 7, 19, 18, 310, 50, c);
       break;
     default:                                            // ayarlar: dişli
       for (int k = 0; k < 8; k++) {
@@ -19133,8 +19155,8 @@ static void drawHomeCounts() {
 }
 
 static void drawHome() {
-  static const char* const NAMES[HOME_TILES] = {"RADAR", "APRS", "DMR", "SATELLITES", "MESH", "HAM RADIO", "STATION", "", "SETTINGS"};   // 5.49: yedi kutu + sönük SETTINGS; GPS ve hava STATION (saat) sayfasında
-  static const int8_t ICON[HOME_TILES] = {MODE_RADAR, MODE_APRS, MODE_DMR, MODE_SAT, 7, 4, 10, -1, 9};      // 7: mesh, 4: HAM RADIO, 10: saat, 11: GPS, 9: ayarlar
+  static const char* const NAMES[HOME_TILES] = {"RADAR", "APRS", "DMR", "SATELLITES", "MESH", "HAM RADIO", "STATION", "RADIO", "SETTINGS"};   // 5.66: RADIO (C6'daki telsiz); SETTINGS sönük; GPS ve hava STATION (saat) sayfasında
+  static const int8_t ICON[HOME_TILES] = {MODE_RADAR, MODE_APRS, MODE_DMR, MODE_SAT, 7, 4, 10, 12, 9};      // 7: mesh, 4: HAM RADIO, 10: saat, 11: GPS, 12: telsiz, 9: ayarlar
   uiTitle(tr("HOME"));
   for (int i = 0; i < HOME_TILES; i++) {
     const int x = homeTileX(i), y = homeTileY(i);
@@ -19272,7 +19294,7 @@ static void showScreen(int id) {
   if (id == SCR_RADAR) radarCanvasEnsure();
   else radarCanvasFree();                               // 5.58: radar tuvali yalnızca radar ekranında bellekte
   screen = id;
-  const bool quiet = htFlashQuiet();                    // 5.59: bağlantıdan ses akarken flaşa yazma ertelenir (58_yardimci_ses.ino)
+  const bool quiet = htFlashQuiet() || kwLive();                    // 5.59: bağlantıdan ses akarken flaşa yazma ertelenir (58_yardimci_ses.ino)
   if (!quiet && msgNeedsSave()) {                       // mesajlar değişti: ekran zaten yeniden çizilecek, şimdi sakla
     lcd.fillScreen(TFT_BLACK);
     msgSave();
@@ -19290,6 +19312,14 @@ static void showScreen(int id) {
   if (!quiet && meshNodesDirty && meshNodes != nullptr && (id == SCR_SLEEP || meshNodesDue(millis()))) {
     lcd.fillScreen(TFT_BLACK);
     meshNodesSave();
+  }
+  if (rlSaveDue(id)) {                                  // 5.66: telsiz günlüğü, telsiz sayfalarından çıkarken (58_yardimci_telsiz_kayit.ino)
+    lcd.fillScreen(TFT_BLACK);
+    rlSave();
+  }
+  if (kwSaveDue(id)) {                                  // 5.67: KiwiSDR listesi, son frekans (85_kiwisdr.ino)
+    lcd.fillScreen(TFT_BLACK);
+    kwSave();
   }
   if (id == SCR_SLEEP) {                                // uyku: siyah ekran (bekleyen kayıtlar yukarıda yapıldı)
     uiTitledScreen = -1;
@@ -19364,11 +19394,15 @@ static void showScreen(int id) {
   else if (id == SCR_HAM_CONTEST) drawContests();
   else if (id == SCR_QUAKE)      drawQuakes();
   else if (id == SCR_DX_MENU)    drawDxMenu();
-  else if (id == SCR_KEYER)      drawKeyer();
+  else if (id == SCR_KEYER || id == SCR_RADIO_KEYER) drawKeyer();
   else if (id == SCR_HELPER)     drawHelper();
   else if (id == SCR_ACCOUNTS)   drawAccounts();
   else if (id == SCR_HELPER_TEST) drawHelperTest();
   else if (id == SCR_RADIO)      drawRadio();
+  else if (id == SCR_RADIO_LOG)  drawRadioLog();
+  else if (id == SCR_RADIO_CHANS) drawRadioChans();
+  else if (id == SCR_KIWI_LIST)  drawKiwiList();
+  else if (id == SCR_KIWI)       drawKiwi();
   else if (id == SCR_HAM_OPEN_DET) drawOpenDetail();
   else if (id == SCR_AIR_XTRA)   drawAirXtra();
   else if (id == SCR_SONDE_TRACK) drawSondeTrack();
@@ -19557,6 +19591,8 @@ static void kbPress(int k) {
     if (kbPurpose == KB_QUICK_CALL || kbPurpose == KB_QUICK_PREFIX || kbPurpose == KB_QUICK_TEXT) { quickKeyboardDone(ok); return; }
     if (kbPurpose == KB_FRIEND) { friendKeyboardDone(ok); return; }                       // 74_arkadas.ino
     if (kbPurpose == KB_KEYER) { keyerKeyboardDone(ok); return; }                         // 56_keyer.ino
+    if (kbPurpose == KB_RADIO_NAME || kbPurpose == KB_RADIO_FREQ) { radioKeyboardDone(ok); return; }      // 58_yardimci_telsiz.ino
+    if (kbPurpose == KB_KIWI_FREQ) { kwKeyboardDone(ok); return; }                        // 85_kiwisdr.ino
     if ((kbPurpose >= KB_MESH_HOST && kbPurpose <= KB_MESH_CHAN) || kbPurpose == KB_MESH_PORT || kbPurpose == KB_MESH_PSK) { meshKeyboardDone(ok); return; }
     if (kbPurpose == KB_APRS_SERVER || kbPurpose == KB_APRS_PORT) {
       if (ok) {
@@ -19908,6 +19944,7 @@ static void handleTap(int x, int y) {
         if (i == HT_SETTINGS)  showScreen(SCR_COMMON);
         else if (i == HT_HAM)  showScreen(SCR_HAM);
         else if (i == HT_CLOCK) showScreen(SCR_HAM_CLOCK);
+        else if (i == HT_RADIO) showScreen(SCR_RADIO);  // 5.66: C6'daki telsiz (58_yardimci_telsiz.ino)
         else if (i == HT_MESH) setMode(MODE_MESH);
         else if (i <= HT_SAT)  setMode(i);              // (boş kutular bir şey yapmaz)
         break;
@@ -20240,6 +20277,7 @@ static void handleTap(int x, int y) {
       break;
 
     case SCR_KEYER:
+    case SCR_RADIO_KEYER:                                 // aynı sayfa, çıkışı telsiz
       keyerTap(x, y);
       break;
 
@@ -20253,6 +20291,22 @@ static void handleTap(int x, int y) {
 
     case SCR_RADIO:
       radioTap(x, y);                                     // 58_yardimci_telsiz.ino
+      break;
+
+    case SCR_RADIO_LOG:
+      radioLogTap(x, y);                                  // 58_yardimci_telsiz_kayit.ino
+      break;
+
+    case SCR_RADIO_CHANS:
+      radioChansTap(x, y);                                // 58_yardimci_telsiz.ino
+      break;
+
+    case SCR_KIWI_LIST:
+      kiwiListTap(x, y);                                  // 85_kiwisdr.ino
+      break;
+
+    case SCR_KIWI:
+      kiwiTap(x, y);                                      // 85_kiwisdr.ino
       break;
 
     case SCR_HELPER_TEST:
@@ -20700,6 +20754,7 @@ static void memInitAll() {
   memInit_58_yardimci_kart();
   memInit_58_yardimci_ses();
   memInit_58_yardimci_telsiz();
+  memInit_58_yardimci_telsiz_kayit();
   memInit_60_sstv();
   memInit_65_qr();
   memInit_66_planor_balon();
@@ -20852,6 +20907,8 @@ void loop() {
   memFailService();                                     // bellek alınamadıysa kim, kaç bayt istedi
   htService(now);                                       // hat ses sınaması (58_yardimci_ses.ino)
   rdService(now);                                       // telsize gönderme (58_yardimci_telsiz.ino)
+  rlService(now);                                       // telsiz kaydı ve günlüğü (58_yardimci_telsiz_kayit.ino)
+  kwService(now);                                       // KiwiSDR dinleme (85_kiwisdr.ino)
   accService(now);                                      // ACCOUNTS sayfası açıkken durumları yeniler (59_hesaplar.ino)
   cwService(now);
   wxService(now);

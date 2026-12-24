@@ -185,11 +185,11 @@ static void propMenuTap(int x, int y) {
 
 // ---------- DX & LOG (HAM RADIO > DX & LOG) ----------                                sürüm 5.49
 // DX CLUSTER, POTA, LOGBOOK ve PREFIX tek öbek: küme "yeni ülke" için deftere bakar, PREFIX aynı işin başvurusudur.
-const int DXMENU_ITEMS = 4;
+const int DXMENU_ITEMS = 5;
 
 static void drawDxMenu() {
-  static const char* const NAMES[DXMENU_ITEMS] = {"DX CLUSTER", "POTA", "LOGBOOK", "PREFIX"};
-  static const char* const HINT[DXMENU_ITEMS] = {"live DX, RBN, watch", "parks on the air now", "your contacts, ADIF", "callsign to country"};
+  static const char* const NAMES[DXMENU_ITEMS] = {"DX CLUSTER", "POTA", "LOGBOOK", "PREFIX", "KIWISDR"};
+  static const char* const HINT[DXMENU_ITEMS] = {"live DX, RBN, watch", "parks on the air now", "your contacts, ADIF", "callsign to country", "listen to HF online"};
   uiTitle(tr("DX & LOG"));
   for (int i = 0; i < 9; i++) {
     const int x = hamTileX(i), y = hamTileY(i);
@@ -199,7 +199,8 @@ static void drawDxMenu() {
     if (i == 0)      drawHamIcon(9, cx, cy, greenBright);
     else if (i == 1) drawPotaIcon(cx, cy, greenBright);
     else if (i == 2) drawHamIcon(6, cx, cy, greenBright);
-    else             drawToolIcon(5, cx, cy, greenBright);
+    else if (i == 3) drawToolIcon(5, cx, cy, greenBright);
+    else             tileIcon(TI_WAVE, cx, cy, greenBright);
     lcd.setTextDatum(middle_center);
     lcd.setTextSize(2);
     lcd.setTextColor(greenBright, TFT_BLACK);
@@ -218,6 +219,7 @@ static void dxMenuTap(int x, int y) {
     case 1: potaPage = 0; showScreen(SCR_SPOTS); break;
     case 2: qsoPage = 0; showScreen(SCR_LOG); break;
     case 3: showScreen(SCR_HAM_PREFIX); break;
+    case 4: kwOpen(); break;                             // KiwiSDR dinleme (85_kiwisdr.ino)
     default: break;
   }
 }

@@ -2,6 +2,51 @@
 
 Yeni sürümler üstte. Sürüm numarası cihazda HOME ekranının altında (ve HOME > SETTINGS > SYS INFO sayfasında) yazar.
 
+## 5.68.0
+Telsiz sayfasına hafızalı keyer, hoparlör eşiği ve kanal listesi. C6 yazılımı 0.7.0: yükledikten sonra SETTINGS > C6 BOARD > UPDATE C6 gerekir.
+- **RADIO > KEYER:** beş CW metni ve beş ses kaydı doğrudan telsize gider, PTT'ye cihaz basar. Tek dokunuş gönderir, ikinci dokunuş durdurur, ileti bitince PTT bırakılır. En çok 30 saniye; sığmayan ileti hiç gönderilmez, süresi yazar. Bas-konuşta 10 saniye sınırı sürer.
+- TOOLS > KEYER eskisi gibi hoparlörden çalar. Hafızalar ortaktır.
+- **THRESHOLD:** hoparlörün açılma eşiği RADIO sayfasında 2-150 mV arasında ayarlanır (sabit değer 20 mV idi). Sayfa gelen sesin düzeyini ve hoparlörün açık olup olmadığını gösterir. LOG kaydı da bu eşiğe uyar.
+- **Kanal listesi:** kanal yazısına dokununca açılır; dokunarak kanal seçilir, EDIT ile ad ve frekans yazılır. Frekans nottur, telsizi ayarlamaz.
+- RADIO sayfasında satırlar sıkıştırıldı, HOLD TO TALK düğmesi biraz kısaldı, TEST TONE düğmesinin adı TONE oldu.
+- Simülasyon: 2517 denetim geçti (47'si yeni).
+- Gerçek derleme: GitHub Actions'ta geçti (S3 SUB2 / SUB3 ve C6).
+- **Kartta denendi (kullanıcı, 2026-12-24):** hepsi çalışıyor; keyer telsizden gönderdi, kanal listesi çalışıyor, yeniden başlatınca kanal listesi ve günlük geri geliyor.
+
+## 5.67.1
+KiwiSDR: bazı alıcılar bağlandıktan 4-5 saniye sonra bağlantıyı kapatıyordu ("the receiver closed the connection").
+- **Bağlantı komutları artık beklemeden gönderiliyor.** Alıcı, ses hızının onayını beşinci "buradayım" iletisine kadar almazsa kapatıyor. HamDeck onayı, on kilobaytlarca yapılandırmanın arkasından gelen bir iletiden sonra gönderiyordu; hat yavaşsa geç kalıyordu.
+- Yavaş hatta sesin başlaması 30 saniyeye kadar beklenir (hiç veri gelmiyorsa yine 10 saniye).
+- Günlükte bağlantının neden açılmadığı (adres bulunamadı / cevap vermedi), kaç saniye sürdüğü ve ses gelip gelmediği yazar.
+- 5.67.0 kartta denendi (SUB2, 2026-12-24): liste indi (819 alıcı, 325 uygun), ilk alıcı dinlendi, sonraki alıcılarda hata alındı.
+- Simülasyon: 2470 denetim geçti (4'ü yeni), iki koşu birebir aynı. Yeni denetimler 5.67.0 koduyla kalıyor.
+- Gerçek derleme: GitHub Actions'ta geçti (S3 SUB2 / SUB3 ve C6).
+- **Kartta denendi (kullanıcı, 2026-12-24):** KiwiSDR çalışıyor, 5.67.0'da kapanan alıcı dahil.
+
+## 5.67.0
+Dünyadaki herkese açık KiwiSDR alıcılarından internet üzerinden HF dinleme.
+- **HAM RADIO > DX & LOG > KIWISDR:** alıcı listesi, en yakın üstte. Satırda ad, uzaklık, frekans aralığı ve kaç kişinin dinlediği yazar; dolu alıcı sarıdır. Liste hazır bir kaynaktan (rx.linkfanel.net) iner, cihazda saklanır.
+- **Dinleme sayfası:** AM, LSB, USB, CW; frekans (dokununca tuşlarla yazılır), adım, on bant düğmesi, S-metre, ses düzeyi.
+- **DX CLUSTER spotundan dinleme:** 30 MHz'in altındaki spotun ayrıntısında yeni **LISTEN** düğmesi; o frekans, seçeceğiniz alıcıda açılır.
+- Alıcı sahiplerinin yeri azdır: sayfadan çıkınca ya da 30 dakika dokunulmayınca bağlantı kapanır, kopan bağlantı kendiliğinden yeniden kurulmaz. Alıcı doluysa, parola istiyorsa ya da uygulama kabul etmiyorsa sayfada yazar.
+- `*.proxy.kiwisdr.com` alıcıları listede yoktur: KiwiSDR'ın sahibi, izin vermediği uygulamaların adresini 24 saat engelliyor.
+- Çalışırken DMR, telsiz dinleme ve MORSE / DTMF / SSTV ile aynı anda çalışmaz.
+- Simülasyon: 2466 denetim geçti (83'ü yeni), iki koşu birebir aynı. Alıcı ve liste taklittir; gerçek bir KiwiSDR'a bağlanılmadı.
+- Gerçek derleme: GitHub Actions'ta geçti (S3 SUB2 / SUB3 ve C6).
+- **Kartta denendi (2026-12-24):** ilk alıcı çalıştı, sonrakilerde hata; 5.67.1'de düzeldi.
+
+## 5.66.0
+Telsiz ana menüde; gelen konuşmalar kaydediliyor, listeleniyor ve karttan dinlenebiliyor.
+- **RADIO kutusu ana menüde** (boş duran sekizinci yer): kanal, konuşma, dinleme ve kayıtlar orada. C6 bağlantısı, testleri ve güncellemesi SETTINGS > C6 BOARD'da kaldı; oradaki RADIO düğmesi kalktı.
+- **RADIO > LOG:** telsizden gelen her konuşma tarih, saat, kanal ve süreyle bir satır. Son 200 satır saklanır ve cihaz kapanınca kaybolmaz.
+- **Son 10 konuşma dinlenebilir:** satıra dokununca hoparlörden çalar, yeniden dokununca durur. Toplam yer 4 dakika 22 saniye; ses yalnızca bellekte durur, cihaz kapanınca silinir.
+- Kayıt telsiz dinlenirken kendiliğinden yapılır (RADIO, RADIO LOG ya da LISTEN açıkken). Çalarken gelen konuşma duyulmaz ama kaydedilir. Kendi gönderdikleriniz kaydedilmez.
+- 20 mV'den zayıf gelen ses kaydedilmez (LISTEN'deki sessizlik kapısı): telsizin sesini açın.
+- C6 yazılımı değişmedi (0.6.1).
+- Simülasyon: 2383 denetim geçti (39'u yeni), iki koşu birebir aynı.
+- Gerçek derleme: ayrıca yapılmadı; kodu 5.67.0 ile birlikte GitHub Actions'ta derlendi.
+- **Kartta denendi (kullanıcı, 2026-12-24, 5.67.1 ile):** telsiz sayfası, kayıt ve günlük çalışıyor.
+
 ## 5.65.3
 Deneme tonu artık iki sesli.
 - **TEST TONE** 800 ve 1300 Hz arasında 90 ms'de bir gidip gelir ("dilidilidili"): karşı telsizde sabit bir bip ya da ötmeyle karışmaz. C6'ya bağlı değildir, 0.6.0 ile de çalışır.

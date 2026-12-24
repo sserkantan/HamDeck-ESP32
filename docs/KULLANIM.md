@@ -1,6 +1,6 @@
 # Kullanım kılavuzu
 
-HamDeck ESP32 (eski adı EVBoard AirRadar) v5.65.3 için. Cihazdaki yazılar İngilizcedir; bu kılavuzda düğme ve satır adları ekranda göründüğü gibi yazılmıştır.
+HamDeck ESP32 (eski adı EVBoard AirRadar) v5.68.0 için. Cihazdaki yazılar İngilizcedir; bu kılavuzda düğme ve satır adları ekranda göründüğü gibi yazılmıştır.
 
 [Ana sayfa](../README.md) · [English manual](MANUAL.md) · [Sürüm geçmişi](../CHANGELOG.md)
 
@@ -63,11 +63,12 @@ HOME
 │   ├─ REPEATERS
 │   ├─ PROPAGATION: ALL VIEW · HF INDICES [IONOSONDE] · BEACONS · OPENINGS ·
 │   │               VHF DX · AURORA · MOON / EME
-│   ├─ DX & LOG: DX CLUSTER · POTA · LOGBOOK · PREFIX
+│   ├─ DX & LOG: DX CLUSTER · POTA · LOGBOOK · PREFIX · KIWISDR
 │   ├─ ON AIR: [NETS | CONTESTS | SWL]
 │   ├─ TOOLS: GRID · ANTENNA/RF · REFERENCE · MORSE · DTMF · SSTV · KEYER
 │   └─ EMERGENCY: [TR AFAD | IARU / INTL | QUAKES]
 ├─ STATION ....... saat; altta [WEATHER] ve [GPS]
+├─ RADIO ......... C6'ya bağlı telsiz; altta [KEYER] ve [LOG]; kanala dokununca kanal listesi
 └─ SETTINGS: WIFI · LOCATION · ACCOUNTS · UNITS · TIME ZONE · DISPLAY · SOUND · C6 BOARD
              altta [SYS INFO] ve [RESET]
 ```
@@ -105,6 +106,7 @@ HOME'un en alt satırında yıldırım, deprem ya da izlenen balon yazıyorsa sa
 | MESH | Meshtastic ağındaki mesajlar ve düğümler |
 | HAM RADIO | Bant planı, röleler, yayılım (işaret istasyonları dahil), DX CLUSTER / POTA / defter, çevrimler / yarışmalar / kısa dalga yayınları, araçlar, acil durum frekansları ve depremler |
 | STATION | İstasyon saati: UTC ve yerel saat, lokator, gün doğumu ve batımı, gece-gündüz haritası ([HAM RADIO bölümünde](#clock) anlatılır). Sayfanın altındaki WEATHER ve GPS düğmeleri hava tahminini ve [GPS](#9c-gps) sayfasını açar (sürüm 5.49: eski CLOCK ve GPS kutuları) |
+| RADIO | Yardımcı karta (C6) bağlı telsiz: dinleme, konuşma, kanal, gelen konuşmaların kaydı ([anlatımı](#radio-telsizle-konuşma-sürüm-565-c6-060)) |
 | SETTINGS | Bütün modların ortak ayarları |
 
 APRS ve MESH kutularının sağ üst köşesinde okunmamış mesaj sayısı ("2 NEW"), arka planda bağlıyken "ON", acil durum alarmında "SOS" görünür.
@@ -276,14 +278,18 @@ SETTINGS > C6 BOARD > **TEST**. Telsiz daha bağlı değilken iki kart arasında
 
 #### RADIO: telsizle konuşma (sürüm 5.65, C6 0.6.0)
 
-SETTINGS > C6 BOARD > **RADIO**. C6'ya bağlı telsizin kanalını seçer ve kartın mikrofonundan gönderir. Sayfa açıkken telsiz kendiliğinden dinlenir.
+HOME > **RADIO** (sürüm 5.66'ya kadar SETTINGS > C6 BOARD içindeydi). C6'ya bağlı telsizin kanalını seçer ve kartın mikrofonundan gönderir. Sayfa açıkken telsiz kendiliğinden dinlenir.
 
 - **< / >:** kanal 1-16. Yazı sarıysa C6 kanalı henüz onaylamamıştır; o sırada gönderilmez. Telsizin kendi kanal anahtarı 1. konumda kalmalıdır. Cihaz yalnızca kanal numarasını bilir, frekansı telsizin programı belirler.
+- **Kanal yazısına dokunmak** kanal listesini açar (sürüm 5.68, aşağıda).
 - **HOLD TO TALK:** basılı tutarken gönderir, bırakınca keser. Parmak düğmeden kayarsa ya da sayfa değişirse de keser. Tek gönderim en çok 10 saniyedir; süre dolunca `10 s limit reached` yazar, yeniden göndermek için bırakıp tekrar basın.
-- **- / + (MIC LEVEL):** giden sesin düzeyi, 1-10. Karşı taraf sizi zayıf duyuyorsa artırın, bozuk duyuyorsa azaltın.
-- **TEST TONE:** açıkken düğme konuşma yerine 800 ve 1300 Hz arasında gidip gelen bir ton ("dilidilidili") gönderir; düzeyi ayarlamak içindir. Sayfadan çıkınca kapanır.
+- **- / + (THRESHOLD, sürüm 5.68):** hoparlör eşiği, 2-150 mV; hazır değer 20 mV. Gelen ses eşiği geçince hoparlör açılır, eşiğin dörtte üçünün altında yarım saniye kalınca susar. Altındaki yazı o anki düzeyi, çubuktaki sarı çizgi eşiği gösterir. Dip ses duyuluyorsa artırın, zayıf konuşmalar kesiliyorsa azaltın. Kayıt (LOG) da bu eşiğe uyar: eşik dip sesin altındaysa hoparlör ve kayıt hiç kapanmaz.
+- **- / + (MIC LEVEL):** giden sesin düzeyi, 1-10; KEYER'ın düzeyi de budur. Karşı taraf sizi zayıf duyuyorsa artırın, bozuk duyuyorsa azaltın.
+- **TONE** (5.67'ye kadar TEST TONE): açıkken düğme konuşma yerine 800 ve 1300 Hz arasında gidip gelen bir ton ("dilidilidili") gönderir; düzeyi ayarlamak içindir. Sayfadan çıkınca kapanır.
 - Bırakınca üst satır neyin gittiğini yazar: deneme tonu ya da mikrofon ve mikrofonun en yüksek düzeyi.
 - **LISTEN:** kendiliğinden dinlemeyi açar / kapatır.
+- **KEYER:** hafızalı keyer'i doğrudan telsizden gönderir (sürüm 5.68, aşağıda).
+- **LOG:** gelen konuşmaların listesi (aşağıda).
 - C6'nın LED'i gönderirken kırmızı yanar.
 
 Verici, ses yarım saniye kesilirse ya da ekran kartı 2 saniye susarsa C6 tarafından bırakılır. 74HC595'in OE ucu ile 3V3 arasındaki 10 kΩ direnç şarttır: C6 açılırken ve yeniden başlarken vericiyi o kapalı tutar.
@@ -293,7 +299,38 @@ Verici, ses yarım saniye kesilirse ya da ekran kartı 2 saniye susarsa C6 taraf
 <table><tr>
 <td align="center"><img src="img/manual/radio.png" width="240" alt="Telsiz sayfası"><br>RADIO</td>
 <td align="center"><img src="img/manual/radio-tx.png" width="240" alt="Gönderirken"><br>Gönderirken</td>
+<td align="center"><img src="img/manual/radio-log.png" width="240" alt="Telsiz kaydı"><br>RADIO LOG</td>
+</tr><tr>
+<td align="center"><img src="img/manual/radio-channels.png" width="240" alt="Kanal listesi"><br>RADIO CHANNELS</td>
+<td align="center"><img src="img/manual/radio-keyer.png" width="240" alt="Telsiz keyer"><br>RADIO KEYER</td>
 </tr></table>
+
+#### RADIO CHANNELS: kanal listesi (sürüm 5.68)
+
+HOME > RADIO > kanal yazısı. On altı kanal, iki sayfa. Satıra dokununca o kanal seçilir ve RADIO sayfasına dönülür. **EDIT** önce adı (en çok 14 karakter), sonra frekansı (MHz) sorar; boş bırakılan alan silinir. Yazılanlar cihazda saklanır ve RADIO sayfasında görünür.
+
+> Frekans yalnızca sizin notunuzdur. Cihaz telsizin kanal anahtarını çevirir; kanalın gerçek frekansı telsizde programlıdır.
+
+#### RADIO KEYER: hafızalı keyer telsizden (sürüm 5.68, C6 0.7.0)
+
+HOME > RADIO > **KEYER**. TOOLS > KEYER ile aynı beş CW metni ve beş ses kaydı; birinde yaptığınız değişiklik ötekinde de görünür. Fark çıkıştadır: ses hoparlöre değil, C6 üzerinden doğrudan telsize gider ve PTT'ye cihaz basar.
+
+- **Bir hafızaya dokunmak yayını başlatır** (basılı tutmak gerekmez). İleti bitince PTT kendiliğinden bırakılır. Yeniden dokunmak, BACK ya da başka bir sayfaya geçmek hemen durdurur.
+- Tek gönderim en çok **30 saniyedir**; sınırı C6 da uygular. Sığmayan ileti hiç gönderilmez, süresi ekranda yazar: metni kısaltın ya da WPM'i artırın.
+- CW, FM'de ses tonu olarak gider. PTT'den sonra 0,3 saniye beklenir ki karşı telsizin susturucusu açılsın.
+- Bitince telsiz aynı sayfada dinlenir. SOUND kapalı olsa da gönderir.
+- C6 yazılımı 0.7.0'dan eskiyse göndermez: SETTINGS > C6 BOARD > UPDATE C6.
+
+#### RADIO LOG: gelen konuşmaların kaydı (sürüm 5.66)
+
+HOME > RADIO > **LOG**. Telsizden gelen her konuşma bir satırdır: başladığı tarih ve saat, kanal, süre. En yenisi üsttedir.
+
+- **Kayıt kendiliğinden yapılır**, telsiz dinlenirken: RADIO, RADIO LOG ya da C6 BOARD > TEST > LISTEN açıkken. Başka sayfadayken dinlenmez ve kaydedilmez.
+- **Dinlemek için satıra dokunun**, durdurmak için yeniden dokunun. Sağında üçgen olan satırların sesi durur: son 10 konuşma. Yer toplam 4 dakika 22 saniyedir; konuşmalar uzunsa daha azı kalır.
+- Kayıt çalarken gelen yeni konuşma duyulmaz ama kaydedilir.
+- Konuşma, 2,5 saniye ses gelmeyince bitmiş sayılır; daha kısa aralarla konuşanlar aynı satırda kalır. 0,3 saniyeden kısa sesler (tık, mandal) yazılmaz. 2 dakikayı aşan konuşma yeni satırla sürer.
+- **Ses cihaz kapanınca silinir.** Günlük satırları (son 200) kalır; telsiz sayfalarından çıkınca, sayfa hep açıksa 10 dakikada bir saklanır.
+- Kendi gönderdikleriniz kaydedilmez. Kayıtlar cihazdan dışarı gönderilmez.
 
 #### C6'yı ekran kartı üzerinden güncelleme (sürüm 5.54)
 
@@ -768,7 +805,7 @@ Meshtastic düğümlerinin MQTT sunucusuna aktardığı trafiği gösterir ve ay
 
 ## 9. HAM RADIO
 
-HOME > HAM RADIO. Yedi kutu (sürüm 5.49): BAND PLAN, REPEATERS, PROPAGATION, DX & LOG (DX CLUSTER, POTA, LOGBOOK, PREFIX), ON AIR (çevrimler, yarışmalar, kısa dalga yayınları), TOOLS ve EMERGENCY (frekanslar ve depremler). Bir yarışma ya da çevrim sürerken ON AIR kutusu, son bir saatte deprem uyarısı olduysa EMERGENCY kutusu sarı yanar. İstasyon saati HOME ekranındaki STATION kutusundadır. Aşağıdaki başlıklar sayfaları anlatır; her sayfanın yeri [menü ağacındadır](#menü-ağacı-sürüm-549).
+HOME > HAM RADIO. Yedi kutu (sürüm 5.49): BAND PLAN, REPEATERS, PROPAGATION, DX & LOG (DX CLUSTER, POTA, LOGBOOK, PREFIX, KIWISDR), ON AIR (çevrimler, yarışmalar, kısa dalga yayınları), TOOLS ve EMERGENCY (frekanslar ve depremler). Bir yarışma ya da çevrim sürerken ON AIR kutusu, son bir saatte deprem uyarısı olduysa EMERGENCY kutusu sarı yanar. İstasyon saati HOME ekranındaki STATION kutusundadır. Aşağıdaki başlıklar sayfaları anlatır; her sayfanın yeri [menü ağacındadır](#menü-ağacı-sürüm-549).
 
 <table><tr>
 <td align="center"><img src="img/manual/ham-menu.png" width="240" alt="HAM RADIO menüsü"><br>HAM RADIO</td>
@@ -1068,7 +1105,7 @@ PROPAGATION kutusu önce kutulu bir seçim sayfası açar: **ALL VIEW** (hepsini
 
 HAM RADIO > TOOLS > **KEYER**. Sık tekrarlanan çağrıları (POTA, yarışma, CQ) tek dokunuşla gönderir: beş **CW** metni ve beş **ses** kaydı. Fikir TA3OPS'un ESP32-S3 hafızalı keyer'inden alındı.
 
-> **Bu sürümde çıkış yalnızca hoparlör / ses çıkışıdır; telsiz VOX ile gönderir.** Cihaz telsizi anahtarlamaz ve PTT'ye basmaz: CW, telsizin CW moduna değil, ses tonu olarak gider (SSB ya da FM'de). Anahtar (KEY) ve PTT hattı ile maniple girişi yardımcı kartla (ESP32-C6) gelecek.
+> **Bu sayfanın çıkışı hoparlör / ses çıkışıdır** (yardımcı karttaki telsizden göndermek için HOME > RADIO > KEYER); telsiz VOX ile gönderir. Cihaz telsizi anahtarlamaz ve PTT'ye basmaz: CW, telsizin CW moduna değil, ses tonu olarak gider (SSB ya da FM'de). Anahtar (KEY) ve PTT hattı ile maniple girişi yardımcı kartla (ESP32-C6) gelecek.
 
 - **CW sekmesi:** bir hafızaya (M1 - M5) dokununca metin Mors olarak çalınır. Gönderirken herhangi bir hafızaya dokunmak durdurur. **WPM -** / **WPM +** hızı 5 - 40 arasında değiştirir; ton MORSE sayfasındaki tondur.
 - **EDIT** metni klavyeyle değiştirir (en çok 60 karakter): harf, rakam, `/ ? . , =` ve köşeli parantezle prosign (`[AR]`, `[SK]`, `[KN]`, `[BK]`; harfler arasına boşluk konmadan gönderilir). Metni boş bırakırsanız hazır metin geri gelir.
@@ -1184,13 +1221,35 @@ HOME > HAM RADIO > DX & LOG > DX CLUSTER. Bir DX kümesinden canlı spotlar: kim
   - Ülke, cihazdaki önek tablosundan bulunur (HAM RADIO > DX & LOG > PREFIX ile aynı tablo, LOGBOOK > STATS'taki "countries" ile aynı sayım). Bu, DXCC listesinin tamamı değildir: tabloda ayrı satırı olmayan bölgeler bağlı oldukları ülkeyle sayılır, özel çağrı işaretlerinde yanılabilir. Onay (QSL, LoTW) durumu bilinmez. İnternetten bir şey sorulmaz, hesap istenmez.
 - **BANDS:** bant süzgeci (2200 m … 6 m, 2 m, 70 cm). **MODES:** CW / PHONE / DIGI. Mod önce yorumdaki sözcükten (FT8, CW, SSB, FM, DMR…), yoksa bant planındaki bölümden anlaşılır.
 - Satırın solundaki renk, frekansın bant planındaki bölümüdür (BAND PLAN ile aynı renkler). Frekanslar kHz, saatler UTC.
-- **Satıra dokunmak:** ayrıntı. Ülke (önek tablosundan), frekans, bant ve mod, bant planı bölümü, yorum, spotu gönderen ve ülkesi, kaç kez duyulduğu. Altta deftere göre durum: `NEW COUNTRY`, `NEW BAND`, ya da ülkenin / istasyonun defterde zaten olduğu. **LOG QSO** seçili spotun anlık kopyasını deftere yazar (yeni spotlar akarken yanlış istasyon yazılmaz).
+- **Satıra dokunmak:** ayrıntı. Ülke (önek tablosundan), frekans, bant ve mod, bant planı bölümü, yorum, spotu gönderen ve ülkesi, kaç kez duyulduğu. Altta deftere göre durum: `NEW COUNTRY`, `NEW BAND`, ya da ülkenin / istasyonun defterde zaten olduğu. **LOG QSO** seçili spotun anlık kopyasını deftere yazar (yeni spotlar akarken yanlış istasyon yazılmaz). 30 MHz'in altında **LISTEN**, frekansı bir [KiwiSDR alıcısında](#kiwisdr) açar (sürüm 5.67).
 - Bağlantı yalnızca bu sayfalar açıkken durur. Kopar ya da kurulamazsa 30 saniye sonra yeniden denenir.
 
 <table><tr>
 <td align="center"><img src="img/manual/dxc-list.png" width="240" alt="DX CLUSTER"><br>Spot listesi: WATCH (sarı), NEW (eflatun), NEW BAND (mavi)</td>
 <td align="center"><img src="img/manual/dxc-spot.png" width="240" alt="Spot ayrıntısı"><br>Ayrıntı: yeni ülke</td>
 <td align="center"><img src="img/manual/dxc-new-only.png" width="240" alt="NEW süzgeci"><br>NEW süzgeci açık</td>
+</tr></table>
+
+### KIWISDR
+
+HOME > HAM RADIO > DX & LOG > **KIWISDR** (sürüm 5.67). Dünyadaki gönüllülerin internete açtığı KiwiSDR alıcılarından kısa dalgayı (10 kHz - 30 MHz) dinlersiniz. Anten ve telsiz gerekmez; WiFi gerekir.
+
+1. Liste ilk açılışta iner, sonra cihazda saklanır (24 saatten eskiyse sayfa açılınca yenilenir). En yakın alıcı üsttedir. Satırda ad, uzaklık, frekans aralığı ve dinleyen sayısı yazar; yeri kalmamış alıcı **sarıdır**. Uzaklık, SETTINGS > LOCATION'daki konumunuza göredir.
+2. Bir alıcıya dokunun: bağlanır ve birkaç saniye içinde ses gelir.
+3. **AM / LSB / USB / CW** modu, **-** ve **+** frekansı, **STEP** adımı değiştirir. Bant düğmeleri o bantta alışılmış bir konuşma ya da CW frekansına gider. Frekansın üstüne dokununca tuşlar açılır: `7100` (kHz) ya da `7.1` (MHz) yazılabilir.
+4. **STOP** bağlantıyı kapatır, **PLAY** yeniden açar. **VOLUME** ses düzeyini değiştirir.
+
+- **DX CLUSTER'dan:** 30 MHz'in altındaki bir spotun ayrıntısında **LISTEN**'a dokunun, sonra alıcıyı seçin; spotun frekansı ve modu hazır gelir. İstasyonu duymak için ona yakın bir alıcı seçmek gerekebilir.
+- **Bağlantı gerekmedikçe açık kalmaz.** Alıcıların çoğunda 4 ya da 8 kişilik yer vardır. Sayfadan çıkınca ya da 30 dakika ekrana dokunulmayınca kapanır; alıcının kendi süre sınırı varsa sayfada yazar. Kopan bağlantı kendiliğinden yeniden kurulmaz.
+- Listede yalnızca doğrudan adresi olan ve uygulamalara yer ayıran alıcılar vardır. `*.proxy.kiwisdr.com` alıcıları gösterilmez: KiwiSDR'ın sahibi, izin vermediği uygulamaların adresini 24 saat engelliyor.
+- "the receiver is full": yer yok, başka bir alıcı seçin. "the receiver does not accept apps now": sahibi uygulamalara izin vermiyor. "needs a password": alıcı herkese açık değil.
+- Bağlandığınız alıcının sahibi IP adresinizi ve "HamDeck" adını görür; çağrı işaretiniz ve konumunuz gönderilmez.
+- DMR, telsiz dinleme (LISTEN), MORSE / DTMF / SSTV çözücüleri ile aynı anda çalışmaz; ses açıkken tuş sesi çıkmaz.
+- UPDATE saatte bir kez listeyi yeniden indirir (hata olursa 10 dakika sonra).
+
+<table><tr>
+<td align="center"><img src="img/manual/kiwi-list.png" width="240" alt="KIWISDR alıcı listesi"><br>Alıcı listesi (örnek adlar)</td>
+<td align="center"><img src="img/manual/kiwi-listen.png" width="240" alt="KIWISDR dinleme"><br>Dinleme</td>
 </tr></table>
 
 ## 9b. POTA

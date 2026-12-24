@@ -208,7 +208,7 @@ koruma diyodu (BAT85 / 1N4148).
     gecikmeleri yol gösterir: açılma 10 ms, kapanma 2 s. PTT basıldıktan sonra sese başlamadan ve sesten
     sonra PTT bırakılmadan önce bekleme ayarlanabilir olmalı (ESPRI: 500 ms / 500 ms; APRS'te TXDELAY).
 
-### 5.2 Hafızalı keyer (plan, 2026-12-17)
+### 5.2 Hafızalı keyer (plan, 2026-12-17; (a) 5.68.0 / C6 0.7.0 ile yapıldı ve kartta denendi)
 
 S3 tarafı 5.50.0'da yazıldı (`56_keyer.ino`): beş CW metni, beş ses kaydı, çıkış şimdilik hoparlör. C6 gelince
 çıkış buraya döner. İki ayrı durum var:
@@ -239,10 +239,11 @@ bırakılır). Kullanıcının elinde şu an HF telsiz yok; önce (a) yapılacak
 
 ### 5.3 Kanal, PTT ve giden ses (5.65.0 / C6 0.6.0; TYT-5000)
 
-C6 `FEAT_RADIO_TX` (özellik biti 3) ile duyurur. Kartta denenmedi.
+C6 `FEAT_RADIO_TX` (özellik biti 3) ile duyurur. Kartta denendi: kanal ve bas-konuş çalışıyor, mikrofon sesinde parazit var (yeni devre kartını bekliyor).
 
 - **KANAL (0x17, istek):** alan 1 = kanal 1-16. Yanıt: alan 1 = 0 tamam / 1 sınır dışı / 2 gönderme sürüyor, alan 2 = şimdiki kanal. S3 her tanışmadan sonra kanalı yeniden yollar.
 - **Gönderme:** ayrı PTT isteği yok; 0x31 parçasındaki PTT bayrağı (alan 3) 1 ise verici basılır. İlk 50 ms sessizdir, C6 80 ms biriktirip çalar. Bırakma: PCM'siz, bayrağı 0 olan parça (üç kez); C6 kuyrukta kalan sesi çalıp vericiyi bırakır.
+- **Hafızalı keyer (C6 0.7.0, `FEAT_RADIO_KEYER`, özellik biti 4):** aynı akış, PTT bayrağı 2. Süre sınırı 30 s olur (`RADIO_KEYER_TOT_MS`); gönderim sırasında bayrağı 1 olan tek bir parça bile gelirse sınır 10 s'ye iner, geri çıkmaz.
 - **DURUM (0x20, olay):** değişince ve gönderirken 250 ms'de bir: 1 PTT, 2 kalan ms, 3 kanal, 4 bitiş nedeni (0 bırakıldı, 1 süre doldu, 2 ses kesildi, 3 bağlantı, 4 güncelleme).
 - Süre dolduktan sonra S3 bayrağı bırakmadan ya da 500 ms susmadan verici yeniden basılmaz.
 - **Uçlar:** 74HC595 SER GPIO19, SRCLK GPIO20, RCLK GPIO21, OE GPIO11 (3V3'e 10 kΩ şart), Q0-Q3 kanal (Gray), Q4 PTT; her çıkış bir PC817. 595 beslemesi 3V3.
@@ -254,7 +255,7 @@ Bunlar projenin değişmez kurallarının C6 tarafındaki karşılığıdır; **
 
 - S3'ten 2 saniye "buradayım" gelmezse C6 **göndermeyi keser** (ekran donsa bile verici açık kalmaz).
 - Giden ses akışı 500 ms kesilirse C6 PTT'yi bırakır.
-- Gönderme süre sınırı (TOT) C6'dadır; **10 s** (kullanıcı kararı, 2026-12-23; `RADIO_TOT_MS`). Aynı anda yalnızca bir kaynak (ekran, web, ağ) gönderebilir.
+- Gönderme süre sınırı (TOT) C6'dadır; **10 s** (kullanıcı kararı, 2026-12-23; `RADIO_TOT_MS`); hafızalı keyer'de **30 s** (kullanıcı kararı, 2026-12-24; `RADIO_KEYER_TOT_MS`). Aynı anda yalnızca bir kaynak (ekran, web, ağ) gönderebilir.
 - Frekans sınırı (SA868S: 430 – 440 MHz; Türkiye band planı) C6'da da denetlenir; sınır dışı istek reddedilir.
 - Denetim sinyalin **kapladığı aralıkla** yapılır (merkez ± yarım bant genişliği; FM 12,5 / 25 kHz), yalnızca merkez frekansla değil; aralığın tamamı lisans sınıfına açık bölümde olmalı (bölüm 12.6).
 - Güncelleme sırasında telsiz kapalıdır.

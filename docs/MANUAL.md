@@ -1,6 +1,6 @@
 # User manual
 
-For HamDeck ESP32 (formerly EVBoard AirRadar) v5.65.3. Button and row names are written as they appear on the screen.
+For HamDeck ESP32 (formerly EVBoard AirRadar) v5.68.0. Button and row names are written as they appear on the screen.
 
 [Home](../README.en.md) · [Türkçe kılavuz](KULLANIM.md) · [Changelog](../CHANGELOG.md)
 
@@ -63,11 +63,12 @@ HOME
 │   ├─ REPEATERS
 │   ├─ PROPAGATION: ALL VIEW · HF INDICES [IONOSONDE] · BEACONS · OPENINGS ·
 │   │               VHF DX · AURORA · MOON / EME
-│   ├─ DX & LOG: DX CLUSTER · POTA · LOGBOOK · PREFIX
+│   ├─ DX & LOG: DX CLUSTER · POTA · LOGBOOK · PREFIX · KIWISDR
 │   ├─ ON AIR: [NETS | CONTESTS | SWL]
 │   ├─ TOOLS: GRID · ANTENNA/RF · REFERENCE · MORSE · DTMF · SSTV · KEYER
 │   └─ EMERGENCY: [TR AFAD | IARU / INTL | QUAKES]
 ├─ STATION ....... the clock; [WEATHER] and [GPS] at the bottom
+├─ RADIO ......... the radio connected to the C6; at the bottom [KEYER] and [LOG]; tap the channel for the channel list
 └─ SETTINGS: WIFI · LOCATION · ACCOUNTS · UNITS · TIME ZONE · DISPLAY · SOUND · C6 BOARD
              [SYS INFO] and [RESET] at the bottom
 ```
@@ -105,6 +106,7 @@ When the bottom line of HOME reports a thunderstorm, an earthquake or the tracke
 | MESH | Messages and nodes on the Meshtastic network |
 | HAM RADIO | Band plan, repeaters, propagation (with the beacons), DX CLUSTER / POTA / logbook, nets / contests / shortwave broadcasts, tools, emergency frequencies and earthquakes |
 | STATION | Station clock: UTC and local time, locator, sunrise and sunset, day/night map (described in the [HAM RADIO section](#clock)). The WEATHER and GPS buttons at the bottom open the forecast and the [GPS](#9c-gps) page (version 5.49: the former CLOCK and GPS tiles) |
+| RADIO | The radio connected to the helper board (C6): listening, talking, channel, recordings of what was received ([described here](#radio-talking-through-the-radio-version-565-c6-060)) |
 | SETTINGS | Settings shared by all modes |
 
 The top right corner of the APRS and MESH tiles shows the number of unread messages ("2 NEW"), "ON" while connected in the background, or "SOS" during an emergency alarm.
@@ -276,14 +278,18 @@ SETTINGS > C6 BOARD > **TEST**. Measures the audio path between the two boards b
 
 #### RADIO: talking through the radio (version 5.65, C6 0.6.0)
 
-SETTINGS > C6 BOARD > **RADIO**. Selects the channel of the radio connected to the C6 and transmits from the microphone of the board. While the page is open the radio is heard by itself.
+HOME > **RADIO** (inside SETTINGS > C6 BOARD until version 5.66). Selects the channel of the radio connected to the C6 and transmits from the microphone of the board. While the page is open the radio is heard by itself.
 
 - **< / >:** channel 1-16. Yellow text means that the C6 has not confirmed the channel yet; nothing is transmitted then. The channel knob of the radio must stay at position 1. The device knows only the channel number; the frequency is what the radio is programmed with.
+- **Tapping the channel text** opens the channel list (version 5.68, below).
 - **HOLD TO TALK:** transmits while held, stops when released. It also stops if the finger slides off or the page changes. One transmission lasts 10 seconds at most; then the page says `10 s limit reached`: release and press again.
-- **- / + (MIC LEVEL):** level of the outgoing audio, 1-10. Raise it if the other side hears you weakly, lower it if you sound distorted.
-- **TEST TONE:** when on, the button sends a tone that warbles between 800 and 1300 Hz instead of speech, for setting the level. Leaving the page switches it off.
+- **- / + (THRESHOLD, version 5.68):** speaker threshold, 2-150 mV; 20 mV by default. The speaker opens when the received audio exceeds it and closes after half a second below three quarters of it. The text under it shows the present level, the yellow mark on the bar the threshold. Raise it if you hear background noise, lower it if weak speech is cut. Recording (LOG) follows the same threshold: set below the background noise, the speaker and the recording never close.
+- **- / + (MIC LEVEL):** level of the outgoing audio, 1-10; the KEYER uses it too. Raise it if the other side hears you weakly, lower it if you sound distorted.
+- **TONE** (TEST TONE until 5.67): when on, the button sends a tone that warbles between 800 and 1300 Hz instead of speech, for setting the level. Leaving the page switches it off.
 - After release the top line says what was sent: the test tone, or the microphone and its loudest level.
 - **LISTEN:** turns the automatic listening on or off.
+- **KEYER:** sends the memory keyer straight through the radio (version 5.68, below).
+- **LOG:** the list of received conversations (below).
 - The LED of the C6 is red while transmitting.
 
 The C6 releases the transmitter if the audio stops for half a second or the display board is silent for 2 seconds. The 10 kΩ resistor between the OE pin of the 74HC595 and 3V3 is required: it keeps the transmitter off while the C6 starts or restarts.
@@ -293,7 +299,38 @@ The C6 releases the transmitter if the audio stops for half a second or the disp
 <table><tr>
 <td align="center"><img src="img/manual/radio.png" width="240" alt="Radio page"><br>RADIO</td>
 <td align="center"><img src="img/manual/radio-tx.png" width="240" alt="Transmitting"><br>Transmitting</td>
+<td align="center"><img src="img/manual/radio-log.png" width="240" alt="Radio log"><br>RADIO LOG</td>
+</tr><tr>
+<td align="center"><img src="img/manual/radio-channels.png" width="240" alt="Channel list"><br>RADIO CHANNELS</td>
+<td align="center"><img src="img/manual/radio-keyer.png" width="240" alt="Radio keyer"><br>RADIO KEYER</td>
 </tr></table>
+
+#### RADIO CHANNELS: the channel list (version 5.68)
+
+HOME > RADIO > the channel text. Sixteen channels on two pages. A tap on a row selects that channel and returns to RADIO. **EDIT** asks for the name (14 characters at most), then for the frequency (MHz); a field left empty is cleared. The entries are stored on the device and shown on the RADIO page.
+
+> The frequency is only your note. The device turns the channel switch of the radio; the real frequency of a channel is programmed in the radio.
+
+#### RADIO KEYER: the memory keyer through the radio (version 5.68, C6 0.7.0)
+
+HOME > RADIO > **KEYER**. The same five CW texts and five voice recordings as TOOLS > KEYER; a change made in one shows in the other. The difference is the output: the sound goes through the C6 straight into the radio, not to the speaker, and the device presses the PTT.
+
+- **A tap on a memory starts the transmission** (no need to hold). The PTT is released by itself when the message ends. Another tap, BACK or opening another page stops it at once.
+- One transmission lasts **30 seconds** at most; the C6 enforces the limit too. A message that does not fit is not sent at all and its length is shown: shorten the text or raise the WPM.
+- On FM, CW is sent as an audio tone. The sound starts 0.3 s after the PTT so that the squelch of the other radio can open.
+- Afterwards the radio is heard on the same page. It also sends when SOUND is off.
+- It does not send with a C6 firmware older than 0.7.0: SETTINGS > C6 BOARD > UPDATE C6.
+
+#### RADIO LOG: received conversations (version 5.66)
+
+HOME > RADIO > **LOG**. Every conversation received by the radio is one row: date and time of its start, channel, duration. The newest is on top.
+
+- **Recording is automatic** while the radio is being listened to: with RADIO, RADIO LOG or C6 BOARD > TEST > LISTEN open. On other pages nothing is heard or recorded.
+- **Tap a row to play it**, tap again to stop. Rows with a triangle still have their sound: the last 10 conversations. There is room for 4 minutes 22 seconds in total; fewer remain if they are long.
+- A new conversation that arrives during playback is not heard, but it is recorded.
+- A conversation ends after 2.5 seconds without sound; people who answer faster stay in the same row. Sounds shorter than 0.3 seconds (clicks) are not listed. A conversation longer than 2 minutes continues in a new row.
+- **The sound is lost when the device is switched off.** The rows (last 200) stay; they are stored when you leave the radio pages, or every 10 minutes if a page stays open.
+- Your own transmissions are not recorded. Recordings are not sent anywhere.
 
 #### Updating the C6 through the display board (version 5.54)
 
@@ -769,7 +806,7 @@ Shows the traffic that Meshtastic nodes forward to an MQTT server and sends mess
 
 ## 9. HAM RADIO
 
-HOME > HAM RADIO. Seven tiles (version 5.49): BAND PLAN, REPEATERS, PROPAGATION, DX & LOG (DX CLUSTER, POTA, LOGBOOK, PREFIX), ON AIR (nets, contests, shortwave broadcasts), TOOLS and EMERGENCY (frequencies and earthquakes). The ON AIR tile is yellow while a contest or a net is running, the EMERGENCY tile for an hour after an earthquake alert. The station clock is the STATION tile on the HOME screen. The headings below describe the pages; where each one lives is in the [menu tree](#menu-tree-version-549).
+HOME > HAM RADIO. Seven tiles (version 5.49): BAND PLAN, REPEATERS, PROPAGATION, DX & LOG (DX CLUSTER, POTA, LOGBOOK, PREFIX, KIWISDR), ON AIR (nets, contests, shortwave broadcasts), TOOLS and EMERGENCY (frequencies and earthquakes). The ON AIR tile is yellow while a contest or a net is running, the EMERGENCY tile for an hour after an earthquake alert. The station clock is the STATION tile on the HOME screen. The headings below describe the pages; where each one lives is in the [menu tree](#menu-tree-version-549).
 
 <table><tr>
 <td align="center"><img src="img/manual/ham-menu.png" width="240" alt="HAM RADIO menu"><br>HAM RADIO</td>
@@ -1185,13 +1222,35 @@ HOME > HAM RADIO > DX & LOG > DX CLUSTER. Live spots from a DX cluster: who, on 
   - The country comes from the prefix table on the device (the same table as HAM RADIO > DX & LOG > PREFIX, the same count as "countries" in LOGBOOK > STATS). It is not the full DXCC list: regions without a row of their own count with their parent country, and special callsigns can be wrong. Confirmations (QSL, LoTW) are not known. Nothing is asked over the internet and no account is needed.
 - **BANDS:** band filter (2200 m … 6 m, 2 m, 70 cm). **MODES:** CW / PHONE / DIGI. The mode comes from a word in the comment (FT8, CW, SSB, FM, DMR…), otherwise from the band plan segment.
 - The colour at the left of a row is the frequency's band plan segment (same colours as BAND PLAN). Frequencies in kHz, times in UTC.
-- **Tapping a row:** details. Country (from the prefix table), frequency, band and mode, band plan segment, comment, the spotter and their country, how many times it was heard. At the bottom the state against your logbook: `NEW COUNTRY`, `NEW BAND`, or that the country / the station is already in it. **LOG QSO** logs a snapshot of the selected spot into the logbook (unaffected by new incoming spots).
+- **Tapping a row:** details. Country (from the prefix table), frequency, band and mode, band plan segment, comment, the spotter and their country, how many times it was heard. At the bottom the state against your logbook: `NEW COUNTRY`, `NEW BAND`, or that the country / the station is already in it. **LOG QSO** logs a snapshot of the selected spot into the logbook (unaffected by new incoming spots). Below 30 MHz **LISTEN** opens the frequency on a [KiwiSDR receiver](#kiwisdr) (version 5.67).
 - The connection is open only while these pages are shown. If it drops or fails, it is retried after 30 seconds.
 
 <table><tr>
 <td align="center"><img src="img/manual/dxc-list.png" width="240" alt="DX CLUSTER"><br>Spot list: WATCH (yellow), NEW (magenta), NEW BAND (blue)</td>
 <td align="center"><img src="img/manual/dxc-spot.png" width="240" alt="Spot details"><br>Details: new country</td>
 <td align="center"><img src="img/manual/dxc-new-only.png" width="240" alt="NEW filter"><br>NEW filter on</td>
+</tr></table>
+
+### KIWISDR
+
+HOME > HAM RADIO > DX & LOG > **KIWISDR** (version 5.67). Listen to shortwave (10 kHz - 30 MHz) through KiwiSDR receivers that volunteers around the world have opened to the internet. No antenna or radio is needed; WiFi is.
+
+1. The list is downloaded the first time and then kept on the device (renewed on opening the page if older than 24 hours). The nearest receiver is on top. A row gives the name, distance, frequency range and number of listeners; a full receiver is **yellow**. Distances are from your position in SETTINGS > LOCATION.
+2. Touch a receiver: it connects and the sound starts within a few seconds.
+3. **AM / LSB / USB / CW** set the mode, **-** and **+** the frequency, **STEP** the step. The band buttons go to a usual voice or CW frequency on the band. Touch the frequency to type one: `7100` (kHz) or `7.1` (MHz).
+4. **STOP** closes the connection, **PLAY** opens it again. **VOLUME** changes the volume.
+
+- **From DX CLUSTER:** touch **LISTEN** on the details page of a spot below 30 MHz, then choose a receiver; the frequency and mode of the spot are already set. To hear the station you may need a receiver close to it.
+- **The connection stays open only while needed.** Most receivers have room for 4 or 8 listeners. It closes when you leave the page or after 30 minutes without a touch; if the receiver has a time limit of its own, the page shows it. A lost connection is not reopened by itself.
+- The list holds only receivers with a direct address that leave room for apps. `*.proxy.kiwisdr.com` receivers are not shown: the owner of KiwiSDR blocks the address of apps without permission for 24 hours.
+- "the receiver is full": no room, choose another. "the receiver does not accept apps now": its owner does not allow apps. "needs a password": the receiver is not public.
+- The owner of the receiver you connect to sees your IP address and the name "HamDeck"; your callsign and position are not sent.
+- It does not run together with DMR, radio listening (LISTEN) or the MORSE / DTMF / SSTV decoders; key clicks are silent while it plays.
+- UPDATE downloads the list again at most once an hour (10 minutes after an error).
+
+<table><tr>
+<td align="center"><img src="img/manual/kiwi-list.png" width="240" alt="KIWISDR receiver list"><br>Receiver list (sample names)</td>
+<td align="center"><img src="img/manual/kiwi-listen.png" width="240" alt="KIWISDR listening"><br>Listening</td>
 </tr></table>
 
 ## 9b. POTA

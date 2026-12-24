@@ -62,7 +62,8 @@ inline size_t heap_caps_get_largest_free_block(int) { return sim::heapBlock; }
 typedef void (*esp_alloc_failed_hook_t)(size_t, uint32_t, const char*);
 inline int heap_caps_register_failed_alloc_callback(esp_alloc_failed_hook_t) { return 0; }
 inline int esp_rom_printf(const char*, ...) { return 0; }
-inline size_t heap_caps_get_free_size(int) { return sim::heapFree; }
+namespace sim { inline size_t psramFree = 12u << 20; }      // PSRAM ayrı sayılır (5.66: telsiz kaydının yeri)
+inline size_t heap_caps_get_free_size(int caps) { return (caps & MALLOC_CAP_SPIRAM) ? sim::psramFree : sim::heapFree; }
 inline void* heap_caps_calloc(size_t n, size_t sz, int) { return calloc(n, sz); }
 #ifndef MALLOC_CAP_8BIT
 #define MALLOC_CAP_8BIT 4

@@ -23,6 +23,7 @@ derleyici sürümünde kayan noktalı ölçüm satırları son basamakta ayrış
 | `mkfull.py`, `mk_sketch_cpp.py` | Çizimi Arduino'nun yaptığı gibi tek dosyada birleştirir ve test dosyasını ekler |
 | `kitaplik.sh` | Kitaplıkları indirir ve derler (`sim/.cache/`, depoya girmez) |
 | `calistir.sh` | Derler, çalıştırır, sonucu yazar |
+| `web/` | Sitedeki tarayıcı simülatörü: aynı çizim emscripten ile derlenir (`sh sim/web/derle.sh`), çıktı `site/web/` içine konur. Harita Natural Earth (kamu malı), bütün istasyon ve mesajlar uydurmadır |
 
 Yeni denetim `sim_impl.inc` içinde `// v5.19.1: storage that cannot be mounted` satırından hemen ÖNCE eklenir (o blok
 depolamayı bozar, sonrasında eklenen testler yanıltıcı sonuç verir). Denetim sayısı değişince `denetim_sayisi.txt`,

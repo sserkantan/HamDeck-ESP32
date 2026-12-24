@@ -208,7 +208,7 @@ struct C6Core {
 
   // Telsize gönderme (bölüm 5.3 ve 6). Kurallar BURADA uygulanır, S3'e güvenilmez:
   //   - PTT yalnızca PTT bayraklı ses parçasıyla basılır; bayrak 0 gelince (kuyruktaki son ses çalınıp) bırakılır;
-  //   - tek gönderim en çok RADIO_TOT_MS; süre dolunca S3 bayrağı bırakmadan (ya da susmadan) yeniden basılmaz;
+  //   - tek gönderim en çok RADIO_TOT_MS, hafızalı keyer'de (PTT bayrağı 2) RADIO_KEYER_TOT_MS; süre dolunca S3 bayrağı bırakmadan (ya da susmadan) yeniden basılmaz;
   //   - ses 500 ms kesilirse, S3'ten 2 saniye istek gelmezse ya da güncelleme başlarsa hemen bırakılır;
   //   - kanal yalnızca PTT kapalıyken değişir.
   // radioSet ya da txWrite boşsa özellik duyurulmaz, PTT hiçbir zaman istenmez.
@@ -217,7 +217,7 @@ struct C6Core {
   static constexpr uint32_t TX_RING = 4096, TX_PREFILL = 1280;             // 256 ms / çalmaya başlamadan önce 80 ms
   static constexpr uint32_t TX_GAP_MS = 500, TX_LINK_MS = 2000, TX_OUT_MS = 45;      // TX_OUT_MS: çıkış sürücüsündeki ses
   int16_t  txRing[TX_RING];
-  uint32_t txHead = 0, txTail = 0, txNextCounter = 0, txStartMs = 0, txLastMs = 0, txCloseMs = 0, txStateMs = 0;
+  uint32_t txHead = 0, txTail = 0, txNextCounter = 0, txStartMs = 0, txLastMs = 0, txCloseMs = 0, txStateMs = 0, txMaxMs = lk::RADIO_TOT_MS;
   uint32_t txLost = 0, txUnder = 0;
   uint8_t  radioCh = 1, txWhy = lk::TXW_NONE, txStateLeft = 0;
   bool     txClosing = false, txLocked = false, txPlaying = false;
@@ -229,7 +229,7 @@ struct C6Core {
     uint8_t p[24];
     lk::Writer w(p, sizeof(p));
     w.u8(lk::RST_PTT, ptt);
-    w.u16(lk::RST_LEFT_MS, (uint16_t)(ptt && used < lk::RADIO_TOT_MS ? lk::RADIO_TOT_MS - used : 0));
+    w.u16(lk::RST_LEFT_MS, (uint16_t)(ptt && used < txMaxMs ? txMaxMs - used : 0));
     w.u8(lk::RST_CHANNEL, radioCh);
     w.u8(lk::RST_WHY, txWhy);
     txStateMs = nowMs;
@@ -251,7 +251,7 @@ struct C6Core {
     log(t);
   }
 
-  void txFrame(bool want, uint32_t counter, const uint8_t* pcm, size_t n, uint32_t nowMs) {
+  void txFrame(uint32_t want, uint32_t counter, const uint8_t* pcm, size_t n, uint32_t nowMs) {
     if (!want) {
       txLocked = false;
       if (ptt && !txClosing) {                           // son sözcük kesilmesin: kuyrukta kalan ses kadar bekle
@@ -276,6 +276,7 @@ struct C6Core {
       txPlaying = false;
       txNextCounter = counter;
       txStartMs = nowMs;
+      txMaxMs = want == 2 ? lk::RADIO_KEYER_TOT_MS : lk::RADIO_TOT_MS;
       txWhy = lk::TXW_NONE;
       if (!radioSet(radioCh, true, ctx)) {
         txLocked = true;                                 // S3 bırakıp yeniden basana dek denenmez
@@ -285,6 +286,7 @@ struct C6Core {
       ptt = 1;
       txState(nowMs);
     }
+    if (want != 2) txMaxMs = lk::RADIO_TOT_MS;           // sınır gönderim sırasında yalnızca kısalır
     txClosing = false;
     if (counter != txNextCounter) txLost += (counter - txNextCounter) / lk::AUDIO_FRAME;
     txNextCounter = counter + (uint32_t)(n / 2);
@@ -296,7 +298,7 @@ struct C6Core {
       if (txStateLeft && (int32_t)(nowMs - txStateMs) >= 150) { txStateLeft--; txState(nowMs); }
       return;
     }
-    if (nowMs - txStartMs >= lk::RADIO_TOT_MS) { txOff(lk::TXW_TIMEOUT, nowMs); return; }
+    if (nowMs - txStartMs >= txMaxMs) { txOff(lk::TXW_TIMEOUT, nowMs); return; }
     if (updating || restartAsked) { txOff(lk::TXW_UPDATE, nowMs); return; }
     if (nowMs - lastReqMs > TX_LINK_MS) { txOff(lk::TXW_LINK, nowMs); return; }
     if (txClosing && (int32_t)(nowMs - txCloseMs) >= 0) { txOff(lk::TXW_NONE, nowMs); return; }
@@ -334,13 +336,13 @@ struct C6Core {
     const uint8_t* pcm = nullptr;
     size_t n = 0;
     lk::tlvU32(f.payload, f.len, lk::AUD_PTT, &want);
-    if (want == 0 && this->ptt) { txFrame(false, 0, nullptr, 0, nowMs); return; }          // PTT bırakıldı
+    if (want == 0 && this->ptt) { txFrame(0, 0, nullptr, 0, nowMs); return; }          // PTT bırakıldı
     if (!lk::tlvU32(f.payload, f.len, lk::AUD_COUNTER, &counter) || !lk::tlvFind(f.payload, f.len, lk::AUD_PCM, &pcm, &n) || n < 2 || (n & 1)) {
       if (want == 0) txLocked = false;
       return;
     }
     if (want != 0) {
-      if (radioReady()) { txFrame(true, counter, pcm, n, nowMs); return; }
+      if (radioReady()) { txFrame(want, counter, pcm, n, nowMs); return; }
       if (audPttAsked++ == 0) log("ses: PTT istendi ama bu kartta telsiz yok; yok sayildi");
     }
     if (!audRx.active) { audRxStatMs = nowMs; audRxLogged = false; }
@@ -561,7 +563,7 @@ struct C6Core {
         w.u8(lk::HELLO_PROTO, lk::PROTO_VERSION);
         w.str(lk::HELLO_FW, fwVersion);
         w.u16(lk::HELLO_MODULES, modules);
-        w.u32(lk::HELLO_FEATURES, features | (updBegin ? lk::FEAT_UPDATE : 0u) | lk::FEAT_AUDIO_TEST | (micStart ? lk::FEAT_AUDIO_IN : 0u) | (radioReady() ? lk::FEAT_RADIO_TX : 0u));
+        w.u32(lk::HELLO_FEATURES, features | (updBegin ? lk::FEAT_UPDATE : 0u) | lk::FEAT_AUDIO_TEST | (micStart ? lk::FEAT_AUDIO_IN : 0u) | (radioReady() ? lk::FEAT_RADIO_TX | lk::FEAT_RADIO_KEYER : 0u));
         w.str(lk::HELLO_BOARD, boardName);
         linked = true;
         send(lk::T_RESPONSE, f.module, f.msg, f.seq, p, w.len, true);

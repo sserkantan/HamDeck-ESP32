@@ -3,7 +3,9 @@
 // Beş CW metni ve beş ses kaydı; bir satıra dokununca gönderilir. Fikir: TA3OPS'un ESP32-S3 hafızalı
 // keyer'i (kullanım kılavuzundan; kodu alınmadı).
 //
-// BU SÜRÜMDE ÇIKIŞ YALNIZCA HOPARLÖR / SES ÇIKIŞIDIR: telsiz VOX ile gönderir. Anahtar (KEY) ve PTT
+// ÇIKIŞ: TOOLS > KEYER'da hoparlör (telsiz VOX ile gönderir); RADIO > KEYER'da (5.68, SCR_RADIO_KEYER) aynı sayfa ve aynı
+// hafızalar, ama ses doğrudan C6'daki telsize gider: PTT'yi ve parçaları 58_yardimci_telsiz.ino yürütür (rdKeyStart /
+// rdPump), burası sesi verir (kyRadioPart). Tek dokunuş gönderir, en çok 30 saniye (kullanıcı kararı, 2026-12-24). Anahtar (KEY) ve PTT
 // hattı, maniple girişi ve iambic zamanlama yardımcı kartta (ESP32-C6) olacak; protokol taslağı
 // docs/BAGLANTI_PROTOKOLU.md bölüm 5.2. O gelince kyService'in ürettiği öğeler hoparlör yerine C6'ya
 // gider; sayfa ve hafızalar aynı kalır.
@@ -11,7 +13,7 @@
 // Bellek: metinler ve çalma tamponu PSRAM'dedir (kyMem); ses dosyaları FFat'ta durur (/key1.pcm ..
 // /key5.pcm: başlıksız, 16 kHz, mono, 8 bit işaretsiz). İç RAM'de tablo yoktur.
 // Dışarıdan çağrılanlar: drawKeyer / keyerTap (SCR_KEYER), keyerKeyboardDone (KB_KEYER),
-// kyService (ana döngü), kyWebJson / kyWebSetText / kyWebPart / kyWebDone / kyWebDelete (80_web.ino).
+// kyService (ana döngü), kyRadioPart / kyRadioEnd (58_yardimci_telsiz.ino), kyWebJson / kyWebSetText / kyWebPart / kyWebDone / kyWebDelete (80_web.ino).
 // =====================================================================================================
 
 const int      KY_MEMS = 5, KY_TEXT_MAX = 60;
@@ -38,6 +40,10 @@ static bool     kySegTone = false, kyGapNext = false, kyInPro = false;
 static uint32_t kyVoiceAt = 0, kyVoiceN = 0;             // çalınan ses: konum ve boy
 static uint32_t kyUpBytes = 0;                           // web yüklemesi: tamponda kesintisiz biriken bayt
 static int8_t   kyUpMem = -1;
+const int       KY_RADIO_LEAD = AUDIO_RATE * 3 / 10;     // telsizde sesten önce 0,3 s sessizlik: karşı telsizin susturucusu açılsın
+static bool     kyRadio = false;                         // açık olan sayfa RADIO > KEYER (çizilirken kurulur)
+static int      kyLead = 0;
+static float    kyAmp = 0, kyGain = 0;                   // telsize giden CW tepesi / ses kaydının çarpanı
 
 static char* kyTextOf(int m) {
   return kyText + m * (KY_TEXT_MAX + 1);
@@ -158,6 +164,10 @@ static void kySaveWpm() {
 }
 
 // ---------- gönderim ----------
+static bool kyPage() {
+  return screen == SCR_KEYER || screen == SCR_RADIO_KEYER;
+}
+
 static void kyStop(const char* note) {
   note = (uiLang == LANG_TR && strcmp(note, "SENT") == 0) ? "GÖNDERİLDİ" : tr(note);   // v5.60: language (SENT is also the "sent messages" tab, which reads GİDEN)
   if (kyState == KY_IDLE) return;
@@ -167,10 +177,48 @@ static void kyStop(const char* note) {
   snprintf(kyNote, sizeof(kyNote), "%s", note);
 }
 
+// Kullanıcı durdurdu: telsize gidiyorsa önce PTT bırakılır (o da kyRadioEnd ile buraya döner)
+static void kyAbort(const char* note) {
+  if (kyState != KY_IDLE && rdKeyOn()) rdTxStop(note, millis());
+  else kyStop(note);
+}
+
+// Telsiz gönderimi bitti (58_yardimci_telsiz.ino). why boş: ileti sonuna kadar gitti
+static void kyRadioEnd(const char* why) {
+  kyStop(why[0] ? why : "SENT");
+  if (screen == SCR_RADIO_KEYER) drawKeyer();
+}
+
+// Hazırlanan hafızayı (kyState kurulu) telsize yollamaya başlar
+static bool kyRadioStart() {
+  uint32_t n = kyVoiceN;
+  if (kyState == KY_CW) {                                // süreyi önceden say: yarıda kesilecek ileti hiç gönderilmez
+    n = 0;
+    while (kyNextSeg()) n += (uint32_t)kySegLen;
+    kyPos = kySym = kySegLen = kySegAt = 0;
+    kySegTone = kyGapNext = kyInPro = false;
+  } else {
+    int pk = 16;                                         // kısık kayıtta en çok 18 dB yükseltme (mikrofondaki gibi)
+    for (uint32_t i = 0; i < kyVoiceN; i++) { const int a = abs((int)kyBuf[i] - 128); if (a > pk) pk = a; }
+    kyGain = (float)rdTarget() / pk;
+  }
+  kyAmp = (float)rdTarget();
+  kyLead = KY_RADIO_LEAD;
+  const uint32_t ms = (n + KY_RADIO_LEAD) / (AUDIO_RATE / 1000);
+  const char* no = nullptr;
+  if (ms + 200 > lk::RADIO_KEYER_TOT_MS) snprintf(kyNote, sizeof(kyNote), tr("M%d IS TOO LONG: %lu s, LIMIT 30 s"), (int)kySel + 1, (unsigned long)((ms + 999) / 1000));
+  else no = rdKeyStart(millis());
+  if (no != nullptr) snprintf(kyNote, sizeof(kyNote), "%s", tr(no));
+  if (rdKeyOn()) return true;
+  kyState = KY_IDLE;
+  kySel = -1;
+  return false;
+}
+
 static bool kyStartCw(int m) {
   kyGetText(m, kyPlay, sizeof(kyPlay));
   if (!kyPlay[0]) { snprintf(kyNote, sizeof(kyNote), tr("M%d IS EMPTY"), m + 1); return false; }
-  if (!sndBegin()) { snprintf(kyNote, sizeof(kyNote), tr("SOUND IS OFF (SETTINGS > SOUND)")); return false; }
+  if (!kyRadio && !sndBegin()) { snprintf(kyNote, sizeof(kyNote), tr("SOUND IS OFF (SETTINGS > SOUND)")); return false; }
   kyPos = kySym = kySegLen = kySegAt = 0;
   kySegTone = kyGapNext = kyInPro = false;
   kySamples = 0;
@@ -178,8 +226,8 @@ static bool kyStartCw(int m) {
   kyStartMs = millis();
   kyState = KY_CW;
   kyNote[0] = 0;
-  Serial.printf("Keyer: M%d CW, %d WPM, hoparlor: %s\n", m + 1, (int)kyWpm, kyPlay);
-  return true;
+  Serial.printf("Keyer: M%d CW, %d WPM, %s: %s\n", m + 1, (int)kyWpm, kyRadio ? "telsiz" : "hoparlor", kyPlay);
+  return kyRadio ? kyRadioStart() : true;
 }
 
 static bool kyStartVoice(int m) {
@@ -198,7 +246,7 @@ static bool kyStartVoice(int m) {
     }
   }
   if (got != kyVoiceLen[m] || got == 0) { snprintf(kyNote, sizeof(kyNote), tr("COULD NOT READ M%d"), m + 1); return false; }
-  if (!sndBegin()) { snprintf(kyNote, sizeof(kyNote), tr("SOUND IS OFF (SETTINGS > SOUND)")); return false; }
+  if (!kyRadio && !sndBegin()) { snprintf(kyNote, sizeof(kyNote), tr("SOUND IS OFF (SETTINGS > SOUND)")); return false; }
   kyVoiceN = (uint32_t)got;
   kyVoiceAt = 0;
   kySamples = 0;
@@ -206,8 +254,8 @@ static bool kyStartVoice(int m) {
   kyStartMs = millis();
   kyState = KY_VOICE;
   kyNote[0] = 0;
-  Serial.printf("Keyer: M%d ses, %lu ornek, hoparlor\n", m + 1, (unsigned long)kyVoiceN);
-  return true;
+  Serial.printf("Keyer: M%d ses, %lu ornek, %s\n", m + 1, (unsigned long)kyVoiceN, kyRadio ? "telsiz" : "hoparlor");
+  return kyRadio ? kyRadioStart() : true;
 }
 
 // Sıradaki CW bölümü: ton (nokta 1, çizgi 3 birim) ya da sessizlik (öğe arası 1, harf arası 3, kelime arası 7).
@@ -251,38 +299,57 @@ static bool kyNextSeg() {
   }
 }
 
+// Gönderilen hafızanın sıradaki sesi: en çok max örnek yazar (CW'de bölüm sonunda kısa kalır). 0: bitti
+static int kyFill(int16_t* out, int max, float cw, float voice) {
+  int n = 0;
+  if (kyState == KY_CW) {
+    const float w = 2.0f * (float)M_PI * (float)MORSE_HZ[morseToneIdx] / AUDIO_RATE;
+    if (kySegAt >= kySegLen && !kyNextSeg()) return 0;
+    n = kySegLen - kySegAt < max ? kySegLen - kySegAt : max;
+    for (int i = 0; i < n; i++) {
+      const int k = kySegAt + i;
+      float env = 1.0f;                                   // 5 ms yumuşak başlangıç ve bitiş: tık sesi olmasın
+      if (k < 80) env = k / 80.0f; else if (k > kySegLen - 80) env = (kySegLen - k) / 80.0f;
+      out[i] = kySegTone ? (int16_t)(sinf(w * k) * cw * (env < 0 ? 0 : env)) : (int16_t)0;
+    }
+    kySegAt += n;
+  } else if (kyState == KY_VOICE) {
+    n = kyVoiceN - kyVoiceAt < (uint32_t)max ? (int)(kyVoiceN - kyVoiceAt) : max;
+    for (int i = 0; i < n; i++) out[i] = (int16_t)(((int)kyBuf[kyVoiceAt + i] - 128) * voice);
+    kyVoiceAt += (uint32_t)n;
+  }
+  kySamples += (uint32_t)n;
+  return n;
+}
+
+// Telsize gidecek sıradaki parça (n örnek, sonu sıfırla doldurulur). false: ileti bitti
+static bool kyRadioPart(int16_t* out, int n) {
+  memset(out, 0, sizeof(int16_t) * n);
+  if (kyLead > 0) { kyLead -= n; return true; }
+  int k = 0;
+  while (k < n) {
+    const int got = kyFill(out + k, n - k, kyAmp, kyGain);
+    if (got == 0) break;
+    k += got;
+  }
+  return k > 0;
+}
+
 // Ana döngüden: tamponda yer oldukça sıradaki sesi yazar; sayfadan çıkılınca ve süre dolunca durur
 static void kyService(uint32_t now) {
   // 5.52.1: süreler işaretli hesaplanır. "now" döngünün başında alınır; dokunma aynı turda daha sonra işlenip
   // kyStartMs = millis() yazdığında now, kyStartMs'ten birkaç ms KÜÇÜK kalır. İşaretsiz çıkarma bunu 49 güne
   // çevirip gönderimi başladığı anda "TIME LIMIT" diye durduruyordu (kartta görüldü; simülatörde saat tur içinde ilerlemez).
-  if (kyDelAsk >= 0 && (int32_t)(now - kyDelAskMs) > 3000) { kyDelAsk = -1; if (screen == SCR_KEYER) drawKeyer(); }
-  if (kyState == KY_IDLE) return;
+  if (kyDelAsk >= 0 && (int32_t)(now - kyDelAskMs) > 3000) { kyDelAsk = -1; if (kyPage()) drawKeyer(); }
+  if (kyState == KY_IDLE || rdKeyOn()) return;           // (telsize gideni rdService yürütür)
   if (screen != SCR_KEYER) { kyStop("stopped: page closed"); return; }
   if ((int32_t)(now - kyStartMs) > (int32_t)(kyState == KY_CW ? KY_CW_MAX_MS : KY_VOICE_MAX_MS)) { kyStop("STOPPED: TIME LIMIT"); drawKeyer(); return; }
   int16_t chunk[160];
-  const float w = 2.0f * (float)M_PI * (float)MORSE_HZ[morseToneIdx] / AUDIO_RATE;
   for (int guard = 0; guard < 24; guard++) {              // tur başına en çok 0,24 s
     if (AUDIO_RING - (audioHead - audioTail) < 160) return;
-    int n = 0;
-    if (kyState == KY_CW) {
-      if (kySegAt >= kySegLen && !kyNextSeg()) { kyStop("SENT"); drawKeyer(); return; }
-      n = kySegLen - kySegAt < 160 ? kySegLen - kySegAt : 160;
-      for (int i = 0; i < n; i++) {
-        const int k = kySegAt + i;
-        float env = 1.0f;                                 // 5 ms yumuşak başlangıç ve bitiş: tık sesi olmasın
-        if (k < 80) env = k / 80.0f; else if (k > kySegLen - 80) env = (kySegLen - k) / 80.0f;
-        chunk[i] = kySegTone ? (int16_t)(sinf(w * k) * 6000.0f * (env < 0 ? 0 : env)) : (int16_t)0;
-      }
-      kySegAt += n;
-    } else {
-      if (kyVoiceAt >= kyVoiceN) { kyStop("SENT"); drawKeyer(); return; }
-      n = kyVoiceN - kyVoiceAt < 160 ? (int)(kyVoiceN - kyVoiceAt) : 160;
-      for (int i = 0; i < n; i++) chunk[i] = (int16_t)(((int)kyBuf[kyVoiceAt + i] - 128) * 96);      // 8 bit -> 16 bit, tepe ~12000
-      kyVoiceAt += (uint32_t)n;
-    }
+    const int n = kyFill(chunk, 160, 6000.0f, 96.0f);     // ses kaydı: 8 bit -> 16 bit, tepe ~12000
+    if (n == 0) { kyStop("SENT"); drawKeyer(); return; }
     audioPush(chunk, n);
-    kySamples += (uint32_t)n;
   }
 }
 
@@ -337,13 +404,22 @@ static void drawKeyerStatus() {
   lcd.drawString(s, 240, 358);
   lcd.setTextSize(1);
   lcd.setTextColor(green, TFT_BLACK);
+  if (kyRadio) {
+    char c[48];
+    rdChanText(rdSelected(), c, sizeof(c));
+    snprintf(s, sizeof(s), tr("output: radio, %s"), c);
+    lcd.drawString(s, 240, 380);
+    lcd.drawString(tr("one tap transmits, 30 s at most; a second tap stops it"), 240, 392);
+    return;
+  }
   lcd.drawString(tr("output: speaker - the radio sends on VOX"), 240, 380);
   lcd.drawString(tr("KEY / PTT lines and the paddle input come with the C6 board"), 240, 392);
 }
 
 static void drawKeyer() {
   if (!kyLoaded) kyLoad();
-  uiTitle(tr("KEYER"));
+  kyRadio = screen == SCR_RADIO_KEYER;
+  uiTitle(tr(kyRadio ? "RADIO KEYER" : "KEYER"));
   uiButton(KYT_CW_X, KYT_Y, KYT_W, KYT_H, tr("CW"), kyView == 0);
   uiButton(KYT_VOICE_X, KYT_Y, KYT_W, KYT_H, tr("VOICE"), kyView == 1);
   for (int m = 0; m < KY_MEMS; m++) drawKeyerRow(m);
@@ -371,9 +447,9 @@ static bool kyDeleteVoice(int m) {
 }
 
 static void keyerTap(int x, int y) {
-  if (inRect(x, y, KYB_BACK_X, MB_Y, KYB_W, MB_H)) { kyStop("stopped"); kyNote[0] = 0; kyDelAsk = -1; showScreen(SCR_HAM_TOOLS); return; }
+  if (inRect(x, y, KYB_BACK_X, MB_Y, KYB_W, MB_H)) { kyAbort("stopped"); kyNote[0] = 0; kyDelAsk = -1; showScreen(kyRadio ? SCR_RADIO : SCR_HAM_TOOLS); return; }
   if (kyState != KY_IDLE) {                              // gönderirken: bir hafızaya dokunmak durdurur
-    if (y >= KY_Y0 && y < KY_Y0 + KY_MEMS * KY_DY) { kyStop("STOPPED"); drawKeyer(); }
+    if (y >= KY_Y0 && y < KY_Y0 + KY_MEMS * KY_DY) { kyAbort("STOPPED"); drawKeyer(); }
     return;
   }
   if (inRect(x, y, KYT_CW_X, KYT_Y, KYT_W, KYT_H))    { if (kyView != 0) { kyView = 0; kyNote[0] = 0; kyDelAsk = -1; drawKeyer(); } return; }
@@ -416,7 +492,7 @@ static void keyerKeyboardDone(bool ok) {
     snprintf(kyNote, sizeof(kyNote), kbText[0] ? tr("M%d SAVED") : tr("M%d: DEFAULT TEXT"), (int)kyEdit + 1);
   }
   kyEdit = -1;
-  showScreen(SCR_KEYER);
+  showScreen(kyRadio ? SCR_RADIO_KEYER : SCR_KEYER);
 }
 
 // ---------- web paneli (80_web.ino) ----------
@@ -443,7 +519,7 @@ static bool kyWebSetText(int m, const char* body, size_t len) {
   memcpy(t, body, len);
   t[len] = 0;
   const bool ok = kySetText(m, t);
-  if (ok && screen == SCR_KEYER) drawKeyer();
+  if (ok && kyPage()) drawKeyer();
   return ok;
 }
 
@@ -452,7 +528,7 @@ static bool kyWebSetWpm(int v) {
   if (!kyLoaded) kyLoad();
   kyWpm = (uint8_t)v;
   kySaveWpm();
-  if (screen == SCR_KEYER) drawKeyer();
+  if (kyPage()) drawKeyer();
   return true;
 }
 
@@ -480,13 +556,13 @@ static int kyWebDone(int m, size_t total) {
   if (!ok) return 2;
   kyVoiceLen[m] = (uint32_t)total;
   Serial.printf("Keyer: M%d ses yuklendi, %lu bayt\n", m + 1, (unsigned long)total);
-  if (screen == SCR_KEYER) drawKeyer();
+  if (kyPage()) drawKeyer();
   return 0;
 }
 
 static bool kyWebDelete(int m) {
   if (kyState != KY_IDLE) return false;
   const bool ok = kyDeleteVoice(m);
-  if (ok && screen == SCR_KEYER) drawKeyer();
+  if (ok && kyPage()) drawKeyer();
   return ok;
 }

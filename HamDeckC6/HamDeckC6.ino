@@ -45,7 +45,7 @@
 #include <esp_task_wdt.h>
 #include "src/c6_core.h"
 
-#define FW_VERSION "0.6.1"
+#define FW_VERSION "0.7.0"
 
 const uint32_t CONFIRM_MS = 90000;                       // güncellemeden sonra bu sürede S3 ile tanışılamazsa geri dön
 const uint8_t  CONFIRM_BOOTS = 3;                        // ya da onaysız bu kadar açılıştan sonra
