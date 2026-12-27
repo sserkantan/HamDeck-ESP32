@@ -23,7 +23,7 @@ For HamDeck ESP32 (formerly EVBoard AirRadar) v5.68.0. Button and row names are 
         - [RADIO CHANNELS: the channel list](#radio-channels-the-channel-list-version-568)
         - [RADIO KEYER: the memory keyer through the radio](#radio-keyer-the-memory-keyer-through-the-radio-version-568-c6-070)
         - [RADIO LOG: received conversations](#radio-log-received-conversations-version-566)
-        - [Updating the C6 through the display board](#updating-the-c6-through-the-display-board-version-554)
+        - [Updating the C6 through HamDeck](#updating-the-c6-through-hamdeck-version-554)
     - [DISPLAY (SCREEN & LED)](#display-screen--led)
         - [THEME & CYCLE](#theme--cycle-version-523)
     - [SOUND](#sound)
@@ -251,19 +251,19 @@ SETTINGS > **C6 BOARD**. The [radio](#wiring-diagram-of-the-radio) and the [GPS 
 
 The link is three wires (both boards are 3.3 V):
 
-| Display board (ESP32-S3) | | Helper board (ESP32-C6-DevKitC-1) |
+| HamDeck (ESP32-S3) | | Helper board (ESP32-C6-DevKitC-1) |
 |---|---|---|
 | GPIO19 (RX) | ← | GPIO22 (TX) |
 | GPIO20 (TX) | → | GPIO23 (RX) |
 | GND | — | GND |
 
-1. **Put the base firmware on the C6** (once, through the C6's own USB): open the `HamDeckC6` folder of the repository in the Arduino IDE, choose the board "ESP32C6 Dev Module" and upload. A blinking blue LED on the C6 means it is looking for the display board. If the upload stops with "No serial data received", check the J5 jumper on the C6: without it the port shows up but the module has no power.
+1. **Put the base firmware on the C6** (once, through the C6's own USB): open the `HamDeckC6` folder of the repository in the Arduino IDE, choose the board "ESP32C6 Dev Module" and upload. A blinking blue LED on the C6 means it is looking for HamDeck. If the upload stops with "No serial data received", check the J5 jumper on the C6: without it the port shows up but the module has no power.
 2. **Connect the wires** (with both boards off).
 3. **Turn the link on:** SETTINGS > C6 BOARD > tap **LINK OFF**. Within a few seconds it should say `ONLINE` and the LED of the C6 should turn green.
 
 - The page shows the board of the C6, its firmware and protocol version, its uptime, the counts of received / sent / bad frames and the last log line of the C6.
 - `SEARCHING`: no answer from the C6 (wires, power, is there firmware on the C6). `PROTOCOL MISMATCH`: the two firmwares speak different protocol versions; the C6 has to be updated.
-- **GPS input:** GPIO19 is also the GPS input. While the link is on, the GPS input of the display board is closed; the GPS will move to the C6 in a later version. Turning the link off gives the GPS input back.
+- **GPS input:** GPIO19 is also the GPS input. While the link is on, the GPS input of HamDeck is closed; the GPS will move to the C6 in a later version. Turning the link off gives the GPS input back.
 - The link is off by default; while it is off nothing changes.
 
 <table><tr>
@@ -272,7 +272,7 @@ The link is three wires (both boards are 3.3 V):
 
 #### The GPS receiver is on the C6 (version 5.55, C6 0.3.0)
 
-While the link is on, the GPS receiver connects to the C6, not to the display board:
+While the link is on, the GPS receiver connects to the C6, not to HamDeck:
 
 | GPS receiver | | C6-DevKitC-1 |
 |---|---|---|
@@ -280,11 +280,11 @@ While the link is on, the GPS receiver connects to the C6, not to the display bo
 | VCC (3.3 V) | — | 3V3 |
 | GND | — | GND |
 
-- The C6 finds the speed of the receiver by itself (9600, 38400, 115200, 4800, 19200, 57600 are tried in turn) and passes the NMEA sentences whose checksum is right to the display board. Position, time, satellite count and the sky map are on STATION > GPS as before; the RECEIVER row says `ON  C6 IO10  9600 baud`.
+- The C6 finds the speed of the receiver by itself (9600, 38400, 115200, 4800, 19200, 57600 are tried in turn) and passes the NMEA sentences whose checksum is right to HamDeck. Position, time, satellite count and the sky map are on STATION > GPS as before; the RECEIVER row says `ON  C6 IO10  9600 baud`.
 - GPS is still switched on and off with the RECEIVER row of STATION > GPS. While it is off, sentences from the C6 are ignored.
 - The `GPS` row of the C6 BOARD page shows what the C6 reads from the receiver: speed and sentence count, or `no sentences yet`.
-- If you turn the link off, the display board listens on its own IO19 input again.
-- **Console of the C6:** the C6 has two full serial ports; one carries the link, the other listens to the GPS. So the USB console of the C6 writes at the speed of the GPS (9600 for most receivers). The log lines of the C6 also appear on the console of the display board as `C6: ...`.
+- If you turn the link off, HamDeck listens on its own IO19 input again.
+- **Console of the C6:** the C6 has two full serial ports; one carries the link, the other listens to the GPS. So the USB console of the C6 writes at the speed of the GPS (9600 for most receivers). The log lines of the C6 also appear on the console of HamDeck as `C6: ...`.
 
 <table><tr>
 <td align="center"><img src="img/manual/gps-via-c6.png" width="240" alt="GPS through the C6"><br>GPS through the C6</td>
@@ -294,9 +294,9 @@ While the link is on, the GPS receiver connects to the C6, not to the display bo
 
 SETTINGS > C6 BOARD > **TEST**. Measures the audio path between the two boards before any radio is connected. Audio travels as 16 kHz, 16 bit, in parts of 5 ms.
 
-- **C6 > S3:** the C6 sends a 1000 Hz test tone for ten seconds; the display board plays it on the speaker (not with SOUND at 0, but it still measures) and measures the incoming stream.
-- **S3 > C6:** the display board sends the tone for ten seconds; the C6 measures and reports once a second. The transmitter is never requested in this test.
-- **LISTEN** (version 5.61, C6 0.5.0): the sound of a radio connected to the IO0 input of the C6 is played live on the speaker of the display board. There is no time limit; STOP, BACK or leaving the page ends it. Receive only: the transmitter is never requested. The sound is about 0.2 seconds behind. The `LEVEL` row shows the audio voltage at the input: `good level` is right, `quiet` is silence, `TOO LOUD` is clipping (turn the radio down). Since version 5.64 the speaker is silent while the input is below 20 mV and the row says `speaker muted`: a weak steady tone at the input is not heard between calls. Speech opens it by itself; if it does not, turn the radio up.
+- **C6 > S3:** the C6 sends a 1000 Hz test tone for ten seconds; HamDeck plays it on the speaker (not with SOUND at 0, but it still measures) and measures the incoming stream.
+- **S3 > C6:** HamDeck sends the tone for ten seconds; the C6 measures and reports once a second. The transmitter is never requested in this test.
+- **LISTEN** (version 5.61, C6 0.5.0): the sound of a radio connected to the IO0 input of the C6 is played live on the speaker of HamDeck. There is no time limit; STOP, BACK or leaving the page ends it. Receive only: the transmitter is never requested. The sound is about 0.2 seconds behind. The `LEVEL` row shows the audio voltage at the input: `good level` is right, `quiet` is silence, `TOO LOUD` is clipping (turn the radio down). Since version 5.64 the speaker is silent while the input is below 20 mV and the row says `speaker muted`: a weak steady tone at the input is not heard between calls. Speech opens it by itself; if it does not, turn the radio up.
 - While running, the same button is **STOP**.
 
 > Do not connect the speaker output of a radio straight to IO0: it needs an isolating transformer, a 1.65 V bias, a 1 kΩ series resistor and two protection diodes ([diagram](#wiring-diagram-of-the-radio)).
@@ -306,7 +306,7 @@ SETTINGS > C6 BOARD > **TEST**. Measures the audio path between the two boards b
 | `parts` | Parts received (about 2000 in ten seconds) |
 | `lost` | Parts lost on the way |
 | `dropouts` | How often a player with a 60 ms buffer would have gone silent (parts came late) |
-| `S3 SERIAL` | Serial counters of the display board: `fifo overflow` (hardware buffer overran), `buffer full` (reading was late), `queue drops` (main loop was late). All should be 0 |
+| `S3 SERIAL` | Serial counters of HamDeck: `fifo overflow` (hardware buffer overran), `buffer full` (reading was late), `queue drops` (main loop was late). All should be 0 |
 | `longest gap` | Longest time between two parts |
 | `buffer low` | The tightest moment of the buffer (negative: it ran dry) |
 | `tone` | Measured tone frequency; should be 1000 Hz |
@@ -333,7 +333,7 @@ HOME > **RADIO** (inside SETTINGS > C6 BOARD until version 5.66). Selects the ch
 - **LOG:** the list of received conversations (below).
 - The LED of the C6 is red while transmitting.
 
-The C6 releases the transmitter if the audio stops for half a second or the display board is silent for 2 seconds. The 10 kΩ resistor between the OE pin of the 74HC595 and 3V3 is required: it keeps the transmitter off while the C6 starts or restarts. For the connections and how the circuit works see [Wiring diagram of the radio](#wiring-diagram-of-the-radio).
+The C6 releases the transmitter if the audio stops for half a second or HamDeck is silent for 2 seconds. The 10 kΩ resistor between the OE pin of the 74HC595 and 3V3 is required: it keeps the transmitter off while the C6 starts or restarts. For the connections and how the circuit works see [Wiring diagram of the radio](#wiring-diagram-of-the-radio).
 
 > The button really puts the radio on the air. The transmission is your responsibility: give your callsign, and test with a dummy load or at low power.
 
@@ -361,19 +361,19 @@ The radio is not connected straight to the C6 but through a small interface circ
 | 3V3 | — | 74HC595 pins 16 and 10, R5, R11, D1 | Supply (not 5V) |
 | GND | — | 74HC595 pin 8 and every GND on the C6 side | **Not** connected to the ground of the radio |
 
-The three wires between the display board and the C6 are under [C6 BOARD](#c6-board-helper-board-version-553), those of the GPS under [The GPS receiver is on the C6](#the-gps-receiver-is-on-the-c6-version-555-c6-030).
+The three wires between HamDeck and the C6 are under [C6 BOARD](#c6-board-helper-board-version-553), those of the GPS under [The GPS receiver is on the C6](#the-gps-receiver-is-on-the-c6-version-555-c6-030).
 
 **1. Listening: speaker of the radio > GPIO0**
 
 ![Listening circuit](img/manual/radio-schematic-listen-en.png)
 
-The sound of the radio is reduced by R13 and passes through transformer T1. The C6 cannot read a negative voltage; R11 and R12 place the audio at the middle of 3.3 V, at 1.65 V. C15 and C8 keep this middle voltage steady and reduce background noise; the positive leg of C15 is on the 1.65 V side. R14, D1 and D2 protect the input of the C6 when the voltage is too high; C9 and C16 filter out high-frequency interference. The C6 sends the audio to the display board at 16,000 samples a second, and the display board plays it on its speaker.
+The sound of the radio is reduced by R13 and passes through transformer T1. The C6 cannot read a negative voltage; R11 and R12 place the audio at the middle of 3.3 V, at 1.65 V. C15 and C8 keep this middle voltage steady and reduce background noise; the positive leg of C15 is on the 1.65 V side. R14, D1 and D2 protect the input of the C6 when the voltage is too high; C9 and C16 filter out high-frequency interference. The C6 sends the audio to HamDeck at 16,000 samples a second, and HamDeck plays it on its speaker.
 
 **2. Microphone: GPIO18 > microphone input of the radio**
 
 ![Microphone circuit](img/manual/radio-schematic-mic-en.png)
 
-Your speech is picked up by the microphone of the display board and sent to the C6. GPIO18 gives the audio as very fast pulses; R1, C1, R2 and C2 turn them back into sound. After T2, R3 and R4 bring it down to microphone level, to about one twentieth. C4 keeps the voltage on the microphone wire of the radio out of the circuit; its positive leg is on the radio side. GPIO18 is active only while transmitting.
+Your speech is picked up by the microphone of HamDeck and sent to the C6. GPIO18 gives the audio as very fast pulses; R1, C1, R2 and C2 turn them back into sound. After T2, R3 and R4 bring it down to microphone level, to about one twentieth. C4 keeps the voltage on the microphone wire of the radio out of the circuit; its positive leg is on the radio side. GPIO18 is active only while transmitting.
 
 **3. Channel and PTT: 74HC595 and optocouplers**
 
@@ -396,7 +396,7 @@ The table is right only while the knob of the radio itself is at position 1, whe
 
 **What happens when you transmit**
 
-1. When you press HOLD TO TALK the display board sends the microphone audio to the C6 in parts of 5 ms. Each part carries a "transmit" flag.
+1. When you press HOLD TO TALK HamDeck sends the microphone audio to the C6 in parts of 5 ms. Each part carries a "transmit" flag.
 2. The C6 checks that the link is alive, starts GPIO18, presses the PTT with output Q4 of the 74HC595 and turns its LED red.
 3. When you lift your finger the remaining audio is played, the PTT is released and GPIO18 stops.
 4. If the audio stops for half a second, the link for 2 seconds, or the time runs out (10 seconds for speech, 30 for the KEYER), the C6 releases the PTT by itself. If the software of the C6 hangs, the board restarts and R5 switches the outputs off.
@@ -437,9 +437,9 @@ HOME > RADIO > **LOG**. Every conversation received by the radio is one row: dat
 - **The sound is lost when the device is switched off.** The rows (last 200) stay; they are stored when you leave the radio pages, or every 10 minutes if a page stays open.
 - Your own transmissions are not recorded. Recordings are not sent anywhere.
 
-#### Updating the C6 through the display board (version 5.54)
+#### Updating the C6 through HamDeck (version 5.54)
 
-The C6 firmware travels inside the firmware of the display board. After you load new firmware onto the display board, if the version on the C6 differs from the one inside, the SETTINGS tile says `update ready` and the **UPDATE C6** button on the C6 BOARD page lights up.
+The C6 firmware travels inside the firmware of HamDeck. After you load new firmware onto HamDeck, if the version on the C6 differs from the one inside, the SETTINGS tile says `update ready` and the **UPDATE C6** button on the C6 BOARD page lights up.
 
 1. Tap **UPDATE C6**; the button turns into **CONFIRM?**. Tap once more within six seconds. The update never starts by itself.
 2. The `C6 UPDATE` row shows the percentage and a progress bar fills below it; the LED of the C6 is purple. For a firmware of about 300 KB expect roughly 10 seconds (calculated, not measured).
@@ -447,12 +447,12 @@ The C6 firmware travels inside the firmware of the display board. After you load
 
 - **If it is interrupted** (CANCEL, a loose wire, power) the old firmware stays on the C6; you can try again.
 - **If the checksum does not match** the C6 throws the file away and does not restart; the row says `FAILED: checksum wrong at the C6`.
-- **Fallback:** if the new firmware cannot shake hands with the display board within 90 seconds of starting, or starts three times in a row without a handshake, the C6 returns to the previous firmware by itself. So do not turn the link off right after an update.
+- **Fallback:** if the new firmware cannot shake hands with HamDeck within 90 seconds of starting, or starts three times in a row without a handshake, the C6 returns to the previous firmware by itself. So do not turn the link off right after an update.
 - `NEEDS USB`: the C6 has the first firmware (0.1.0), which does not know this path. Load 0.2.0 once through the C6's own USB; later ones go from here.
 - `NO C6 FW`: there is no C6 firmware inside this build.
 - `REINSTALL`: the versions are the same; sends the same firmware again if you wish.
 
-**For developers:** after changing the C6 source, compile the `HamDeckC6` folder (Arduino IDE: Sketch > Export Compiled Binary) and run `python3 scripts/c6_embed.py HamDeckC6/build/esp32.esp32.esp32c6/HamDeckC6.ino.bin` in the repository root; this regenerates `EVBoard_AirRadar/src/c6_fw.h`. Then compile and upload the display board firmware.
+**For developers:** after changing the C6 source, compile the `HamDeckC6` folder (Arduino IDE: Sketch > Export Compiled Binary) and run `python3 scripts/c6_embed.py HamDeckC6/build/esp32.esp32.esp32c6/HamDeckC6.ino.bin` in the repository root; this regenerates `EVBoard_AirRadar/src/c6_fw.h`. Then compile and upload the HamDeck firmware.
 
 <table><tr>
 <td align="center"><img src="img/manual/c6-update-ready.png" width="240" alt="C6 update ready"><br>Update ready</td>

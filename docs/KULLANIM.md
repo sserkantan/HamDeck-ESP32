@@ -6,43 +6,43 @@ HamDeck ESP32 (eski adı EVBoard AirRadar) v5.68.0 için. Cihazdaki yazılar İn
 
 > APRS haritası dışındaki ekran görüntüleri bilgisayardaki simülasyondan alındı: cihazdaki çizim kodunun aynısı, örnek verilerle çalıştırıldı. Görünen çağrı işaretleri, mesajlar, konuşmalar ve uydu saatleri deneme verisidir. APRS haritası kartın ekranından çekildi (simülasyon gerçek harita karolarını indirmez).
 
-## İçindekiler
+## <a id="icindekiler"></a>İçindekiler
 
-1. [İlk açılış](#1-i̇lk-açılış)
-2. [Açılış ekranı (HOME)](#2-açılış-ekranı-home)
-    - [Menü ağacı](#menü-ağacı-sürüm-549)
+1. [İlk açılış](#1-ilk-acilis)
+2. [Açılış ekranı (HOME)](#2-acilis-ekrani-home)
+    - [Menü ağacı](#menu-agaci)
 3. [Ortak ayarlar](#3-ortak-ayarlar)
     - [WIFI](#wifi)
-    - [WEB SETUP (web yönetim paneli)](#web-setup-web-yönetim-paneli)
-    - [ACCOUNTS (hesaplar)](#accounts-hesaplar-sürüm-556)
-    - [C6 BOARD (yardımcı kart)](#c6-board-yardımcı-kart-sürüm-553)
-        - [GPS alıcısı C6'da](#gps-alıcısı-c6da-sürüm-555-c6-030)
-        - [Hat üzerinden ses sınaması](#hat-üzerinden-ses-sınaması-sürüm-557-c6-040)
-        - [RADIO: telsizle konuşma](#radio-telsizle-konuşma-sürüm-565-c6-060)
-        - [Telsizin bağlantı şeması](#telsizin-bağlantı-şeması)
-        - [RADIO CHANNELS: kanal listesi](#radio-channels-kanal-listesi-sürüm-568)
-        - [RADIO KEYER: hafızalı keyer telsizden](#radio-keyer-hafızalı-keyer-telsizden-sürüm-568-c6-070)
-        - [RADIO LOG: gelen konuşmaların kaydı](#radio-log-gelen-konuşmaların-kaydı-sürüm-566)
-        - [C6'yı ekran kartı üzerinden güncelleme](#c6yı-ekran-kartı-üzerinden-güncelleme-sürüm-554)
+    - [WEB SETUP (web yönetim paneli)](#web-setup-web-yonetim-paneli)
+    - [ACCOUNTS (hesaplar)](#accounts-hesaplar)
+    - [C6 BOARD (yardımcı kart)](#c6-board-yardimci-kart)
+        - [GPS alıcısı C6'da](#gps-alicisi-c6da)
+        - [Hat üzerinden ses sınaması](#hat-uzerinden-ses-sinamasi)
+        - [RADIO: telsizle konuşma](#radio-telsizle-konusma)
+        - [Telsizin bağlantı şeması](#telsizin-baglanti-semasi)
+        - [RADIO CHANNELS: kanal listesi](#radio-channels-kanal-listesi)
+        - [RADIO KEYER: hafızalı keyer telsizden](#radio-keyer-hafizali-keyer-telsizden)
+        - [RADIO LOG: gelen konuşmaların kaydı](#radio-log-gelen-konusmalarin-kaydi)
+        - [C6'yı HamDeck üzerinden güncelleme](#c6yi-hamdeck-uzerinden-guncelleme)
     - [DISPLAY (SCREEN & LED)](#display-screen--led)
-        - [THEME & CYCLE](#theme--cycle-sürüm-523)
+        - [THEME & CYCLE](#theme--cycle)
     - [SOUND](#sound)
-4. [Uçak radarı](#4-uçak-radarı)
-    - [GLIDERS: planörler ve balonlar](#gliders-planörler-ve-balonlar-sürüm-539)
-5. [APRS haritası](#5-aprs-haritası)
-    - [Acil durum alarmı](#acil-durum-alarmı)
-    - [APRS ayarları](#aprs-ayarları)
-    - [SITE DATA: siteden gelen veriler](#site-data-siteden-gelen-veriler-sürüm-562)
+4. [Uçak radarı](#4-ucak-radari)
+    - [GLIDERS: planörler ve balonlar](#gliders-planorler-ve-balonlar)
+5. [APRS haritası](#5-aprs-haritasi)
+    - [Acil durum alarmı](#acil-durum-alarmi)
+    - [APRS ayarları](#aprs-ayarlari)
+    - [SITE DATA: siteden gelen veriler](#site-data-siteden-gelen-veriler)
     - [Konum bildirme (BEACON)](#konum-bildirme-beacon)
-    - [RF DECODER: internetsiz APRS](#rf-decoder-internetsiz-aprs-sürüm-522)
-    - [NETWORK: APRS ağı](#network-aprs-ağı-sürüm-529)
-    - [FRIENDS: arkadaş uyarısı](#friends-arkadaş-uyarısı-sürüm-531)
-    - [PROXIMITY: yaklaşma alarmı](#proximity-yaklaşma-alarmı-sürüm-533)
-6. [APRS mesajları](#6-aprs-mesajları)
+    - [RF DECODER: internetsiz APRS](#rf-decoder-internetsiz-aprs)
+    - [NETWORK: APRS ağı](#network-aprs-agi)
+    - [FRIENDS: arkadaş uyarısı](#friends-arkadas-uyarisi)
+    - [PROXIMITY: yaklaşma alarmı](#proximity-yaklasma-alarmi)
+6. [APRS mesajları](#6-aprs-mesajlari)
     - [Yeni mesaj](#yeni-mesaj)
 7. [DMR izleme](#7-dmr-izleme)
 8. [Uydular](#8-uydular)
-    - [Uydu ayarları](#uydu-ayarları)
+    - [Uydu ayarları](#uydu-ayarlari)
     - [MESH (Meshtastic)](#8b-mesh-meshtastic)
 9. [HAM RADIO](#9-ham-radio)
     - [CLOCK](#clock)
@@ -51,7 +51,7 @@ HamDeck ESP32 (eski adı EVBoard AirRadar) v5.68.0 için. Cihazdaki yazılar İn
     - [REPEATERS](#repeaters)
     - [PROPAGATION](#propagation)
     - [TOOLS](#tools)
-        - [KEYER (hafızalı keyer)](#keyer-hafızalı-keyer-sürüm-550)
+        - [KEYER (hafızalı keyer)](#keyer-hafizali-keyer)
     - [LOGBOOK](#logbook)
     - [EMERGENCY](#emergency)
     - [QUAKES (depremler)](#quakes-depremler)
@@ -61,10 +61,10 @@ HamDeck ESP32 (eski adı EVBoard AirRadar) v5.68.0 için. Cihazdaki yazılar İn
     - [KIWISDR](#kiwisdr)
     - [POTA](#9b-pota)
     - [GPS](#9c-gps)
-10. [BOOT tuşu](#10-boot-tuşu)
+10. [BOOT tuşu](#10-boot-tusu)
 11. [Sorun giderme](#11-sorun-giderme)
 
-## 1. İlk açılış
+## <a id="1-ilk-acilis"></a>1. İlk açılış
 
 Cihaz ilk açıldığında çevredeki WiFi ağlarını listeler. Ağınıza dokunun, şifreyi ekran klavyesinden yazıp OK'e basın. Ayar cihazda saklanır; yeni yazılım yükleseniz de silinmez.
 
@@ -82,11 +82,11 @@ Sonra şu iki ayarı yapın (ikisi de HOME > SETTINGS altında):
 
 - **CALLSIGN:** çağrı işaretiniz. APRS ve mesajlaşma için gereklidir. Yalnızca kendi çağrı işaretinizi yazın.
 
-## 2. Açılış ekranı (HOME)
+## <a id="2-acilis-ekrani-home"></a>2. Açılış ekranı (HOME)
 
 Cihaz her açılışta HOME ekranıyla başlar. Bir kutuya dokunmak o bölümü açar. Bir moddan ötekine geçmek için önce o modun MENU > HOME düğmesiyle buraya dönün.
 
-### Menü ağacı (sürüm 5.49)
+### <a id="menu-agaci"></a>Menü ağacı (sürüm 5.49)
 
 HOME'da dokuz kutu vardır, öteki menülerin hiçbirinde sekizden fazla kutu yoktur; ilgili sayfalar aynı kutuda toplanmıştır. Köşeli parantezdekiler sayfa içindeki sekme ya da düğmelerdir.
 
@@ -147,7 +147,7 @@ HOME'un en alt satırında yıldırım, deprem ya da izlenen balon yazıyorsa sa
 | MESH | Meshtastic ağındaki mesajlar ve düğümler |
 | HAM RADIO | Bant planı, röleler, yayılım (işaret istasyonları dahil), DX CLUSTER / POTA / defter, çevrimler / yarışmalar / kısa dalga yayınları, araçlar, acil durum frekansları ve depremler |
 | STATION | İstasyon saati: UTC ve yerel saat, lokator, gün doğumu ve batımı, gece-gündüz haritası ([HAM RADIO bölümünde](#clock) anlatılır). Sayfanın altındaki WEATHER ve GPS düğmeleri hava tahminini ve [GPS](#9c-gps) sayfasını açar (sürüm 5.49: eski CLOCK ve GPS kutuları) |
-| RADIO | Yardımcı karta (C6) bağlı telsiz: dinleme, konuşma, kanal, gelen konuşmaların kaydı ([anlatımı](#radio-telsizle-konuşma-sürüm-565-c6-060)) |
+| RADIO | Yardımcı karta (C6) bağlı telsiz: dinleme, konuşma, kanal, gelen konuşmaların kaydı ([anlatımı](#radio-telsizle-konusma)) |
 | SETTINGS | Bütün modların ortak ayarları |
 
 APRS ve MESH kutularının sağ üst köşesinde okunmamış mesaj sayısı ("2 NEW"), arka planda bağlıyken "ON", acil durum alarmında "SOS" görünür.
@@ -156,7 +156,7 @@ Altta WiFi durumu, tarih ve saat, konum adı, çağrı işareti ve yazılım sü
 
 ## 3. Ortak ayarlar
 
-HOME > SETTINGS. Sayfa sekiz kutudur (sekizincisi sürüm 5.53'te eklenen [C6 BOARD](#c6-board-yardımcı-kart-sürüm-553)); her kutunun altında o ayarın şimdiki değeri yazar. Tema ve sayfa döngüsü DISPLAY sayfasındaki THEME & CYCLE düğmesiyle açılır. Altta SYS INFO, BACK ve RESET düğmeleri vardır.
+HOME > SETTINGS. Sayfa sekiz kutudur (sekizincisi sürüm 5.53'te eklenen [C6 BOARD](#c6-board-yardimci-kart)); her kutunun altında o ayarın şimdiki değeri yazar. Tema ve sayfa döngüsü DISPLAY sayfasındaki THEME & CYCLE düğmesiyle açılır. Altta SYS INFO, BACK ve RESET düğmeleri vardır.
 
 <table><tr>
 <td align="center"><img src="img/manual/common-settings.png" width="240" alt="Ortak ayarlar"><br>Ortak ayarlar</td>
@@ -167,7 +167,7 @@ HOME > SETTINGS. Sayfa sekiz kutudur (sekizincisi sürüm 5.53'te eklenen [C6 BO
 |---|---|
 | WIFI | Kayıtlı ağlar, yeni ağ ekleme, ağ seçenekleri (aşağıda) |
 | LOCATION | Konum adı, enlem, boylam, yükseklik |
-| ACCOUNTS | Çağrı işareti (ör. TA1ABC ya da TA1ABC-7) ve giriş isteyen öteki hesaplar; [ACCOUNTS](#accounts-hesaplar-sürüm-556) |
+| ACCOUNTS | Çağrı işareti (ör. TA1ABC ya da TA1ABC-7) ve giriş isteyen öteki hesaplar; [ACCOUNTS](#accounts-hesaplar) |
 | UNITS | Uzaklık, irtifa ve hız birimleri |
 | TIME ZONE | Yerel saat dilimi ve yaz saati (DST) kuralı; hazır POSIX TZ seçenekleri (varsayılan `TRT-3`) ya da web panelinden özel TZ dizesi |
 | DISPLAY | (Sayfanın başlığı SCREEN & LED'dir.) Ekranın kendiliğinden kapanması, durum LED'i, ekran yönü, dokunmatik testi (aşağıda) |
@@ -202,7 +202,7 @@ Cihaz en çok üç ağı şifreleriyle saklar. Açılışta ve bağlantı kopunc
 - Kayıtlı ağlardan hiçbiri menzilde değilse cihaz 30 saniyede bir aramayı sürdürür.
 - Şifreler cihazın ayar belleğinde şifrelenmeden durur; kartı eline geçiren biri okuyabilir. FACTORY RESET hepsini siler.
 
-### WEB SETUP (web yönetim paneli)
+### <a id="web-setup-web-yonetim-paneli"></a>WEB SETUP (web yönetim paneli)
 
 Uzun metinleri ekran klavyesi yerine telefondan ya da bilgisayardan girmek, ayarları yedeklemek, özel röle listesi yüklemek ve yazılım güncellemek için. WIFI sayfasındaki **WEB** düğmesiyle açılır.
 
@@ -224,7 +224,7 @@ Uzun metinleri ekran klavyesi yerine telefondan ya da bilgisayardan girmek, ayar
 - **Güvenlik:** panel yalnızca bu sayfa açıkken çalışır; sayfadan çıkınca kapanır. Her açılışta PIN değişir, beş yanlış denemede panel kilitlenir (sayfadan çıkıp yeniden girin) ve `Host`/`Origin` CSRF denetimi uygulanır. Bağlantı şifresiz HTTP'dir; yalnızca güvendiğiniz kendi ağınızda kullanın, ortak ağlarda açmayın.
 - Sayfa açıkken diğer modlar bekler ve ekran kendiliğinden kapanmaz.
 
-### ACCOUNTS (hesaplar, sürüm 5.56)
+### <a id="accounts-hesaplar"></a>ACCOUNTS (hesaplar, sürüm 5.56)
 
 SETTINGS > **ACCOUNTS**. Giriş bilgisi isteyen her şey tek sayfada; ayarlar silindiğinde (yeniden kurulum, RESET) nerelere yeniden giriş yapılacağını buradan görürsünüz.
 
@@ -245,34 +245,34 @@ SETTINGS > **ACCOUNTS**. Giriş bilgisi isteyen her şey tek sayfada; ayarlar si
 <td align="center"><img src="img/manual/accounts.png" width="240" alt="Hesaplar"><br>ACCOUNTS</td>
 </tr></table>
 
-### C6 BOARD (yardımcı kart, sürüm 5.53)
+### <a id="c6-board-yardimci-kart"></a>C6 BOARD (yardımcı kart, sürüm 5.53)
 
-SETTINGS > **C6 BOARD**. [Telsiz](#telsizin-bağlantı-şeması) ve [GPS alıcısı](#gps-alıcısı-c6da-sürüm-555-c6-030) ikinci bir işlemciye (ESP32-C6-DevKitC-1) bağlanır; bu sayfa iki kart arasındaki bağlantıyı açar ve izler, C6'yı da bu bağlantı üzerinden günceller.
+SETTINGS > **C6 BOARD**. [Telsiz](#telsizin-baglanti-semasi) ve [GPS alıcısı](#gps-alicisi-c6da) ikinci bir işlemciye (ESP32-C6-DevKitC-1) bağlanır; bu sayfa iki kart arasındaki bağlantıyı açar ve izler, C6'yı da bu bağlantı üzerinden günceller.
 
 Bağlantı üç teldir (iki kart da 3,3 V):
 
-| Ekran kartı (ESP32-S3) | | Yardımcı kart (ESP32-C6-DevKitC-1) |
+| HamDeck (ESP32-S3) | | Yardımcı kart (ESP32-C6-DevKitC-1) |
 |---|---|---|
 | GPIO19 (RX) | ← | GPIO22 (TX) |
 | GPIO20 (TX) | → | GPIO23 (RX) |
 | GND | — | GND |
 
-1. **C6'ya temel yazılımı yükleyin** (bir kez, C6'nın kendi USB'sinden): Arduino IDE'de depodaki `HamDeckC6` klasörünü açın, kart olarak "ESP32C6 Dev Module" seçin ve yükleyin. C6'nın üstündeki LED mavi yanıp sönüyorsa ekran kartını arıyordur. Yükleme "No serial data received" hatasıyla durursa C6'daki J5 atlamasına bakın: takılı değilse port görünür ama modül beslenmez.
+1. **C6'ya temel yazılımı yükleyin** (bir kez, C6'nın kendi USB'sinden): Arduino IDE'de depodaki `HamDeckC6` klasörünü açın, kart olarak "ESP32C6 Dev Module" seçin ve yükleyin. C6'nın üstündeki LED mavi yanıp sönüyorsa HamDeck'i arıyordur. Yükleme "No serial data received" hatasıyla durursa C6'daki J5 atlamasına bakın: takılı değilse port görünür ama modül beslenmez.
 2. **Telleri bağlayın** (iki kart da kapalıyken).
 3. **Bağlantıyı açın:** SETTINGS > C6 BOARD > **LINK OFF** düğmesine dokunun. Birkaç saniye içinde `ONLINE` yazmalı, C6'nın LED'i yeşile dönmelidir.
 
 - Sayfa C6'nın kartını, yazılım ve protokol sürümünü, çalışma süresini, gelen / giden / bozuk çerçeve sayılarını ve C6'nın son günlük satırını gösterir.
 - `SEARCHING`: C6'dan yanıt yok (teller, besleme, C6'da yazılım var mı). `PROTOCOL MISMATCH`: iki yazılımın protokol sürümü farklı, C6 güncellenmeli.
-- **GPS girişi:** GPIO19 aynı zamanda GPS girişidir. Bağlantı açıkken ekran kartındaki GPS girişi kapanır; GPS sonraki sürümde C6'ya taşınacak. Bağlantıyı kapatınca GPS girişi geri gelir.
+- **GPS girişi:** GPIO19 aynı zamanda GPS girişidir. Bağlantı açıkken HamDeck'teki GPS girişi kapanır; GPS sonraki sürümde C6'ya taşınacak. Bağlantıyı kapatınca GPS girişi geri gelir.
 - Bağlantı varsayılan olarak kapalıdır; kapalıyken hiçbir şey değişmez.
 
 <table><tr>
 <td align="center"><img src="img/manual/c6-board.png" width="240" alt="C6 kart bağlantısı"><br>C6 BOARD</td>
 </tr></table>
 
-#### GPS alıcısı C6'da (sürüm 5.55, C6 0.3.0)
+#### <a id="gps-alicisi-c6da"></a>GPS alıcısı C6'da (sürüm 5.55, C6 0.3.0)
 
-Bağlantı açıkken GPS alıcısı ekran kartına değil C6'ya bağlanır:
+Bağlantı açıkken GPS alıcısı HamDeck'e değil C6'ya bağlanır:
 
 | GPS alıcısı | | C6-DevKitC-1 |
 |---|---|---|
@@ -280,33 +280,33 @@ Bağlantı açıkken GPS alıcısı ekran kartına değil C6'ya bağlanır:
 | VCC (3,3 V) | — | 3V3 |
 | GND | — | GND |
 
-- C6 alıcının hızını kendisi bulur (9600, 38400, 115200, 4800, 19200, 57600 sırayla denenir) ve sağlama toplamı tutan NMEA cümlelerini ekran kartına aktarır. Konum, saat, uydu sayısı ve gökyüzü haritası eskisi gibi STATION > GPS sayfasındadır; RECEIVER satırı `ON  C6 IO10  9600 baud` der.
+- C6 alıcının hızını kendisi bulur (9600, 38400, 115200, 4800, 19200, 57600 sırayla denenir) ve sağlama toplamı tutan NMEA cümlelerini HamDeck'e aktarır. Konum, saat, uydu sayısı ve gökyüzü haritası eskisi gibi STATION > GPS sayfasındadır; RECEIVER satırı `ON  C6 IO10  9600 baud` der.
 - GPS'i açıp kapatmak yine STATION > GPS sayfasındaki RECEIVER satırındandır. Kapalıyken C6'dan gelen cümleler yok sayılır.
 - C6 BOARD sayfasındaki `GPS` satırı C6'nın alıcıdan ne okuduğunu gösterir: hız ve cümle sayısı, ya da `no sentences yet`.
-- Bağlantıyı kapatırsanız ekran kartı yeniden kendi IO19 girişini dinler.
-- **C6'nın konsolu:** C6'da iki tam seri port vardır; biri bağlantıda, öteki GPS'te. Bu yüzden C6'nın USB konsolu GPS'in hızıyla (çoğu alıcıda 9600) yazar. C6'nın günlük satırları ayrıca ekran kartının konsolunda `C6: ...` diye görünür.
+- Bağlantıyı kapatırsanız HamDeck yeniden kendi IO19 girişini dinler.
+- **C6'nın konsolu:** C6'da iki tam seri port vardır; biri bağlantıda, öteki GPS'te. Bu yüzden C6'nın USB konsolu GPS'in hızıyla (çoğu alıcıda 9600) yazar. C6'nın günlük satırları ayrıca HamDeck'in konsolunda `C6: ...` diye görünür.
 
 <table><tr>
 <td align="center"><img src="img/manual/gps-via-c6.png" width="240" alt="GPS C6 üzerinden"><br>GPS, C6 üzerinden</td>
 </tr></table>
 
-#### Hat üzerinden ses sınaması (sürüm 5.57, C6 0.4.0)
+#### <a id="hat-uzerinden-ses-sinamasi"></a>Hat üzerinden ses sınaması (sürüm 5.57, C6 0.4.0)
 
 SETTINGS > C6 BOARD > **TEST**. Telsiz daha bağlı değilken iki kart arasındaki ses yolunu ölçer. Ses 16 kHz, 16 bit, 5 ms'lik parçalarla gider.
 
-- **C6 > S3:** C6 on saniye boyunca 1000 Hz sınama tonu yollar; ekran kartı hoparlörden çalar (SOUND 0 ise çalmaz ama yine ölçer) ve gelen akışı ölçer.
-- **S3 > C6:** ekran kartı on saniye ton yollar; C6 ölçer ve sonucu saniyede bir geri bildirir. Bu sınamada verici hiçbir zaman istenmez.
-- **LISTEN** (sürüm 5.61, C6 0.5.0): C6'nın IO0 girişine bağlı telsizin sesi ekran kartının hoparlöründen canlı çalınır. Süre sınırı yoktur; STOP, BACK ya da sayfadan çıkmak durdurur. Yalnızca alımdır, verici hiçbir zaman istenmez. Ses yaklaşık 0,2 saniye geriden gelir. `LEVEL` satırı girişteki ses gerilimini gösterir: `good level` uygun, `quiet` sessiz, `TOO LOUD` kırpılıyor (telsizin sesini kısın). Sürüm 5.64'ten beri ses 20 mV'nin altındayken hoparlör susar ve satırda `speaker muted` yazar: girişteki zayıf ton konuşma yokken duyulmaz. Konuşma gelince kendiliğinden açılır; açılmıyorsa telsizin sesini yükseltin.
+- **C6 > S3:** C6 on saniye boyunca 1000 Hz sınama tonu yollar; HamDeck hoparlörden çalar (SOUND 0 ise çalmaz ama yine ölçer) ve gelen akışı ölçer.
+- **S3 > C6:** HamDeck on saniye ton yollar; C6 ölçer ve sonucu saniyede bir geri bildirir. Bu sınamada verici hiçbir zaman istenmez.
+- **LISTEN** (sürüm 5.61, C6 0.5.0): C6'nın IO0 girişine bağlı telsizin sesi HamDeck'in hoparlöründen canlı çalınır. Süre sınırı yoktur; STOP, BACK ya da sayfadan çıkmak durdurur. Yalnızca alımdır, verici hiçbir zaman istenmez. Ses yaklaşık 0,2 saniye geriden gelir. `LEVEL` satırı girişteki ses gerilimini gösterir: `good level` uygun, `quiet` sessiz, `TOO LOUD` kırpılıyor (telsizin sesini kısın). Sürüm 5.64'ten beri ses 20 mV'nin altındayken hoparlör susar ve satırda `speaker muted` yazar: girişteki zayıf ton konuşma yokken duyulmaz. Konuşma gelince kendiliğinden açılır; açılmıyorsa telsizin sesini yükseltin.
 - Çalışırken aynı düğme **STOP** olur.
 
-> Telsizin hoparlör çıkışını IO0'a doğrudan bağlamayın: ayırıcı trafo, 1,65 V orta gerilim, 1 kΩ seri direnç ve iki koruma diyodu gerekir ([şema](#telsizin-bağlantı-şeması)).
+> Telsizin hoparlör çıkışını IO0'a doğrudan bağlamayın: ayırıcı trafo, 1,65 V orta gerilim, 1 kΩ seri direnç ve iki koruma diyodu gerekir ([şema](#telsizin-baglanti-semasi)).
 
 | Satırda | Anlamı |
 |---|---|
 | `parts` | Gelen parça sayısı (on saniyede yaklaşık 2000) |
 | `lost` | Yolda kaybolan parça |
 | `dropouts` | 60 ms'lik tamponu olan bir çalıcı kaç kez susardı (parçalar geç geldi) |
-| `S3 SERIAL` | Ekran kartının seri sayaçları: `fifo overflow` (donanım tamponu taştı), `buffer full` (okuma gecikti), `queue drops` (ana döngü gecikti). Hepsi 0 olmalı |
+| `S3 SERIAL` | HamDeck'in seri sayaçları: `fifo overflow` (donanım tamponu taştı), `buffer full` (okuma gecikti), `queue drops` (ana döngü gecikti). Hepsi 0 olmalı |
 | `longest gap` | İki parça arasındaki en uzun süre |
 | `buffer low` | Tamponun en dar anı (eksi değer: boşaldı) |
 | `tone` | Ölçülen ton frekansı; 1000 Hz olmalı |
@@ -317,7 +317,7 @@ SETTINGS > C6 BOARD > **TEST**. Telsiz daha bağlı değilken iki kart arasında
 <td align="center"><img src="img/manual/audio-test.png" width="240" alt="Hat ses sınaması"><br>LINK AUDIO TEST</td>
 </tr></table>
 
-#### RADIO: telsizle konuşma (sürüm 5.65, C6 0.6.0)
+#### <a id="radio-telsizle-konusma"></a>RADIO: telsizle konuşma (sürüm 5.65, C6 0.6.0)
 
 HOME > **RADIO** (sürüm 5.66'ya kadar SETTINGS > C6 BOARD içindeydi). C6'ya bağlı telsizin kanalını seçer ve kartın mikrofonundan gönderir. Sayfa açıkken telsiz kendiliğinden dinlenir.
 
@@ -333,7 +333,7 @@ HOME > **RADIO** (sürüm 5.66'ya kadar SETTINGS > C6 BOARD içindeydi). C6'ya b
 - **LOG:** gelen konuşmaların listesi (aşağıda).
 - C6'nın LED'i gönderirken kırmızı yanar.
 
-Verici, ses yarım saniye kesilirse ya da ekran kartı 2 saniye susarsa C6 tarafından bırakılır. 74HC595'in OE ucu ile 3V3 arasındaki 10 kΩ direnç şarttır: C6 açılırken ve yeniden başlarken vericiyi o kapalı tutar. Bağlantılar ve devrenin nasıl çalıştığı: [Telsizin bağlantı şeması](#telsizin-bağlantı-şeması).
+Verici, ses yarım saniye kesilirse ya da HamDeck 2 saniye susarsa C6 tarafından bırakılır. 74HC595'in OE ucu ile 3V3 arasındaki 10 kΩ direnç şarttır: C6 açılırken ve yeniden başlarken vericiyi o kapalı tutar. Bağlantılar ve devrenin nasıl çalıştığı: [Telsizin bağlantı şeması](#telsizin-baglanti-semasi).
 
 > Düğme telsizi gerçekten yayına geçirir. Yayın sizin sorumluluğunuzdadır: çağrı işaretinizi söyleyin, denemeyi yapay yükle ya da düşük güçte yapın.
 
@@ -346,7 +346,7 @@ Verici, ses yarım saniye kesilirse ya da ekran kartı 2 saniye susarsa C6 taraf
 <td align="center"><img src="img/manual/radio-keyer.png" width="240" alt="Telsiz keyer"><br>RADIO KEYER</td>
 </tr></table>
 
-#### Telsizin bağlantı şeması
+#### <a id="telsizin-baglanti-semasi"></a>Telsizin bağlantı şeması
 
 Telsiz C6'ya doğrudan değil, küçük bir arayüz devresiyle bağlanır. Devre TYT-5000 el telsizine göredir. Ses iki trafodan, kanal ve PTT beş optokuplörden geçer; C6 ile telsiz arasında bakır bağlantı yoktur. Başka bir telsizde devrenin mantığı aynıdır, ama tel sırası, mikrofon düzeyi ve kanal tablosu değişebilir.
 
@@ -361,19 +361,19 @@ Telsiz C6'ya doğrudan değil, küçük bir arayüz devresiyle bağlanır. Devre
 | 3V3 | — | 74HC595 bacak 16 ve 10, R5, R11, D1 | Besleme (5V değil) |
 | GND | — | 74HC595 bacak 8 ve C6 tarafındaki bütün GND'ler | Telsizin şasesine **bağlanmaz** |
 
-Ekran kartıyla C6 arasındaki üç tel [C6 BOARD](#c6-board-yardımcı-kart-sürüm-553), GPS'in telleri [GPS alıcısı C6'da](#gps-alıcısı-c6da-sürüm-555-c6-030) başlığındadır.
+HamDeck'le C6 arasındaki üç tel [C6 BOARD](#c6-board-yardimci-kart), GPS'in telleri [GPS alıcısı C6'da](#gps-alicisi-c6da) başlığındadır.
 
 **1. Dinleme: telsizin hoparlörü > GPIO0**
 
 ![Dinleme devresi](img/manual/radio-schematic-listen-tr.png)
 
-Telsizin sesi R13 ile zayıflatılır ve T1 trafosundan geçer. C6 eksi gerilim okuyamaz; R11 ile R12 sesi 3,3 V'un ortasına, 1,65 V'a oturtur. C15 ile C8 bu orta gerilimi sabit tutar, dip sesi azaltır; C15'in artı bacağı 1,65 V tarafındadır. R14, D1 ve D2 yüksek gerilimde C6'nın girişini korur; C9 ile C16 yüksek frekanslı paraziti süzer. C6 sesi saniyede 16 000 örnek olarak ekran kartına yollar, hoparlörden ekran kartı çalar.
+Telsizin sesi R13 ile zayıflatılır ve T1 trafosundan geçer. C6 eksi gerilim okuyamaz; R11 ile R12 sesi 3,3 V'un ortasına, 1,65 V'a oturtur. C15 ile C8 bu orta gerilimi sabit tutar, dip sesi azaltır; C15'in artı bacağı 1,65 V tarafındadır. R14, D1 ve D2 yüksek gerilimde C6'nın girişini korur; C9 ile C16 yüksek frekanslı paraziti süzer. C6 sesi saniyede 16 000 örnek olarak HamDeck'e yollar, hoparlörden HamDeck çalar.
 
 **2. Mikrofon: GPIO18 > telsizin mikrofon girişi**
 
 ![Mikrofon devresi](img/manual/radio-schematic-mic-tr.png)
 
-Konuşma ekran kartının mikrofonundan alınıp C6'ya gelir. GPIO18 sesi çok hızlı darbeler olarak verir; R1, C1, R2 ve C2 bunları yeniden sese çevirir. T2'den sonra R3 ile R4 sesi mikrofon düzeyine, yaklaşık yirmide bire indirir. C4 telsizin mikrofon ucundaki gerilimi devreden ayırır; artı bacağı telsiz tarafındadır. GPIO18 yalnızca gönderirken çalışır.
+Konuşma HamDeck'in mikrofonundan alınıp C6'ya gelir. GPIO18 sesi çok hızlı darbeler olarak verir; R1, C1, R2 ve C2 bunları yeniden sese çevirir. T2'den sonra R3 ile R4 sesi mikrofon düzeyine, yaklaşık yirmide bire indirir. C4 telsizin mikrofon ucundaki gerilimi devreden ayırır; artı bacağı telsiz tarafındadır. GPIO18 yalnızca gönderirken çalışır.
 
 **3. Kanal ve PTT: 74HC595 ve optokuplörler**
 
@@ -396,7 +396,7 @@ Telsizin kendi anahtarı 1. konumda, yani dört hat da açıkken bu tablo doğru
 
 **Gönderirken sırayla ne olur**
 
-1. HOLD TO TALK'a basınca ekran kartı mikrofon sesini 5 ms'lik parçalarla C6'ya yollar. Her parçada "gönder" işareti vardır.
+1. HOLD TO TALK'a basınca HamDeck mikrofon sesini 5 ms'lik parçalarla C6'ya yollar. Her parçada "gönder" işareti vardır.
 2. C6 bağlantının ayakta olduğuna bakar, GPIO18'i açar, 74HC595'in Q4 çıkışıyla PTT'ye basar ve LED'ini kırmızı yakar.
 3. Parmağınızı kaldırınca kalan ses çalınır, PTT bırakılır, GPIO18 kapanır.
 4. Ses yarım saniye, bağlantı 2 saniye kesilirse ya da süre dolarsa (konuşmada 10, KEYER'da 30 saniye) C6 PTT'yi kendisi bırakır. C6'nın yazılımı takılırsa kart yeniden başlar ve R5 çıkışları kapatır.
@@ -410,13 +410,13 @@ Telsizin kendi anahtarı 1. konumda, yani dört hat da açıkken bu tablo doğru
 - C6 GND'sini telsizin hoparlör, mikrofon ya da kanal şasesine bağlamayın; trafo ve optokuplörlerin ayırması boşa gider.
 - Önce C6 BOARD > TEST > LISTEN ile dinlemeyi, sonra yapay yükle ya da düşük güçte göndermeyi deneyin.
 
-#### RADIO CHANNELS: kanal listesi (sürüm 5.68)
+#### <a id="radio-channels-kanal-listesi"></a>RADIO CHANNELS: kanal listesi (sürüm 5.68)
 
 HOME > RADIO > kanal yazısı. On altı kanal, iki sayfa. Satıra dokununca o kanal seçilir ve RADIO sayfasına dönülür. **EDIT** önce adı (en çok 14 karakter), sonra frekansı (MHz) sorar; boş bırakılan alan silinir. Yazılanlar cihazda saklanır ve RADIO sayfasında görünür.
 
 > Frekans yalnızca sizin notunuzdur. Cihaz telsizin kanal anahtarını çevirir; kanalın gerçek frekansı telsizde programlıdır.
 
-#### RADIO KEYER: hafızalı keyer telsizden (sürüm 5.68, C6 0.7.0)
+#### <a id="radio-keyer-hafizali-keyer-telsizden"></a>RADIO KEYER: hafızalı keyer telsizden (sürüm 5.68, C6 0.7.0)
 
 HOME > RADIO > **KEYER**. TOOLS > KEYER ile aynı beş CW metni ve beş ses kaydı; birinde yaptığınız değişiklik ötekinde de görünür. Fark çıkıştadır: ses hoparlöre değil, C6 üzerinden doğrudan telsize gider ve PTT'ye cihaz basar.
 
@@ -426,7 +426,7 @@ HOME > RADIO > **KEYER**. TOOLS > KEYER ile aynı beş CW metni ve beş ses kayd
 - Bitince telsiz aynı sayfada dinlenir. SOUND kapalı olsa da gönderir.
 - C6 yazılımı 0.7.0'dan eskiyse göndermez: SETTINGS > C6 BOARD > UPDATE C6.
 
-#### RADIO LOG: gelen konuşmaların kaydı (sürüm 5.66)
+#### <a id="radio-log-gelen-konusmalarin-kaydi"></a>RADIO LOG: gelen konuşmaların kaydı (sürüm 5.66)
 
 HOME > RADIO > **LOG**. Telsizden gelen her konuşma bir satırdır: başladığı tarih ve saat, kanal, süre. En yenisi üsttedir.
 
@@ -437,9 +437,9 @@ HOME > RADIO > **LOG**. Telsizden gelen her konuşma bir satırdır: başladığ
 - **Ses cihaz kapanınca silinir.** Günlük satırları (son 200) kalır; telsiz sayfalarından çıkınca, sayfa hep açıksa 10 dakikada bir saklanır.
 - Kendi gönderdikleriniz kaydedilmez. Kayıtlar cihazdan dışarı gönderilmez.
 
-#### C6'yı ekran kartı üzerinden güncelleme (sürüm 5.54)
+#### <a id="c6yi-hamdeck-uzerinden-guncelleme"></a>C6'yı HamDeck üzerinden güncelleme (sürüm 5.54)
 
-C6 yazılımı ekran kartının yazılımının içinde taşınır. Ekran kartına yeni yazılım yükledikten sonra C6'daki sürüm içeridekinden farklıysa SETTINGS kutusunda `update ready` yazar ve C6 BOARD sayfasında **UPDATE C6** düğmesi parlar.
+C6 yazılımı HamDeck'in yazılımının içinde taşınır. HamDeck'e yeni yazılım yükledikten sonra C6'daki sürüm içeridekinden farklıysa SETTINGS kutusunda `update ready` yazar ve C6 BOARD sayfasında **UPDATE C6** düğmesi parlar.
 
 1. **UPDATE C6**'ya dokunun; düğme **CONFIRM?** olur. Altı saniye içinde bir kez daha dokunun. Güncelleme kendiliğinden başlamaz.
 2. `C6 UPDATE` satırı yüzdeyi gösterir, altında ilerleme çubuğu dolar; C6'nın LED'i mor yanar. Yaklaşık 300 KB'lik yazılım için beklenen süre 10 saniye dolayındadır (hesap; ölçülmedi).
@@ -447,12 +447,12 @@ C6 yazılımı ekran kartının yazılımının içinde taşınır. Ekran kartı
 
 - **Yarıda kesilirse** (CANCEL, tel çıkması, elektrik) C6'daki eski yazılım yerinde kalır; yeniden deneyebilirsiniz.
 - **Özet tutmazsa** C6 dosyayı atar, yeniden başlamaz; satır `FAILED: checksum wrong at the C6` olur.
-- **Geri dönüş:** yeni yazılım açıldıktan sonra 90 saniye içinde ekran kartıyla tanışamazsa ya da üç kez üst üste tanışamadan açılırsa C6 kendiliğinden önceki yazılıma döner. Bu yüzden güncellemeden hemen sonra bağlantıyı kapatmayın.
+- **Geri dönüş:** yeni yazılım açıldıktan sonra 90 saniye içinde HamDeck'le tanışamazsa ya da üç kez üst üste tanışamadan açılırsa C6 kendiliğinden önceki yazılıma döner. Bu yüzden güncellemeden hemen sonra bağlantıyı kapatmayın.
 - `NEEDS USB`: C6'da ilk yazılım (0.1.0) var; o sürüm bu yolu bilmez. 0.2.0'ı bir kez C6'nın kendi USB'sinden yükleyin, sonrakiler buradan gider.
 - `NO C6 FW`: bu yazılımın içinde C6 yazılımı yok.
 - `REINSTALL`: sürümler aynı; isterseniz aynı yazılımı yeniden gönderir.
 
-**Geliştiriciler için:** C6 kaynağını değiştirdiyseniz `HamDeckC6` klasörünü derleyin (Arduino IDE: Sketch > Export Compiled Binary) ve depo kökünde `python3 scripts/c6_embed.py HamDeckC6/build/esp32.esp32.esp32c6/HamDeckC6.ino.bin` çalıştırın; `EVBoard_AirRadar/src/c6_fw.h` yenilenir. Sonra ekran kartının yazılımını derleyip yükleyin.
+**Geliştiriciler için:** C6 kaynağını değiştirdiyseniz `HamDeckC6` klasörünü derleyin (Arduino IDE: Sketch > Export Compiled Binary) ve depo kökünde `python3 scripts/c6_embed.py HamDeckC6/build/esp32.esp32.esp32c6/HamDeckC6.ino.bin` çalıştırın; `EVBoard_AirRadar/src/c6_fw.h` yenilenir. Sonra HamDeck'in yazılımını derleyip yükleyin.
 
 <table><tr>
 <td align="center"><img src="img/manual/c6-update-ready.png" width="240" alt="C6 güncellemesi hazır"><br>Güncelleme hazır</td>
@@ -485,7 +485,7 @@ SETTINGS > **DISPLAY** kutusu bu sayfayı açar; sayfanın başlığı SCREEN & 
 - LED ekran açıkken de çalışır. Mesajı okuyunca yanıp sönme durur.
 - **Bu kartta ekranın arka ışığı yazılımla kapatılamaz.** Kapalı ekran karanlıkta hafifçe parlar ve güç tasarrufu sınırlıdır.
 
-#### THEME & CYCLE (sürüm 5.23)
+#### <a id="theme--cycle"></a>THEME & CYCLE (sürüm 5.23)
 
 SETTINGS > DISPLAY sayfasının altındaki **THEME & CYCLE** düğmesiyle açılır (sürüm 5.49'a kadar SETTINGS sayfasında ayrı bir kutuydu).
 
@@ -516,7 +516,7 @@ HOME > SETTINGS > SOUND. Kartın hoparlör bağlantısına bir hoparlör takıl�
 | APRS MESSAGE | Yeni APRS mesajının sesi: OFF / DOUBLE (çift) / SINGLE (tek) / TRIPLE (üçlü) |
 | MESH MESSAGE | Yeni MESH mesajının sesi; ikisi kulaktan ayırt edilsin diye ayrı seçilir |
 | SATELLITE ALARM | Kurulu geçiş uyarısının sesi: ON / OFF. Kapalıyken uyarı yine ekranı açar |
-| EMERGENCY ALARM | APRS ve radar (7500/7600/7700) acil durum alarmı ([APRS bölümüne](#acil-durum-alarmı) bakın): OFF / ON / ON + QUIET HRS |
+| EMERGENCY ALARM | APRS ve radar (7500/7600/7700) acil durum alarmı ([APRS bölümüne](#acil-durum-alarmi) bakın): OFF / ON / ON + QUIET HRS |
 | KEY CLICK | Her dokunuşta kısa bir tık sesi: OFF / ON |
 | QUIET HOURS | Sessiz saatler: OFF / 22:00 - 07:00 / 23:00 - 07:00 / 00:00 - 08:00 (yerel saat) |
 
@@ -526,7 +526,7 @@ HOME > SETTINGS > SOUND. Kartın hoparlör bağlantısına bir hoparlör takıl�
 - DMR modunda mesaj sesi çalmaz. Sessiz saatler saate bağlıdır; cihaz saati internetten almadan uygulanmaz.
 - 5.0'dan geçişte: "ALL MODES + SOUND" seçili bağlantının sesi korunur (DOUBLE); yalnızca "IN ALL MODES" seçili olan sessiz kalır (OFF).
 
-## 4. Uçak radarı
+## <a id="4-ucak-radari"></a>4. Uçak radarı
 
 Seçtiğiniz konumun çevresindeki uçakları gösterir. Veri iki gönüllü ADS-B ağından (adsb.fi ve adsb.lol) ve isteğe bağlı olarak yerel ağınızdaki `dump1090` / `readsb` alıcısından (`LOCAL ADS-B`) akışlı JSON ayrıştırıcıyla gelir.
 
@@ -559,7 +559,7 @@ Seçtiğiniz konumun çevresindeki uçakları gösterir. Veri iki gönüllü ADS
 | FILTER | Hızlı uçak süzgeci: ALL / MIL (askeri) / EMG (acil) / LOW<10k / HI>10k |
 | LOCAL ADS-B | Yerel ağınızdaki `dump1090` / `readsb` JSON adresi (ör. `http://192.168.1.50/data/aircraft.json`); boşsa yalnızca çevrimiçi ağlar kullanılır |
 
-### GLIDERS: planörler ve balonlar (sürüm 5.39)
+### <a id="gliders-planorler-ve-balonlar"></a>GLIDERS: planörler ve balonlar (sürüm 5.39)
 
 RADAR MENU > **GLIDERS**. Uçak radarına iki hedef türü daha ekler. İkisi de bu sayfada listelenir; radar menzilinin içindeyse uçak radarında kendi simgesiyle görünür (planör: baklava, balon: halka ve altında sepeti) ve dokununca uçaklarla aynı ayrıntı sayfası açılır.
 
@@ -619,7 +619,7 @@ RADAR MENU > **GLIDERS**. Uçak radarına iki hedef türü daha ekler. İkisi de
 <td align="center"><img src="img/manual/glider-detail.png" width="240" alt="Planör ayrıntısı"><br>ayrıntı</td>
 </tr></table>
 
-## 5. APRS haritası
+## <a id="5-aprs-haritasi"></a>5. APRS haritası
 
 OpenStreetMap haritası üzerinde çevrenizdeki APRS istasyonlarını gösterir. Çağrı işareti girilmişse cihaz APRS-IS ağına bağlanır. İstasyonlar yayın yaptıkça belirir; harita başta boştur.
 
@@ -646,7 +646,7 @@ OpenStreetMap haritası üzerinde çevrenizdeki APRS istasyonlarını gösterir.
 <td align="center"><img src="img/manual/aprs-menu.png" width="240" alt="APRS menüsü"><br>MENU</td>
 </tr></table>
 
-### Acil durum alarmı
+### <a id="acil-durum-alarmi"></a>Acil durum alarmı
 
 APRS'te bir istasyon konumunu Mic-E "Emergency" durumuyla gönderirse (el telsizlerindeki acil durum seçeneği) cihaz uyarı verir: ekran kapalıysa açılır, LED hızlı kırmızı yanıp söner, hoparlörden dört ton çalar; ana menüde APRS kutusunda ve sayfaların sol üst köşesinde **SOS** ve çağrı işareti görünür, harita durum satırı kırmızıya döner. İstasyonun sayfasını açınca ya da 10 dakika sonra uyarı susar; aynı istasyon için yarım saat içinde yeniden çalmaz.
 
@@ -656,7 +656,7 @@ APRS'te bir istasyon konumunu Mic-E "Emergency" durumuyla gönderirse (el telsiz
 - Deneme amaçlı gönderilen paketler de alarmı çaldırır. Kapatmak ya da sessiz saatlerde çalıp çalmayacağını seçmek için: HOME > SETTINGS > SOUND > EMERGENCY ALARM.
 - Bu bir bilgilendirmedir; gerçek bir acil durumda yetkili kurumlara haber verin.
 
-### APRS ayarları
+### <a id="aprs-ayarlari"></a>APRS ayarları
 
 MENU > APRS SETTINGS (iki sayfa; `<` ve `>` ile geçilir).
 
@@ -671,7 +671,7 @@ MENU > APRS SETTINGS (iki sayfa; `<` ve `>` ile geçilir).
 | MAP BRIGHTNESS | Haritanın parlaklığı |
 | CALLSIGN LABELS | İstasyonların yanında çağrı işareti |
 | RF LINKS ON MAP | Haritada doğrudan radyo bağlantılarının renkli çizgileri (bkz. NETWORK > RF LINKS) |
-| SITE DATA | Projenin sitesinden veri alma (sürüm 5.62; varsayılan **OFF**, ayarların 2. sayfasında). Bkz. [SITE DATA](#site-data-siteden-gelen-veriler-sürüm-562) |
+| SITE DATA | Projenin sitesinden veri alma (sürüm 5.62; varsayılan **OFF**, ayarların 2. sayfasında). Bkz. [SITE DATA](#site-data-siteden-gelen-veriler) |
 | KEEP STATIONS | Duyulmayan istasyonun haritada kalma süresi |
 | STAY CONNECTED | APRS bağlantısını başka modlarda da açık tutar (OFF / IN ALL MODES); ayrıntısı [MESH bölümünde](#8b-mesh-meshtastic) |
 | APRS SERVER | APRS-IS sunucu adresi (varsayılan `rotate.aprs2.net`; değişince yeniden bağlanır) |
@@ -679,7 +679,7 @@ MENU > APRS SETTINGS (iki sayfa; `<` ve `>` ile geçilir).
 | CLEAR MESSAGES | NVS'te saklanan APRS mesajlarını siler; ikinci dokunuş onaylar |
 | CLEAR MAP CACHE | Yalnızca FFat'taki harita karolarını siler; NVS'teki APRS mesajları ile FFat'ta atomik (`.tmp` + `rename`) olarak tutulan görüşme defteri, MESH mesaj/düğümleri, hava geçmişi ve 24 resimli SSTV galerisi korunur. Dosya bölümü açılamıyorsa "STORAGE ERROR" yazar ve hiçbir şey silinmez; bölümü yalnızca FACTORY RESET biçimlendirir. Doluluk oranını gösterir; ikinci dokunuş onaylar |
 
-### SITE DATA: siteden gelen veriler (sürüm 5.62)
+### <a id="site-data-siteden-gelen-veriler"></a>SITE DATA: siteden gelen veriler (sürüm 5.62)
 
 Projenin sitesi (hamdeck.serkantan.com.tr) Türkiye'nin APRS trafiğini sürekli dinler. `APRS SETTINGS > SITE DATA` açılınca cihaz oradan üç şey alır:
 
@@ -695,7 +695,7 @@ Projenin sitesi (hamdeck.serkantan.com.tr) Türkiye'nin APRS trafiğini sürekli
 
 Varsayılan olarak **kapalıdır**. Açarsanız konumunuz APRS ağına gönderilir; bu bilgi herkese açıktır ve arşivlenir. Konum varsayılan olarak 1–2 km belirsizlikle gönderilir. Sayfada simge, gönderme aralığı, yorum ve durum yazısı ayarlanır; SEND NOW ile elle gönderilir.
 
-### RF DECODER: internetsiz APRS (sürüm 5.22)
+### <a id="rf-decoder-internetsiz-aprs"></a>RF DECODER: internetsiz APRS (sürüm 5.22)
 
 APRS haritasında MENU > **RF DECODER** kutusu. Telsizinizi 144.800 MHz FM'e ayarlayıp hoparlörünü kartın mikrofonuna yaklaştırın; kart 1200 baud AFSK paket sesini çözer ve duyduğu APRS paketlerini listeler. İnternet gerekmez.
 
@@ -710,7 +710,7 @@ APRS haritasında MENU > **RF DECODER** kutusu. Telsizinizi 144.800 MHz FM'e aya
 <td align="center"><img src="img/manual/aprs-rf.png" width="240" alt="APRS RF çözücü"><br>RF DECODER</td>
 </tr></table>
 
-### NETWORK: APRS ağı (sürüm 5.29)
+### <a id="network-aprs-agi"></a>NETWORK: APRS ağı (sürüm 5.29)
 
 APRS haritasında MENU > **NETWORK** kutusu, APRS paketlerinden çıkarılan ağ bilgilerini toplar. Sayfa açıkken APRS-IS bağlantısı kurulur.
 
@@ -733,7 +733,7 @@ APRS haritasında MENU > **NETWORK** kutusu, APRS paketlerinden çıkarılan ağ
 <td align="center"><img src="img/manual/aprs-telemetry.png" width="220" alt="Telemetri"><br>TELEMETRY</td>
 </tr></table>
 
-### FRIENDS: arkadaş uyarısı (sürüm 5.31)
+### <a id="friends-arkadas-uyarisi"></a>FRIENDS: arkadaş uyarısı (sürüm 5.31)
 
 MENU > NETWORK > ALERTS, **FRIENDS** sayfasını açar (sürüm 5.49; önceden kendi kutusu vardı). Sayfa en çok 8 çağrı işaretini izler. Biri APRS'te duyulunca (ilk kez ya da 30 dakika sustuktan sonra) cihaz kısa bir ses çalar, ekran kapalıysa açar ve kimin duyulduğunu gösterir.
 
@@ -749,7 +749,7 @@ MENU > NETWORK > ALERTS, **FRIENDS** sayfasını açar (sürüm 5.49; önceden k
 <td align="center"><img src="img/manual/aprs-friend-badge.png" width="220" alt="Köşedeki uyarı"><br>köşedeki uyarı</td>
 </tr></table>
 
-### PROXIMITY: yaklaşma alarmı (sürüm 5.33)
+### <a id="proximity-yaklasma-alarmi"></a>PROXIMITY: yaklaşma alarmı (sürüm 5.33)
 
 MENU > NETWORK > ALERTS > **PROXIMITY** (sürüm 5.49'dan beri FRIENDS sayfasındaki düğme) listede olsun olmasın, herhangi bir istasyon konumunuza ayarladığınız uzaklıktan daha yakına **girince** uyarır.
 
@@ -763,7 +763,7 @@ MENU > NETWORK > ALERTS > **PROXIMITY** (sürüm 5.49'dan beri FRIENDS sayfasın
 <td align="center"><img src="img/manual/aprs-proximity.png" width="220" alt="Yaklaşma alarmı"><br>PROXIMITY</td>
 </tr></table>
 
-## 6. APRS mesajları
+## <a id="6-aprs-mesajlari"></a>6. APRS mesajları
 
 Haritadaki zarf simgesi ya da MENU > MESSAGES. Son 35 mesaj cihazın NVS belleğinde saklanır ve kapanınca silinmez.
 
@@ -852,7 +852,7 @@ Sekiz yerleşik amatör uydu (ISS, SO-50, AO-91, PO-101, AO-123, CAS-3H, RS-44, 
 
 Cihaz bir uydunun o an açık olup olmadığını bilmez; yalnızca gökyüzündeki yerini ve güneş ışığında olup olmadığını hesaplar. Bazı uydular programla ya da yalnızca güneş ışığında çalışır; bu notlar uydu sayfasında yazar.
 
-### Uydu ayarları
+### <a id="uydu-ayarlari"></a>Uydu ayarları
 
 MENU > SATELLITE SETTINGS.
 
@@ -910,7 +910,7 @@ Meshtastic düğümlerinin MQTT sunucusuna aktardığı trafiği gösterir ve ay
 
 ## 9. HAM RADIO
 
-HOME > HAM RADIO. Yedi kutu (sürüm 5.49): BAND PLAN, REPEATERS, PROPAGATION, DX & LOG (DX CLUSTER, POTA, LOGBOOK, PREFIX, KIWISDR), ON AIR (çevrimler, yarışmalar, kısa dalga yayınları), TOOLS ve EMERGENCY (frekanslar ve depremler). Bir yarışma ya da çevrim sürerken ON AIR kutusu, son bir saatte deprem uyarısı olduysa EMERGENCY kutusu sarı yanar. İstasyon saati HOME ekranındaki STATION kutusundadır. Aşağıdaki başlıklar sayfaları anlatır; her sayfanın yeri [menü ağacındadır](#menü-ağacı-sürüm-549).
+HOME > HAM RADIO. Yedi kutu (sürüm 5.49): BAND PLAN, REPEATERS, PROPAGATION, DX & LOG (DX CLUSTER, POTA, LOGBOOK, PREFIX, KIWISDR), ON AIR (çevrimler, yarışmalar, kısa dalga yayınları), TOOLS ve EMERGENCY (frekanslar ve depremler). Bir yarışma ya da çevrim sürerken ON AIR kutusu, son bir saatte deprem uyarısı olduysa EMERGENCY kutusu sarı yanar. İstasyon saati HOME ekranındaki STATION kutusundadır. Aşağıdaki başlıklar sayfaları anlatır; her sayfanın yeri [menü ağacındadır](#menu-agaci).
 
 <table><tr>
 <td align="center"><img src="img/manual/ham-menu.png" width="240" alt="HAM RADIO menüsü"><br>HAM RADIO</td>
@@ -1073,7 +1073,7 @@ PROPAGATION kutusu önce kutulu bir seçim sayfası açar: **ALL VIEW** (hepsini
 **RF LINKS** kutusu (sürüm 5.28) APRS paketlerinin yolundan **kimin kimi doğrudan radyoyla duyduğunu** çıkarır ve son 60 dakikanın bağlantılarını uzaktan yakına listeler: gönderen, duyan, gönderenin lokatörü, yön (duyan istasyondan), uzaklık, kaç dakika önce ve paket sayısı. Uzaklık kutusunun rengi yeşilden (yakın) sarıya, turuncuya ve kırmızıya (400 km üstü) gider. Bölgenizdeki olağan aktarıcı ağı yeşil-sarı görünür; çizgiler uzayıp turuncu-kırmızıya dönüyorsa VHF'te açılım (tropo) vardır.
 
 - Bir çağrı işaretine dokununca yalnızca o istasyon gösterilir: `hears` duyduğu, `is heard by` onu duyan istasyonlardır; yön o istasyondan verilir. **ALL** hepsine döner.
-- Aynı sayfa APRS menüsünde **NETWORK > RF LINKS** ile de açılır ([5. bölümde NETWORK](#network-aprs-ağı-sürüm-529)). APRS haritasında bir istasyona dokunduğunuzda, çağrı işareti röle listesinde kayıtlıysa (ör. `YM6KTK-3` → `YM6KTK`) sayfanın üstünde rölenin frekansı, kayması ve tonu da yazar (`RPT 145.7875 -0.6 T88.5`).
+- Aynı sayfa APRS menüsünde **NETWORK > RF LINKS** ile de açılır ([5. bölümde NETWORK](#network-aprs-agi)). APRS haritasında bir istasyona dokunduğunuzda, çağrı işareti röle listesinde kayıtlıysa (ör. `YM6KTK-3` → `YM6KTK`) sayfanın üstünde rölenin frekansı, kayması ve tonu da yazar (`RPT 145.7875 -0.6 T88.5`).
 - **ON MAP** bağlantıları APRS haritasına renkli çizgi olarak çizer ve haritayı açar. Katmanı `APRS SETTINGS > RF LINKS ON MAP` ile kapatırsınız.
 - Sayfa açıkken APRS-IS'e bağlanılır. Görülen alan APRS haritasının çevresidir; haritayı uzaklaştırırsanız daha geniş alan izlenir. Bir istasyonun bağlantısı ancak konum paketi duyulduktan sonra çizilebilir.
 - Sınırlar: adını yola yazmayan aktarıcıların (WIDE1 gibi) atlamaları bilinemez, bunlar atlanır. HF APRS geçitleri uzun bağlantı gibi görünebilir.
@@ -1206,7 +1206,7 @@ PROPAGATION kutusu önce kutulu bir seçim sayfası açar: **ALL VIEW** (hepsini
 <td align="center"><img src="img/manual/ham-rst.png" width="240" alt="RST"><br>RST REPORT</td>
 </tr></table>
 
-#### KEYER (hafızalı keyer, sürüm 5.50)
+#### <a id="keyer-hafizali-keyer"></a>KEYER (hafızalı keyer, sürüm 5.50)
 
 HAM RADIO > TOOLS > **KEYER**. Sık tekrarlanan çağrıları (POTA, yarışma, CQ) tek dokunuşla gönderir: beş **CW** metni ve beş **ses** kaydı. Fikir TA3OPS'un ESP32-S3 hafızalı keyer'inden alındı.
 
@@ -1409,7 +1409,7 @@ HOME > STATION > GPS. Karta doğrudan bir GPS modülü bağlanabilir ve konumu c
 <td align="center"><img src="img/manual/gps-sky.png" width="240" alt="GPS SKY"><br>SKY (simülasyon verisi)</td>
 </tr></table>
 
-## 10. BOOT tuşu
+## <a id="10-boot-tusu"></a>10. BOOT tuşu
 
 | Basış | İşlev |
 |---|---|

@@ -7,8 +7,8 @@
 | Parça | Durum |
 |---|---|
 | ESP32-S3-LCD-EV-Board, ana kart v1.4 ya da v1.5 | Gerekli |
-| SUB2 ekran kartı (480×480, FT5x06 dokunmatik) | Bütün özellikler |
-| SUB3 ekran kartı (800×480, GT1151 dokunmatik) | GT1151 dokunmatik ve tam menü/mod desteği (5.20, 14 MHz PCLK); yalnızca derlendi, kartta hiç denenmedi |
+| SUB2 ekran (480×480, FT5x06 dokunmatik) | Bütün özellikler |
+| SUB3 ekran (800×480, GT1151 dokunmatik) | GT1151 dokunmatik ve tam menü/mod desteği (5.20, 14 MHz PCLK); yalnızca derlendi, kartta hiç denenmedi |
 | Hoparlör (kartın hoparlör çıkışına) | İsteğe bağlı; DMR sesi, uyarı ve mesaj sesleri, Mors ve DTMF için |
 | GPS modülü (NEO-6M / NEO-7M / NEO-M8N) | İsteğe bağlı; J5 bağlantısı, modülün TX ucu IO19'a |
 
