@@ -334,8 +334,8 @@ static bool ctRunningNow() {
 }
 
 static void ctSpan(uint32_t s, char* out, size_t n) {
-  if (s >= 86400UL)     snprintf(out, n, "%lud %luh", (unsigned long)(s / 86400UL), (unsigned long)((s % 86400UL) / 3600UL));
-  else if (s >= 3600UL) snprintf(out, n, "%luh %02lum", (unsigned long)(s / 3600UL), (unsigned long)((s % 3600UL) / 60UL));
+  if (s >= 86400UL)     snprintf(out, n, tr("%lud %luh"), (unsigned long)(s / 86400UL), (unsigned long)((s % 86400UL) / 3600UL));
+  else if (s >= 3600UL) snprintf(out, n, tr("%luh %02lum"), (unsigned long)(s / 3600UL), (unsigned long)((s % 3600UL) / 60UL));
   else                  snprintf(out, n, "%lumin", (unsigned long)((s + 59UL) / 60UL));
 }
 
@@ -505,7 +505,7 @@ static void drawNetsBody() {
     lcd.setTextSize(1);
     lcd.setTextColor(green, TFT_BLACK);
     const int wd = (int)((st / 86400UL + 3UL) % 7UL);
-    if (e.startMin < 0) snprintf(buf, sizeof(buf), "%.3s all day  %s", WD + wd * 3, e.where);
+    if (e.startMin < 0) snprintf(buf, sizeof(buf), tr("%.3s all day  %s"), WD + wd * 3, e.where);
     else snprintf(buf, sizeof(buf), "%.3s %02d:%02d %umin  %s", WD + wd * 3, e.startMin / 60, e.startMin % 60, (unsigned)e.durMin, e.where);
     if (e.tone[0]) snprintf(buf + strlen(buf), sizeof(buf) - strlen(buf), " T%s", e.tone);
     if (e.call[0]) snprintf(buf + strlen(buf), sizeof(buf) - strlen(buf), "  %s", e.call);
@@ -529,7 +529,7 @@ static void drawNetsBody() {
   uint16_t color = green;
   if (ntBusy) snprintf(buf, sizeof(buf), tr("downloading..."));
   else if (ntHttp != 0 && ntTriedUnix != 0) {
-    snprintf(buf, sizeof(buf), "download failed (%d)%s", ntHttp, ntFetchedUnix ? "; showing the last list" : "");
+    snprintf(buf, sizeof(buf), tr("download failed (%d)%s"), ntHttp, ntFetchedUnix ? tr("; showing the last list") : "");
     color = TFT_YELLOW;
   } else if (ntFetchedUnix != 0) snprintf(buf, sizeof(buf), tr("%d nets; times are Turkey time; check with the organiser before you call"), ntShownN);
   else buf[0] = 0;
@@ -733,7 +733,7 @@ static void drawSwlBody() {
   uint16_t color = green;
   if (swBusy) snprintf(buf, sizeof(buf), tr("downloading..."));
   else if (swHttp != 0 && swTriedUnix != 0) {
-    snprintf(buf, sizeof(buf), "download failed (%d)%s", swHttp, swFetchedUnix ? "; showing the last list" : "");
+    snprintf(buf, sizeof(buf), tr("download failed (%d)%s"), swHttp, swFetchedUnix ? tr("; showing the last list") : "");
     color = TFT_YELLOW;
   } else if (expired) {
     snprintf(buf, sizeof(buf), tr("the schedule season has changed: rows marked old may be wrong"));
@@ -759,8 +759,8 @@ static bool ctReminder(char* out, size_t n) {
   }
   if (best >= 0) {
     ctSpan(bestSecs, a, sizeof(a));
-    if (bestState == 1) snprintf(out, n, "NET NOW: %.30s, %.22s (%s left)", ntEvt[best].name, ntEvt[best].where, a);
-    else                snprintf(out, n, "NET in %s: %.30s, %.22s", a, ntEvt[best].name, ntEvt[best].where);
+    if (bestState == 1) snprintf(out, n, tr("NET NOW: %.30s, %.22s (%s left)"), ntEvt[best].name, ntEvt[best].where, a);
+    else                snprintf(out, n, tr("NET in %s: %.30s, %.22s"), a, ntEvt[best].name, ntEvt[best].where);
     return true;
   }
   int w;
@@ -773,8 +773,8 @@ static bool ctReminder(char* out, size_t n) {
   }
   if (best < 0) return false;
   ctSpan(bestSecs, a, sizeof(a));
-  if (bestState == 1) snprintf(out, n, "CONTEST NOW: %.36s (%s left)", ctEvt[best].name, a);
-  else                snprintf(out, n, "CONTEST in %s: %.36s", a, ctEvt[best].name);
+  if (bestState == 1) snprintf(out, n, tr("CONTEST NOW: %.36s (%s left)"), ctEvt[best].name, a);
+  else                snprintf(out, n, tr("CONTEST in %s: %.36s"), a, ctEvt[best].name);
   return true;
 }
 
@@ -803,7 +803,7 @@ static void drawContestBody() {
     lcd.setTextColor(green, TFT_BLACK);
     ctStamp(e.st[w], a, sizeof(a));
     ctStamp(e.en[w], b, sizeof(b));
-    if (e.n > 1) snprintf(buf, sizeof(buf), "%s - %s UTC (%d sessions)", a, b, (int)e.n);
+    if (e.n > 1) snprintf(buf, sizeof(buf), tr("%s - %s UTC (%d sessions)"), a, b, (int)e.n);
     else         snprintf(buf, sizeof(buf), "%s - %s UTC", a, b);
     lcd.drawString(buf, 20, y + 20);
     ctSpan(until > unix ? until - unix : 0, a, sizeof(a));
@@ -828,7 +828,7 @@ static void drawContestBody() {
   uint16_t color = green;
   if (ctBusy) snprintf(buf, sizeof(buf), tr("downloading..."));
   else if (ctHttp != 0 && ctTriedUnix != 0) {
-    snprintf(buf, sizeof(buf), "download failed (%d)%s", ctHttp, ctFetchedUnix ? "; showing the last list" : "");
+    snprintf(buf, sizeof(buf), tr("download failed (%d)%s"), ctHttp, ctFetchedUnix ? tr("; showing the last list") : "");
     color = TFT_YELLOW;
   } else if (ctFetchedUnix != 0 && unix >= ctFetchedUnix) {
     const uint32_t ago = unix - ctFetchedUnix;

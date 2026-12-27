@@ -292,7 +292,7 @@ static int ognRangeKm() {
 
 static bool ognWanted() {
   ognLoad();
-  return ognOn && !wifiSetupActive && (appMode == MODE_RADAR || screen == SCR_AIR_XTRA);
+  return ognOn && !wifiSetupActive && (appMode == MODE_RADAR || screen == SCR_GLIDERS);
 }
 
 // Arka plan görevinde: bağlan ve giriş satırını gönder
@@ -808,32 +808,34 @@ static void abAfterUpdate() {
   for (int i = 0; i < abN; i++) abToList(i);
 }
 
-// ---------- sayfa (RADAR MENU > GLIDERS) ----------
-const int XT_ROWS = 5, XT_OGN_Y0 = 78, XT_SND_Y0 = 250, XT_DY = 22;
+// ---------- sayfalar: RADAR MENU > GLIDERS (SCR_GLIDERS) ve BALLOONS (SCR_AIR_XTRA); 5.72'ye dek tek sayfaydı ----------
+const int XT_ROWS = 12, XT_Y0 = 82, XT_DY = 22;         // (en çok SONDE_MAX balon: hepsi sığar)
 
-static void xtTileHint(char* out, size_t n) {
+static void ognTileHint(char* out, size_t n) {
   ognLoad();
   int shown, hidden, waiting;
   ognCounts(shown, hidden, waiting);
-  if (ognOn && ognState == OGN_ONLINE) snprintf(out, n, "%d glider%s, %d balloon%s", shown, shown == 1 ? "" : "s", sondeN, sondeN == 1 ? "" : "s");
-  else if (sondeN > 0)                 snprintf(out, n, "OGN %s, %d balloon%s", ognOn ? tr("on") : tr("off"), sondeN, sondeN == 1 ? "" : "s");
-  else                                 snprintf(out, n, "OGN %s, balloons", ognOn ? tr("on") : tr("off"));
+  if (ognOn && ognState == OGN_ONLINE) snprintf(out, n, tr("%d in the air"), shown);
+  else                                 snprintf(out, n, "OGN %s", ognOn ? tr("on") : tr("off"));
 }
 
-static void drawAirXtraBody() {
+static void sondeTileHint(char* out, size_t n) {
+  if (sondeN > 0) snprintf(out, n, tr("%d in the list"), sondeN);
+  else            snprintf(out, n, "%s", tr("weather balloons"));
+}
+
+static void drawGlidersBody() {
   char buf[96], a[16], d[16];
   xtDrawMs = millis();
   xtDirty = false;
-  lcd.fillRect(15, 60, 450, 132, TFT_BLACK);
-  lcd.fillRect(15, 232, 450, 132, TFT_BLACK);
-  // planörler
+  lcd.fillRect(15, 60, 450, XT_Y0 + XT_ROWS * XT_DY - 60, TFT_BLACK);
   int shown, hidden, waiting;
   ognCounts(shown, hidden, waiting);
   uint16_t color = green;
-  if (!ognOn)                          snprintf(buf, sizeof(buf), "OFF - press OGN ON (area: the radar range, at most %d km)", OGN_RANGE_MAX_KM);
+  if (!ognOn)                          snprintf(buf, sizeof(buf), tr("OFF - press OGN ON (area: the radar range, at most %d km)"), OGN_RANGE_MAX_KM);
   else if (ognState != OGN_ONLINE)     snprintf(buf, sizeof(buf), WiFi.status() == WL_CONNECTED ? tr("connecting...") : tr("needs WiFi"));
-  else if (ognDdbHttp != 0 && waiting) { snprintf(buf, sizeof(buf), "device database not reachable (error %d): %d stay hidden", ognDdbHttp, waiting); color = TFT_YELLOW; }
-  else                                 snprintf(buf, sizeof(buf), "connected: %d shown, %d hidden by the owner's choice, %d being checked", shown, hidden, waiting);
+  else if (ognDdbHttp != 0 && waiting) { snprintf(buf, sizeof(buf), tr("device database not reachable (error %d): %d stay hidden"), ognDdbHttp, waiting); color = TFT_YELLOW; }
+  else                                 snprintf(buf, sizeof(buf), tr("connected: %d shown, %d hidden by the owner's choice, %d being checked"), shown, hidden, waiting);
   lcd.setTextDatum(top_center);
   lcd.setTextSize(1);
   lcd.setTextColor(color, TFT_BLACK);
@@ -858,28 +860,34 @@ static void drawAirXtraBody() {
     if (t.climbFpm != NO_VALUE) snprintf(buf, sizeof(buf), "%-9.9s %7s %+5.1f %6s %-3s", name, a, t.climbFpm * 0.00508f, d, compass16(bearingDeg(homeLat, homeLon, t.lat, t.lon)));
     else                        snprintf(buf, sizeof(buf), "%-9.9s %7s       %6s %-3s", name, a, d, compass16(bearingDeg(homeLat, homeLon, t.lat, t.lon)));
     lcd.setTextColor(show == 2 ? (uint16_t)TFT_WHITE : greenBright, TFT_BLACK);
-    lcd.drawString(buf, 20, XT_OGN_Y0 + r * XT_DY);
+    lcd.drawTablo(buf, 20, XT_Y0 + r * XT_DY);
   }
   if (ognOn && ognState == OGN_ONLINE && n == 0) {
     lcd.setTextColor(greenDim, TFT_BLACK);
-    lcd.drawString(waiting ? tr("checking the device database") : tr("nothing in the air nearby"), 20, XT_OGN_Y0);
+    lcd.drawString(waiting ? tr("checking the device database") : tr("nothing in the air nearby"), 20, XT_Y0);
   }
-  // balonlar
+}
+
+static void drawAirXtraBody() {
+  char buf[96], a[16], d[16];
+  xtDrawMs = millis();
+  xtDirty = false;
+  lcd.fillRect(15, 60, 450, XT_Y0 + XT_ROWS * XT_DY - 60, TFT_BLACK);
   const uint32_t unix = (uint32_t)time(nullptr);
-  color = green;
+  uint16_t color = green;
   if (sondeBusy)                       snprintf(buf, sizeof(buf), tr("asking SondeHub..."));
   else if (sondeFetchedUnix == 0 && sondeHttp != 0) { snprintf(buf, sizeof(buf), tr("SondeHub: no data (error %d)"), sondeHttp); color = TFT_YELLOW; }
-  else if (sondeFetchedUnix == 0)      snprintf(buf, sizeof(buf), "not asked yet - press UPDATE (asked only then, at most every 10 min)");
+  else if (sondeFetchedUnix == 0)      snprintf(buf, sizeof(buf), tr("not asked yet - press UPDATE (asked only then, at most every 10 min)"));
   else {
     const uint32_t ago = unix > sondeFetchedUnix ? (unix - sondeFetchedUnix) / 60 : 0;
     if (sondeHttp != 0) { snprintf(buf, sizeof(buf), tr("last try failed (error %d) - list from %lu min ago"), sondeHttp, (unsigned long)ago); color = TFT_YELLOW; }
-    else snprintf(buf, sizeof(buf), "asked %lu min ago: %d within %d km heard in the last 3 h", (unsigned long)ago, sondeN, SONDE_DIST_KM);
+    else snprintf(buf, sizeof(buf), tr("asked %lu min ago: %d within %d km heard in the last 3 h"), (unsigned long)ago, sondeN, SONDE_DIST_KM);
   }
   if (abN > 0 && !sondeBusy && strlen(buf) < 58) snprintf(buf + strlen(buf), sizeof(buf) - strlen(buf), " (%d by APRS)", abN);
   lcd.setTextDatum(top_center);
   lcd.setTextSize(1);
   lcd.setTextColor(color, TFT_BLACK);
-  lcd.drawString(buf, 240, 234);
+  lcd.drawString(buf, 240, 62);
   lcd.setTextDatum(top_left);
   lcd.setTextSize(2);
   for (int r = 0; r < XT_ROWS && r < sondeN; r++) {
@@ -892,46 +900,59 @@ static void drawAirXtraBody() {
     if (!isnan(s.velV)) snprintf(buf, sizeof(buf), "%-9.9s %7s %+3.0f %5s %-3s %3s", s.serial, a, s.velV, d, compass16(bearingDeg(homeLat, homeLon, s.lat, s.lon)), ag);
     else                snprintf(buf, sizeof(buf), "%-9.9s %7s     %5s %-3s %3s", s.serial, a, d, compass16(bearingDeg(homeLat, homeLon, s.lat, s.lon)), ag);
     lcd.setTextColor(age <= SONDE_RADAR_S ? (uint16_t)TFT_WHITE : greenBright, TFT_BLACK);
-    lcd.drawString(buf, 20, XT_SND_Y0 + r * XT_DY);
+    lcd.drawTablo(buf, 20, XT_Y0 + r * XT_DY);
   }
   if (sondeFetchedUnix != 0 && sondeN == 0 && !sondeBusy) {
     lcd.setTextColor(greenDim, TFT_BLACK);
-    lcd.drawString(tr("no balloon heard nearby"), 20, XT_SND_Y0);
+    lcd.drawString(tr("no balloon heard nearby"), 20, XT_Y0);
   }
 }
 
-static void drawAirXtra() {
+static void drawGliders() {
   ognLoad();
-  uiTitle(tr("GLIDERS & BALLOONS"));
+  uiTitle(tr("GLIDERS"));
   lcd.setTextDatum(top_center);
   lcd.setTextSize(1);
   lcd.setTextColor(greenDim, TFT_BLACK);
   lcd.drawString(tr("GLIDERS - Open Glider Network, glidernet.org (ODbL): name, height, climb"), 240, 48);
-  lcd.drawString(tr("owners' choices in the OGN device database are followed: untracked ones are"), 240, 192);
-  lcd.drawString(tr("never shown, unregistered or unidentified ones only by their type"), 240, 202);
-  lcd.drawFastHLine(18, 214, 444, greenDark);
-  lcd.drawString(tr("BALLOONS - SondeHub, sondehub.org (CC BY-SA 2.0): height, climb, last heard"), 240, 220);
-  lcd.drawString(tr("tap a balloon to follow it live (TRACK); last known positions otherwise"), 240, 366);
-  lcd.drawString(tr("both also appear on the aircraft radar when they are inside its range"), 240, 378);
-  drawAirXtraBody();
+  lcd.drawString(tr("owners' choices in the OGN device database are followed: untracked ones are"), 240, 354);
+  lcd.drawString(tr("never shown, unregistered or unidentified ones only by their type"), 240, 366);
+  lcd.drawString(tr("those inside the radar range are on the aircraft radar too"), 240, 378);
+  drawGlidersBody();
   uiButton(SP3_BACK_X, SATB_Y, SP3_W, SATB_H, tr("BACK"), false);
   uiButton(SP3_DOP_X, SATB_Y, SP3_W, SATB_H, ognOn ? tr("OGN ON") : tr("OGN OFF"), ognOn);
+  uiButton(SP3_ALARM_X, SATB_Y, SP3_W, SATB_H, tr("BALLOONS"), false);
+}
+
+static void drawAirXtra() {
+  uiTitle(tr("BALLOONS"));
+  lcd.setTextDatum(top_center);
+  lcd.setTextSize(1);
+  lcd.setTextColor(greenDim, TFT_BLACK);
+  lcd.drawString(tr("BALLOONS - SondeHub, sondehub.org (CC BY-SA 2.0): height, climb, last heard"), 240, 48);
+  lcd.drawString(tr("tap a balloon to follow it live (TRACK); last known positions otherwise"), 240, 354);
+  lcd.drawString(tr("those inside the radar range are on the aircraft radar too"), 240, 366);
+  drawAirXtraBody();
+  uiButton(SP3_BACK_X, SATB_Y, SP3_W, SATB_H, tr("BACK"), false);
+  uiButton(SP3_DOP_X, SATB_Y, SP3_W, SATB_H, tr("GLIDERS"), false);
   uiButton(SP3_ALARM_X, SATB_Y, SP3_W, SATB_H, tr("UPDATE"), sondeBusy);
 }
 
-static void airXtraTap(int x, int y) {
-  if (inRect(x, y, SP3_BACK_X, SATB_Y, SP3_W, SATB_H)) {
-    showScreen(SCR_MENU);
-    return;
-  }
+static void glidersTap(int x, int y) {
+  if (inRect(x, y, SP3_BACK_X, SATB_Y, SP3_W, SATB_H)) { showScreen(SCR_MENU); return; }
+  if (inRect(x, y, SP3_ALARM_X, SATB_Y, SP3_W, SATB_H)) { showScreen(SCR_AIR_XTRA); return; }
   if (inRect(x, y, SP3_DOP_X, SATB_Y, SP3_W, SATB_H)) {
     ognOn = !ognOn;
     lcd.fillScreen(TFT_BLACK);                          // (kayıt sırasında ekran titrer)
     ognSave();
     if (ognOn) ognNextTryMs = millis();
-    drawAirXtra();
-    return;
+    drawGliders();
   }
+}
+
+static void airXtraTap(int x, int y) {
+  if (inRect(x, y, SP3_BACK_X, SATB_Y, SP3_W, SATB_H)) { showScreen(SCR_MENU); return; }
+  if (inRect(x, y, SP3_DOP_X, SATB_Y, SP3_W, SATB_H)) { showScreen(SCR_GLIDERS); return; }
   if (inRect(x, y, SP3_ALARM_X, SATB_Y, SP3_W, SATB_H)) {
     int why = 0;
     if (sondeRequest(&why)) { drawAirXtra(); return; }
@@ -939,17 +960,17 @@ static void airXtraTap(int x, int y) {
       char buf[80];
       const uint32_t unix = (uint32_t)time(nullptr);
       const uint32_t left = SONDE_MIN_GAP_S - (unix - sondeTriedUnix);
-      snprintf(buf, sizeof(buf), "SondeHub asks apps not to poll: next UPDATE in %lu min", (unsigned long)((left + 59) / 60));
-      lcd.fillRect(15, 232, 450, 12, TFT_BLACK);
+      snprintf(buf, sizeof(buf), tr("SondeHub asks apps not to poll: next UPDATE in %lu min"), (unsigned long)((left + 59) / 60));
+      lcd.fillRect(15, 60, 450, 12, TFT_BLACK);
       lcd.setTextDatum(top_center);
       lcd.setTextSize(1);
       lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
-      lcd.drawString(buf, 240, 234);
+      lcd.drawString(buf, 240, 62);
     }
     return;
   }
-  if (x >= 15 && x < 465 && y >= XT_SND_Y0 && y < XT_SND_Y0 + XT_ROWS * XT_DY) {   // balon satırı: izleme sayfası (67_balon_takip.ino)
-    const int r = (y - XT_SND_Y0) / XT_DY;
+  if (x >= 15 && x < 465 && y >= XT_Y0 && y < XT_Y0 + XT_ROWS * XT_DY) {   // balon satırı: izleme sayfası (67_balon_takip.ino)
+    const int r = (y - XT_Y0) / XT_DY;
     if (r < sondeN) stOpen(r);
   }
 }
@@ -972,7 +993,7 @@ static void xtService(uint32_t now) {
     if (screen == SCR_AIR_XTRA) drawAirXtra();
   }
   stService(now);                                       // tek balonun canlı izlenmesi (67_balon_takip.ino)
-  if (screen == SCR_AIR_XTRA && ((xtDirty && now - xtDrawMs >= 2000UL) || now - xtDrawMs >= 30000UL)) drawAirXtraBody();
+  if ((screen == SCR_AIR_XTRA || screen == SCR_GLIDERS) && ((xtDirty && now - xtDrawMs >= 2000UL) || now - xtDrawMs >= 30000UL)) { if (screen == SCR_GLIDERS) drawGlidersBody(); else drawAirXtraBody(); }
 }
 
 

@@ -1,6 +1,6 @@
 // 67_balon_takip.ino - tek bir balonu canlı izleme: yere inen sondayı bulmak için (v5.40)
 //
-// GLIDERS sayfasında bir balon satırına dokununca açılır (SCR_SONDE_TRACK). TRACK açılınca cihaz YALNIZCA o balonun
+// BALLOONS sayfasında bir balon satırına dokununca açılır (SCR_SONDE_TRACK). TRACK açılınca cihaz YALNIZCA o balonun
 // verisini SondeHub'ın canlı akışından alır. Bu, SondeHub'ın kendi önerdiği yoldur (API sayfası: düzenli sorgu yapmayın,
 // canlı veri için WebSocket üzerinden MQTT akışını kullanın):
 //   1) GET https://api.v2.sondehub.org/sondes/websocket  -> akışın (imzalı) wss:// adresi; her bağlantı denemesinde bir kez
@@ -769,15 +769,15 @@ static bool sdNote(char* out, size_t n, uint16_t& color) {
   if (sdState == SD_DUCT) {
     fmtAltitude(a, sizeof(a), (int)lroundf(sdBaseM / 0.3048f));
     fmtAltitude(b, sizeof(b), (int)lroundf(sdTopM / 0.3048f));
-    snprintf(out, n, "sonde %s %02d:%02d UTC, %s %s: DUCT %s-%s (dM %.0f)", sdSerial, hh, mm, d, dir, a, b, sdDM);
+    snprintf(out, n, tr("sonde %s %02d:%02d UTC, %s %s: DUCT %s-%s (dM %.0f)"), sdSerial, hh, mm, d, dir, a, b, sdDM);
     color = TFT_YELLOW;
   } else if (sdState == SD_STRONG) {
     fmtAltitude(a, sizeof(a), (int)lroundf(sdGradM / 0.3048f));
-    snprintf(out, n, "sonde %s %02d:%02d UTC, %s %s: steep gradient near %s, no duct", sdSerial, hh, mm, d, dir, a);
+    snprintf(out, n, tr("sonde %s %02d:%02d UTC, %s %s: steep gradient near %s, no duct"), sdSerial, hh, mm, d, dir, a);
   } else {
     fmtAltitude(a, sizeof(a), (int)lroundf(sdLoM / 0.3048f));
     fmtAltitude(b, sizeof(b), (int)lroundf(sdHiM / 0.3048f));
-    snprintf(out, n, "sonde %s %02d:%02d UTC, %s %s: no duct between %s and %s", sdSerial, hh, mm, d, dir, a, b);
+    snprintf(out, n, tr("sonde %s %02d:%02d UTC, %s %s: no duct between %s and %s"), sdSerial, hh, mm, d, dir, a, b);
   }
   return true;
 }
@@ -793,30 +793,31 @@ static bool stStatusText(char* out, size_t n) {
     return true;
   }
   const SondeRec& s = sondes[k];
-  char a[16], d[16], buf[80];
+  char a[16], d[16], buf[96];
   const uint32_t unix = (uint32_t)time(nullptr);
   if (s.altM != NO_VALUE) fmtAltitude(a, sizeof(a), (int)lroundf(s.altM / 0.3048f));
   else snprintf(a, sizeof(a), "--");
   if (stPhase == STP_LANDED) {
     const float la = stEstOk ? stEstLat : s.lat, lo = stEstOk ? stEstLon : s.lon;
     fmtDistance(d, sizeof(d), distanceKm(homeLat, homeLon, la, lo));
-    snprintf(buf, sizeof(buf), "%s DOWN? %s %s, heard %lumin ago", stSerial, d, compass16(bearingDeg(homeLat, homeLon, la, lo)), (unsigned long)((unix > s.unix ? unix - s.unix : 0) / 60));
+    snprintf(buf, sizeof(buf), tr("%s DOWN? %s %s, heard %lumin ago"), stSerial, d, compass16(bearingDeg(homeLat, homeLon, la, lo)), (unsigned long)((unix > s.unix ? unix - s.unix : 0) / 60));
   } else if (stPhase == STP_DESCENT && stSigLost) {      // 5.51.1: sinyal kesildi, yere indiği bilinmiyor
-    snprintf(buf, sizeof(buf), "%s SIGNAL LOST at %s, %lumin ago", stSerial, a, (unsigned long)((unix > s.unix ? unix - s.unix : 0) / 60));
+    snprintf(buf, sizeof(buf), tr("%s SIGNAL LOST at %s, %lumin ago"), stSerial, a, (unsigned long)((unix > s.unix ? unix - s.unix : 0) / 60));
   } else if (stPhase == STP_DESCENT && stEstOk) {
     const uint32_t gone = unix > stEstUnix ? unix - stEstUnix : 0;
     const uint32_t left = stEstEta > gone ? stEstEta - gone : 0;
     fmtDistance(d, sizeof(d), distanceKm(homeLat, homeLon, stEstLat, stEstLon));
-    snprintf(buf, sizeof(buf), "%s DOWN %s, lands %s %s %lumin", stSerial, a, d, compass16(bearingDeg(homeLat, homeLon, stEstLat, stEstLon)), (unsigned long)((left + 30) / 60));
+    snprintf(buf, sizeof(buf), tr("%s DOWN %s, lands %s %s %lumin"), stSerial, a, d, compass16(bearingDeg(homeLat, homeLon, stEstLat, stEstLon)), (unsigned long)((left + 30) / 60));
   } else if (stPhase == STP_DESCENT) {
-    snprintf(buf, sizeof(buf), "%s DOWN %s", stSerial, a);
+    snprintf(buf, sizeof(buf), tr("%s DOWN %s"), stSerial, a);
   } else if (spFor(stSerial)) {                         // yükseliyor: SondeHub'ın tahmini varsa iniş yeri ve saati
     fmtDistance(d, sizeof(d), distanceKm(homeLat, homeLon, sp->lat, sp->lon));
-    snprintf(buf, sizeof(buf), "%s UP %s, lands %s %s %02d:%02d", stSerial, a, d, compass16(bearingDeg(homeLat, homeLon, sp->lat, sp->lon)), (int)((sp->landUnix / 3600UL) % 24UL), (int)((sp->landUnix / 60UL) % 60UL));
+    snprintf(buf, sizeof(buf), tr("%s UP %s, lands %s %s %02d:%02d"), stSerial, a, d, compass16(bearingDeg(homeLat, homeLon, sp->lat, sp->lon)), (int)((sp->landUnix / 3600UL) % 24UL), (int)((sp->landUnix / 60UL) % 60UL));
   } else {
-    snprintf(buf, sizeof(buf), "%s %s %s", stSerial, stPhase == STP_ASCENT ? "UP" : "AT", a);
+    snprintf(buf, sizeof(buf), "%s %s %s", stSerial, stPhase == STP_ASCENT ? tr("UP") : tr("AT"), a);
   }
-  snprintf(out, n, "%.46s", buf);
+  trCut(buf, 46);
+  snprintf(out, n, "%s", buf);
   return true;
 }
 
@@ -1478,7 +1479,7 @@ static void drawSondeGraph() {
   lcd.setTextSize(2);
   lcd.setTextColor(TFT_WHITE, TFT_BLACK);
   fmtAltitude(a, sizeof(a), (int)lroundf(maxM / 0.3048f));
-  if (stBurst) snprintf(buf, sizeof(buf), "BURST %s at %02d:%02d UTC", a, (int)((stTopUnix / 3600UL) % 24UL), (int)((stTopUnix / 60UL) % 60UL));
+  if (stBurst) snprintf(buf, sizeof(buf), tr("BURST %s at %02d:%02d UTC"), a, (int)((stTopUnix / 3600UL) % 24UL), (int)((stTopUnix / 60UL) % 60UL));
   else         snprintf(buf, sizeof(buf), tr("HIGHEST SEEN %s"), a);
   lcd.drawString(buf, 240, 306);
   lcd.setTextSize(1);
@@ -1487,10 +1488,10 @@ static void drawSondeGraph() {
   if (stPhase == STP_DESCENT || stPhase == STP_LANDED) {
     const int k = stIndexOf(stPage);
     const float now = k >= 0 ? sondes[k].velV : NAN;
-    if (!isnan(stSinkSl) && !isnan(now) && !isnan(climb) && stBurst) snprintf(buf, sizeof(buf), "up %.1f m/s on average; down %.1f m/s now, %.1f m/s near the ground", climb, -now, stSinkSl);
-    else if (!isnan(stSinkSl) && !isnan(now))                        snprintf(buf, sizeof(buf), "down %.1f m/s now, about %.1f m/s near the ground", -now, stSinkSl);
+    if (!isnan(stSinkSl) && !isnan(now) && !isnan(climb) && stBurst) snprintf(buf, sizeof(buf), tr("up %.1f m/s on average; down %.1f m/s now, %.1f m/s near the ground"), climb, -now, stSinkSl);
+    else if (!isnan(stSinkSl) && !isnan(now))                        snprintf(buf, sizeof(buf), tr("down %.1f m/s now, about %.1f m/s near the ground"), -now, stSinkSl);
     else                                                             snprintf(buf, sizeof(buf), tr("coming down"));
-  } else if (!isnan(climb) && climb > 0.0f) snprintf(buf, sizeof(buf), "climbing %.1f m/s on average since %02d:%02d UTC", climb, (int)((first.unix / 3600UL) % 24UL), (int)((first.unix / 60UL) % 60UL));
+  } else if (!isnan(climb) && climb > 0.0f) snprintf(buf, sizeof(buf), tr("climbing %.1f m/s on average since %02d:%02d UTC"), climb, (int)((first.unix / 3600UL) % 24UL), (int)((first.unix / 60UL) % 60UL));
   else snprintf(buf, sizeof(buf), tr("followed since %02d:%02d UTC"), (int)((first.unix / 3600UL) % 24UL), (int)((first.unix / 60UL) % 60UL));
   lcd.drawString(buf, 240, 327);
   int best = -1, lo = -1, hi = -1, layers = 0;          // rüzgâr profili: en güçlü katman, ölçülen aralık
@@ -1507,25 +1508,25 @@ static void drawSondeGraph() {
     float dir = atan2f(stWe[best], stWn[best]) / DEG_TO_RAD;
     if (dir < 0.0f) dir += 360.0f;
     fmtAltitude(a, sizeof(a), (int)lroundf(((float)best + 0.5f) * ST_LAYER_M / 0.3048f));
-    snprintf(buf, sizeof(buf), "strongest wind it met: %.0f km/h towards %s at %s", bestV * 3.6f, compass16(dir), a);
+    snprintf(buf, sizeof(buf), tr("strongest wind it met: %.0f km/h towards %s at %s"), bestV * 3.6f, compass16(dir), a);
     lcd.drawString(buf, 240, 339);
     fmtAltitude(a, sizeof(a), (int)lroundf((float)lo * ST_LAYER_M / 0.3048f));
     fmtAltitude(b, sizeof(b), (int)lroundf((float)(hi + 1) * ST_LAYER_M / 0.3048f));
-    if (falling) snprintf(buf, sizeof(buf), "winds recorded from %s to %s: known for %d%% of the way down", a, b, stEstCover);
-    else         snprintf(buf, sizeof(buf), "winds recorded from %s to %s (%d layers of 500 m)", a, b, layers);
+    if (falling) snprintf(buf, sizeof(buf), tr("winds recorded from %s to %s: known for %d%% of the way down"), a, b, stEstCover);
+    else         snprintf(buf, sizeof(buf), tr("winds recorded from %s to %s (%d layers of 500 m)"), a, b, layers);
     lcd.drawString(buf, 240, 351);
   } else lcd.drawString(tr("no wind recorded yet"), 240, 339);
   if (shp) {                                            // SondeHub'ın tahmini (beyaz noktalar)
     lcd.setTextColor(TFT_WHITE, TFT_BLACK);
     if (!isnan(sp->burstAltM) && sp->burstUnix != 0) {
       fmtAltitude(a, sizeof(a), (int)lroundf(sp->burstAltM / 0.3048f));
-      snprintf(buf, sizeof(buf), "SondeHub (white dots): burst near %s %02d:%02d, landing %02d:%02d UTC", a, (int)((sp->burstUnix / 3600UL) % 24UL), (int)((sp->burstUnix / 60UL) % 60UL),
+      snprintf(buf, sizeof(buf), tr("SondeHub (white dots): burst near %s %02d:%02d, landing %02d:%02d UTC"), a, (int)((sp->burstUnix / 3600UL) % 24UL), (int)((sp->burstUnix / 60UL) % 60UL),
                (int)((sp->landUnix / 3600UL) % 24UL), (int)((sp->landUnix / 60UL) % 60UL));
-    } else snprintf(buf, sizeof(buf), "SondeHub (white dots): landing %02d:%02d UTC", (int)((sp->landUnix / 3600UL) % 24UL), (int)((sp->landUnix / 60UL) % 60UL));
+    } else snprintf(buf, sizeof(buf), tr("SondeHub (white dots): landing %02d:%02d UTC"), (int)((sp->landUnix / 3600UL) % 24UL), (int)((sp->landUnix / 60UL) % 60UL));
     lcd.drawString(buf, 240, 363);
   }
   lcd.setTextColor(greenDim, TFT_BLACK);
-  snprintf(buf, sizeof(buf), "blue up, yellow down, dashed estimate, x burst; %d points %lu s apart", stHistN, (unsigned long)stHistGapS);
+  snprintf(buf, sizeof(buf), tr("blue up, yellow down, dashed estimate, x burst; %d points %lu s apart"), stHistN, (unsigned long)stHistGapS);
   lcd.drawString(buf, 240, 378);
 }
 
@@ -1646,17 +1647,17 @@ static void drawSondeAir() {
   if (sdState == SD_DUCT) {
     fmtAltitude(a, sizeof(a), (int)lroundf(sdBaseM / 0.3048f));
     fmtAltitude(b, sizeof(b), (int)lroundf(sdTopM / 0.3048f));
-    snprintf(buf, sizeof(buf), "DUCT %s-%s (dM %.0f)", a, b, sdDM);
+    snprintf(buf, sizeof(buf), tr("DUCT %s-%s (dM %.0f)"), a, b, sdDM);
     lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
   } else if (sdState == SD_STRONG) {
     fmtAltitude(a, sizeof(a), (int)lroundf(sdGradM / 0.3048f));
-    snprintf(buf, sizeof(buf), "STEEP GRADIENT near %s", a);
+    snprintf(buf, sizeof(buf), tr("STEEP GRADIENT near %s"), a);
     lcd.setTextColor(TFT_WHITE, TFT_BLACK);
   } else if (sdState == SD_NO_DUCT) {
-    snprintf(buf, sizeof(buf), "NO DUCT in this profile");
+    snprintf(buf, sizeof(buf), tr("NO DUCT in this profile"));
     lcd.setTextColor(greenBright, TFT_BLACK);
   } else {
-    snprintf(buf, sizeof(buf), "TOO FEW LAYERS YET (%d)", layers);
+    snprintf(buf, sizeof(buf), tr("TOO FEW LAYERS YET (%d)"), layers);
     lcd.setTextColor(green, TFT_BLACK);
   }
   lcd.drawString(buf, 240, 290);
@@ -1664,24 +1665,24 @@ static void drawSondeAir() {
   lcd.setTextColor(green, TFT_BLACK);
   if (sdState != SD_NONE) {
     fmtAltitude(a, sizeof(a), (int)lroundf(sdGradM / 0.3048f));
-    snprintf(buf, sizeof(buf), "steepest gradient %.0f N/km near %s (standard -40, duct below -157)", sdGrad, a);
+    snprintf(buf, sizeof(buf), tr("steepest gradient %.0f N/km near %s (standard -40, duct below -157)"), sdGrad, a);
     lcd.drawString(buf, 240, 312);
   }
   fmtAltitude(a, sizeof(a), (int)lroundf((float)lo * SA_BIN_M / 0.3048f));
   fmtAltitude(b, sizeof(b), (int)lroundf((float)(hi + 1) * SA_BIN_M / 0.3048f));
-  snprintf(buf, sizeof(buf), "profile %s to %s, %d layers of 50 m%s", a, b, layers, sdPresEst ? ", pressure from standard air" : "");
+  snprintf(buf, sizeof(buf), tr("profile %s to %s, %d layers of 50 m%s"), a, b, layers, sdPresEst ? tr(", pressure from standard air") : "");
   lcd.drawString(buf, 240, 324);
   if (sdUnix != 0 && !strcmp(sdSerial, stHistSerial)) {
     char d[16];
     fmtDistance(d, sizeof(d), distanceKm(homeLat, homeLon, sdLat, sdLon));
-    snprintf(buf, sizeof(buf), "measured by %s until %02d:%02d UTC, %s %s of you", sdSerial, (int)((sdUnix / 3600UL) % 24UL), (int)((sdUnix / 60UL) % 60UL), d, compass16(bearingDeg(homeLat, homeLon, sdLat, sdLon)));
+    snprintf(buf, sizeof(buf), tr("measured by %s until %02d:%02d UTC, %s %s of you"), sdSerial, (int)((sdUnix / 3600UL) % 24UL), (int)((sdUnix / 60UL) % 60UL), d, compass16(bearingDeg(homeLat, homeLon, sdLat, sdLon)));
     lcd.drawString(buf, 240, 336);
   }
   const int sel = stIndexOf(stPage);
   if (sel >= 0 && (!isnan(sondes[sel].battV) || sondes[sel].sats >= 0)) {
     buf[0] = 0;
     if (!isnan(sondes[sel].battV)) snprintf(buf + strlen(buf), sizeof(buf) - strlen(buf), tr("battery %.1f V"), sondes[sel].battV);
-    if (sondes[sel].sats >= 0)     snprintf(buf + strlen(buf), sizeof(buf) - strlen(buf), "%s%d GPS satellites", buf[0] ? ", " : "", (int)sondes[sel].sats);
+    if (sondes[sel].sats >= 0)     snprintf(buf + strlen(buf), sizeof(buf) - strlen(buf), tr("%s%d GPS satellites"), buf[0] ? ", " : "", (int)sondes[sel].sats);
     lcd.drawString(buf, 240, 348);
   }
   lcd.setTextColor(greenDim, TFT_BLACK);
@@ -1722,13 +1723,13 @@ static void drawSondeTrackBody() {
   lcd.drawString(buf, 460, 68);
   if (s.altM != NO_VALUE) {
     fmtAltitude(a, sizeof(a), (int)lroundf(s.altM / 0.3048f));
-    if (mine && !isnan(stMaxAltM) && stMaxAltM > s.altM + 300) { char m[16]; fmtAltitude(m, sizeof(m), (int)lroundf(stMaxAltM / 0.3048f)); snprintf(buf, sizeof(buf), "%s (max %s)", a, m); }
+    if (mine && !isnan(stMaxAltM) && stMaxAltM > s.altM + 300) { char m[16]; fmtAltitude(m, sizeof(m), (int)lroundf(stMaxAltM / 0.3048f)); snprintf(buf, sizeof(buf), tr("%s (max %s)"), a, m); }
     else snprintf(buf, sizeof(buf), "%s", a);
   } else snprintf(buf, sizeof(buf), "--");
   stRow(0, "HEIGHT", buf, TFT_WHITE);
   if (!isnan(s.velV)) snprintf(buf, sizeof(buf), "%+.1f m/s", s.velV); else snprintf(buf, sizeof(buf), "--");
   stRow(1, "CLIMB", buf, !isnan(s.velV) && s.velV < -1.0f ? (uint16_t)TFT_YELLOW : (uint16_t)TFT_WHITE);
-  if (!isnan(s.velH) && !isnan(s.heading)) snprintf(buf, sizeof(buf), "%.0f km/h to %03.0f %s", s.velH * 3.6f, s.heading, compass16(s.heading));
+  if (!isnan(s.velH) && !isnan(s.heading)) snprintf(buf, sizeof(buf), tr("%.0f km/h to %03.0f %s"), s.velH * 3.6f, s.heading, compass16(s.heading));
   else snprintf(buf, sizeof(buf), "--");
   stRow(2, "DRIFT", buf, TFT_WHITE);
   fmtDistance(d, sizeof(d), distanceKm(homeLat, homeLon, s.lat, s.lon));
@@ -1764,12 +1765,12 @@ static void drawSondeTrackBody() {
     const bool down = phase == STP_LANDED || age > 300;
     lcd.setTextSize(1);
     lcd.setTextColor(greenDim, TFT_BLACK);
-    if (model > 0)      snprintf(buf, sizeof(buf), down ? "WHERE IT PROBABLY CAME DOWN (winds: own %d%%, model %d%% of the way down)" :
-                                                          "LANDING ESTIMATE (winds: own %d%%, model %d%% of the way down)", cover, model);
-    else if (cover > 0) snprintf(buf, sizeof(buf), down ? "WHERE IT PROBABLY CAME DOWN (its own winds known for %d%% of the way down)" :
-                                                          "LANDING ESTIMATE (its own winds known for %d%% of the way down)", cover);
-    else                snprintf(buf, sizeof(buf), "%s", down ? "WHERE IT PROBABLY CAME DOWN (rough: steady wind and standard air assumed)" :
-                                                                "ROUGH LANDING ESTIMATE (steady wind and standard air assumed)");
+    if (model > 0)      snprintf(buf, sizeof(buf), down ? tr("WHERE IT PROBABLY CAME DOWN (winds: own %d%%, model %d%% of the way down)") :
+                                                          tr("LANDING ESTIMATE (winds: own %d%%, model %d%% of the way down)"), cover, model);
+    else if (cover > 0) snprintf(buf, sizeof(buf), down ? tr("WHERE IT PROBABLY CAME DOWN (its own winds known for %d%% of the way down)") :
+                                                          tr("LANDING ESTIMATE (its own winds known for %d%% of the way down)"), cover);
+    else                snprintf(buf, sizeof(buf), "%s", down ? tr("WHERE IT PROBABLY CAME DOWN (rough: steady wind and standard air assumed)") :
+                                                                tr("ROUGH LANDING ESTIMATE (steady wind and standard air assumed)"));
     lcd.drawString(buf, 240, 280);
     lcd.setTextSize(2);
     lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
@@ -1777,38 +1778,38 @@ static void drawSondeTrackBody() {
     fmtDistance(d, sizeof(d), hd);
     snprintf(buf, sizeof(buf), "%.4f / %.4f", la, lo);
     lcd.drawString(buf, 240, 294);
-    if (down) snprintf(buf, sizeof(buf), "%s %s of you, %.1f km on", d, compass16(bearingDeg(homeLat, homeLon, la, lo)), drift);
-    else snprintf(buf, sizeof(buf), "%s %s of you, in %lu min", d, compass16(bearingDeg(homeLat, homeLon, la, lo)), (unsigned long)((eta + 30) / 60));
+    if (down) snprintf(buf, sizeof(buf), tr("%s %s of you, %.1f km on"), d, compass16(bearingDeg(homeLat, homeLon, la, lo)), drift);
+    else snprintf(buf, sizeof(buf), tr("%s %s of you, in %lu min"), d, compass16(bearingDeg(homeLat, homeLon, la, lo)), (unsigned long)((eta + 30) / 60));
     lcd.drawString(buf, 240, 316);
     lcd.setTextSize(1);
     if (spMine) {                                       // SondeHub'ın tahmini (ne kadar eski olduğuyla)
       lcd.setTextColor(TFT_WHITE, TFT_BLACK);
       fmtDistance(d, sizeof(d), distanceKm(homeLat, homeLon, sp->lat, sp->lon));
-      snprintf(buf, sizeof(buf), "SondeHub: %.4f / %.4f, %s %s of you, %02d:%02d UTC (%lu min old)", sp->lat, sp->lon, d, compass16(bearingDeg(homeLat, homeLon, sp->lat, sp->lon)),
+      snprintf(buf, sizeof(buf), tr("SondeHub: %.4f / %.4f, %s %s of you, %02d:%02d UTC (%lu min old)"), sp->lat, sp->lon, d, compass16(bearingDeg(homeLat, homeLon, sp->lat, sp->lon)),
                (int)((sp->landUnix / 3600UL) % 24UL), (int)((sp->landUnix / 60UL) % 60UL), (unsigned long)((unix > sp->madeUnix ? unix - sp->madeUnix : 0) / 60));
     } else {
       lcd.setTextColor(greenDim, TFT_BLACK);
       const char* toward = cover > 0 || model > 0 ? (drift > 0.05f ? compass16(bearingDeg(s.lat, s.lon, la, lo)) : "?") : (isnan(s.heading) ? "?" : compass16(s.heading));
-      snprintf(buf, sizeof(buf), "%.1f km %s of its last position; the higher it still is, the less sure", drift, toward);
+      snprintf(buf, sizeof(buf), tr("%.1f km %s of its last position; the higher it still is, the less sure"), drift, toward);
     }
     lcd.drawString(buf, 240, 338);
   } else if (spMine) {                                  // kendi tahminimiz yok (yükseliyor): SondeHub'ınki
     lcd.setTextSize(1);
     lcd.setTextColor(greenDim, TFT_BLACK);
-    snprintf(buf, sizeof(buf), "SONDEHUB'S PREDICTION (made %lu min ago, with its wind model)", (unsigned long)((unix > sp->madeUnix ? unix - sp->madeUnix : 0) / 60));
+    snprintf(buf, sizeof(buf), tr("SONDEHUB'S PREDICTION (made %lu min ago, with its wind model)"), (unsigned long)((unix > sp->madeUnix ? unix - sp->madeUnix : 0) / 60));
     lcd.drawString(buf, 240, 280);
     lcd.setTextSize(2);
     lcd.setTextColor(TFT_WHITE, TFT_BLACK);
     snprintf(buf, sizeof(buf), "%.4f / %.4f", sp->lat, sp->lon);
     lcd.drawString(buf, 240, 294);
     fmtDistance(d, sizeof(d), distanceKm(homeLat, homeLon, sp->lat, sp->lon));
-    snprintf(buf, sizeof(buf), "%s %s of you, %02d:%02d UTC", d, compass16(bearingDeg(homeLat, homeLon, sp->lat, sp->lon)), (int)((sp->landUnix / 3600UL) % 24UL), (int)((sp->landUnix / 60UL) % 60UL));
+    snprintf(buf, sizeof(buf), tr("%s %s of you, %02d:%02d UTC"), d, compass16(bearingDeg(homeLat, homeLon, sp->lat, sp->lon)), (int)((sp->landUnix / 3600UL) % 24UL), (int)((sp->landUnix / 60UL) % 60UL));
     lcd.drawString(buf, 240, 316);
     lcd.setTextSize(1);
     lcd.setTextColor(greenDim, TFT_BLACK);
     if (!isnan(sp->burstAltM) && sp->burstUnix != 0) {
       fmtAltitude(a, sizeof(a), (int)lroundf(sp->burstAltM / 0.3048f));
-      snprintf(buf, sizeof(buf), "burst expected near %s at %02d:%02d UTC", a, (int)((sp->burstUnix / 3600UL) % 24UL), (int)((sp->burstUnix / 60UL) % 60UL));
+      snprintf(buf, sizeof(buf), tr("burst expected near %s at %02d:%02d UTC"), a, (int)((sp->burstUnix / 3600UL) % 24UL), (int)((sp->burstUnix / 60UL) % 60UL));
       lcd.drawString(buf, 240, 338);
     }
   } else {
@@ -1823,21 +1824,21 @@ static void drawSondeTrackBody() {
     uint16_t hc = greenDim;
     const uint32_t since = spAsked && unix >= spAskedUnix ? unix - spAskedUnix : SP_MIN_GAP_S;
     if (spBusy && spAsked)                         snprintf(buf, sizeof(buf), tr("asking SondeHub for its prediction..."));
-    else if (spAsked && spHttp != 0 && spHttp != 1) { snprintf(buf, sizeof(buf), "SondeHub's prediction: error %d - tap here to try again in a minute", spHttp); hc = TFT_YELLOW; }
+    else if (spAsked && spHttp != 0 && spHttp != 1) { snprintf(buf, sizeof(buf), tr("SondeHub's prediction: error %d - tap here to try again in a minute"), spHttp); hc = TFT_YELLOW; }
     else if (spAsked && spHttp == 1 && !spMine)    snprintf(buf, sizeof(buf), tr("SondeHub has no prediction for this balloon"));
-    else if (spAsked && since < SP_MIN_GAP_S)      snprintf(buf, sizeof(buf), "SondeHub was asked %lu min ago; tap here to ask again in %lu min", (unsigned long)(since / 60), (unsigned long)((SP_MIN_GAP_S - since + 59) / 60));
+    else if (spAsked && since < SP_MIN_GAP_S)      snprintf(buf, sizeof(buf), tr("SondeHub was asked %lu min ago; tap here to ask again in %lu min"), (unsigned long)(since / 60), (unsigned long)((SP_MIN_GAP_S - since + 59) / 60));
     else if (spMine)                               snprintf(buf, sizeof(buf), tr("tap here to ask SondeHub for a newer prediction"));
-    else                                           snprintf(buf, sizeof(buf), "tap here to ask SondeHub for its own prediction (one request)");
+    else                                           snprintf(buf, sizeof(buf), tr("tap here to ask SondeHub for its own prediction (one request)"));
     lcd.setTextColor(hc, TFT_BLACK);
     lcd.drawString(buf, 240, 352);
   }
   // akış durumu
   uint16_t color = green;
-  if (!mine && stOn)                     snprintf(buf, sizeof(buf), "TRACK is following %s - press TRACK to follow this one instead", stSerial);
-  else if (!stOn && stFails >= ST_MAX_FAILS) { snprintf(buf, sizeof(buf), "live stream failed %d times (error %d): TRACK switched off", stFails, stHttp); color = TFT_YELLOW; }
+  if (!mine && stOn)                     snprintf(buf, sizeof(buf), tr("TRACK is following %s - press TRACK to follow this one instead"), stSerial);
+  else if (!stOn && stFails >= ST_MAX_FAILS) { snprintf(buf, sizeof(buf), tr("live stream failed %d times (error %d): TRACK switched off"), stFails, stHttp); color = TFT_YELLOW; }
   else if (!stOn)                        snprintf(buf, sizeof(buf), tr("TRACK is off: this is the position from the last UPDATE"));
   else if (appMode == MODE_DMR)          { snprintf(buf, sizeof(buf), tr("live stream paused in DMR mode")); color = TFT_YELLOW; }
-  else if (stState == ST_ONLINE && stSubscribed) snprintf(buf, sizeof(buf), "live from SondeHub: %lu position%s received", (unsigned long)stFrames, stFrames == 1 ? "" : "s");
+  else if (stState == ST_ONLINE && stSubscribed) snprintf(buf, sizeof(buf), tr("live from SondeHub: %lu position%s received"), (unsigned long)stFrames, trPl(stFrames));
   else if (stState == ST_ONLINE)         snprintf(buf, sizeof(buf), tr("live stream: connected, subscribing..."));
   else if (stHttp != 0)                  { snprintf(buf, sizeof(buf), tr("live stream: error %d, trying again in a minute"), stHttp); color = TFT_YELLOW; }
   else                                   snprintf(buf, sizeof(buf), tr("live stream: connecting to SondeHub..."));

@@ -301,36 +301,36 @@ static void drawHelperTestBody() {
   const uint32_t now = millis();
   if (htDir == HT_IDLE) snprintf(buf, sizeof(buf), "%s", htNote[0] ? htNote : htCan() ? tr("ready") : hkState != HK_ONLINE ? tr("the C6 is not linked") : tr("this C6 firmware has no audio test"));
   else if (htDir == HT_LISTEN) snprintf(buf, sizeof(buf), "%s", tr("listening to the radio"));
-  else snprintf(buf, sizeof(buf), tr("%s  %lu s left"), htDir == HT_C6_TO_S3 ? "C6 > S3 running" : "S3 > C6 running", (unsigned long)(((int32_t)(htEndMs - now) + 999) / 1000));
+  else snprintf(buf, sizeof(buf), tr("%s  %lu s left"), htDir == HT_C6_TO_S3 ? tr("C6 > S3 running") : tr("S3 > C6 running"), (unsigned long)(((int32_t)(htEndMs - now) + 999) / 1000));
   row(0, "STATE", buf, htDir != HT_IDLE ? (uint16_t)TFT_YELLOW : greenBright);
-  row(1, "FORMAT", htDir == HT_LISTEN ? "16 kHz, 16 bit, live from C6 IO0" : "16 kHz, 16 bit, 5 ms parts, 1000 Hz tone", green);
+  row(1, "FORMAT", htDir == HT_LISTEN ? tr("16 kHz, 16 bit, live from C6 IO0") : tr("16 kHz, 16 bit, 5 ms parts, 1000 Hz tone"), green);
   // C6 > S3: bu kartın ölçtüğü
   if (!htHaveRx) { row(2, "C6 > S3", "not run yet", greenDim); row(3, "", "", greenDim); row(4, "", "", greenDim); }
   else {
     const bool bad = htRx.lost > 0 || htRx.under > 0;
-    snprintf(buf, sizeof(buf), "%lu parts   lost %lu   dropouts %lu", (unsigned long)htRx.frames, (unsigned long)htRx.lost, (unsigned long)htRx.under);
+    snprintf(buf, sizeof(buf), tr("%lu parts   lost %lu   dropouts %lu"), (unsigned long)htRx.frames, (unsigned long)htRx.lost, (unsigned long)htRx.under);
     row(2, "C6 > S3", buf, bad ? (uint16_t)TFT_YELLOW : greenBright);
-    snprintf(buf, sizeof(buf), "longest gap %lu ms   buffer low %ld ms", (unsigned long)htRx.gapMaxMs, htRx.levelMin == 0x7FFFFFFF ? 0L : (long)(htRx.levelMin / 16));
+    snprintf(buf, sizeof(buf), tr("longest gap %lu ms   buffer low %ld ms"), (unsigned long)htRx.gapMaxMs, htRx.levelMin == 0x7FFFFFFF ? 0L : (long)(htRx.levelMin / 16));
     row(3, "", buf, TFT_WHITE);
     if (htDir == HT_LISTEN) {
       htLevelTake();
-      snprintf(buf, sizeof(buf), "%lu mV   %s   %s %s", (unsigned long)htShowMv, htShowPeak >= 30000 ? tr("TOO LOUD") : htShowMv < 25 ? tr("quiet") : tr("good level"), tr("speaker"), !htPlay ? "off (SOUND is 0)" : htGateOpen ? tr("on") : tr("muted"));
-    } else snprintf(buf, sizeof(buf), "tone %lu Hz   peak %lu   speaker %s", (unsigned long)htRx.freq(), (unsigned long)htRx.peak, htPlay ? tr("on") : "off (SOUND is 0)");
+      snprintf(buf, sizeof(buf), "%lu mV   %s   %s %s", (unsigned long)htShowMv, htShowPeak >= 30000 ? tr("TOO LOUD") : htShowMv < 25 ? tr("quiet") : tr("good level"), tr("speaker"), !htPlay ? tr("off (SOUND is 0)") : htGateOpen ? tr("on") : tr("muted"));
+    } else snprintf(buf, sizeof(buf), tr("tone %lu Hz   peak %lu   speaker %s"), (unsigned long)htRx.freq(), (unsigned long)htRx.peak, htPlay ? tr("on") : tr("off (SOUND is 0)"));
     row(4, htDir == HT_LISTEN ? tr("LEVEL") : "", buf, htDir == HT_LISTEN && htShowPeak >= 30000 ? (uint16_t)TFT_YELLOW : (uint16_t)TFT_WHITE);
   }
   // S3 > C6: C6'nın ölçtüğü
   if (!htHaveC6 && htDir != HT_S3_TO_C6 && htSent == 0) { row(5, "S3 > C6", "not run yet", greenDim); row(6, "", "", greenDim); row(7, "", "", greenDim); }
   else {
     const bool bad = htC6Lost > 0 || htC6Under > 0;
-    snprintf(buf, sizeof(buf), "sent %lu   C6 got %lu   lost %lu   dropouts %lu", (unsigned long)htSent, (unsigned long)htC6Frames, (unsigned long)htC6Lost, (unsigned long)htC6Under);
+    snprintf(buf, sizeof(buf), tr("sent %lu   C6 got %lu   lost %lu   dropouts %lu"), (unsigned long)htSent, (unsigned long)htC6Frames, (unsigned long)htC6Lost, (unsigned long)htC6Under);
     row(5, "S3 > C6", buf, !htHaveC6 ? greenDim : bad ? (uint16_t)TFT_YELLOW : greenBright);
-    snprintf(buf, sizeof(buf), "longest gap %lu ms   buffer low %lu ms", (unsigned long)htC6Gap, (unsigned long)(htC6Level / 16));
+    snprintf(buf, sizeof(buf), tr("longest gap %lu ms   buffer low %lu ms"), (unsigned long)htC6Gap, (unsigned long)(htC6Level / 16));
     row(6, "", buf, TFT_WHITE);
     snprintf(buf, sizeof(buf), tr("tone %lu Hz   peak %lu   %s"), (unsigned long)htC6Freq, (unsigned long)htC6Peak, htC6Done ? tr("final") : htHaveC6 ? tr("so far") : tr("waiting for the C6"));
     row(7, "", buf, TFT_WHITE);
   }
   row(8, "READ IT", "lost / dropouts 0 and tone 1000 Hz = the link carries audio", green);
-  snprintf(buf, sizeof(buf), "fifo overflow %lu   buffer full %lu   queue drops %lu   %s", (unsigned long)hkUartFifoOvf, (unsigned long)hkUartBufFull, (unsigned long)hkQDropped, hkRxTaskHandle != nullptr ? "reader task" : "read in loop");
+  snprintf(buf, sizeof(buf), tr("fifo overflow %lu   buffer full %lu   queue drops %lu   %s"), (unsigned long)hkUartFifoOvf, (unsigned long)hkUartBufFull, (unsigned long)hkQDropped, hkRxTaskHandle != nullptr ? tr("reader task") : tr("read in loop"));
   row(9, "S3 SERIAL", buf, (hkUartFifoOvf || hkUartBufFull || hkQDropped) ? (uint16_t)TFT_YELLOW : greenDim);
 }
 

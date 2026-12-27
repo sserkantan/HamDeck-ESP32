@@ -302,7 +302,7 @@ static void openWhere(int idx, char* out, size_t n) {
     char pn[16];
     snprintf(pn, sizeof(pn), "%s", TR_PROV_NAME[ev.prov]);
     for (char* c = pn + 1; *c; c++) *c = (char)tolower((unsigned char)*c);
-    snprintf(out, n, "near %s (%s)", pn, ev.sq);
+    snprintf(out, n, tr("near %s (%s)"), pn, ev.sq);
   } else snprintf(out, n, tr("square %s"), ev.sq);
 }
 
@@ -390,8 +390,8 @@ static void drawHamOpen() {
     if (20 + w + 8 + lcd.textWidth(buf) <= 466) lcd.drawString(buf, 20 + w + 8, y + 26);
     openWhere(openShownIdx[k], wh, sizeof(wh));         // 3. satır: nerede, kaç yol daha, kaç kez bildirildi
     char more[24] = "", rep2[32] = "";
-    if (ev.nPaths > 1) snprintf(more, sizeof(more), "  + %d more path%s", ev.nPaths - 1, ev.nPaths > 2 ? "s" : "");
-    if (openShownRep[k] > 0) snprintf(rep2, sizeof(rep2), "  reported %d more time%s", openShownRep[k], openShownRep[k] > 1 ? "s" : "");
+    if (ev.nPaths > 1) snprintf(more, sizeof(more), tr("  + %d more path%s"), ev.nPaths - 1, trPl(ev.nPaths - 1));
+    if (openShownRep[k] > 0) snprintf(rep2, sizeof(rep2), tr("  reported %d more time%s"), openShownRep[k], trPl(openShownRep[k]));
     snprintf(buf, sizeof(buf), "%s%s%s", wh, more, rep2);
     lcd.setTextColor(greenDim, TFT_BLACK);
     lcd.drawString(buf, 20, y + 41);
@@ -413,19 +413,19 @@ static void drawHamOpen() {
     else                           snprintf(buf, sizeof(buf), WiFi.status() == WL_CONNECTED ? tr("APRS-Agent: waiting") : tr("APRS-Agent: needs WiFi"));
   } else {
     openAge(openFetchedUnix, age, sizeof(age));
-    if (openHttp != 0)             { snprintf(buf, sizeof(buf), "grid %s - last try failed (error %d) - list from %s", openGrids, openHttp, age); color = TFT_YELLOW; }
-    else                           snprintf(buf, sizeof(buf), "grid %s only - %d opening%s - checked %s, every 30 min", openGrids, openShownN, openShownN == 1 ? "" : "s", age);
+    if (openHttp != 0)             { snprintf(buf, sizeof(buf), tr("grid %s - last try failed (error %d) - list from %s"), openGrids, openHttp, age); color = TFT_YELLOW; }
+    else                           snprintf(buf, sizeof(buf), tr("grid %s only - %d opening%s - checked %s, every 30 min"), openGrids, openShownN, trPl(openShownN), age);
   }
   lcd.setTextColor(color, TFT_BLACK);
   lcd.drawString(buf, 240, 372);
   lcd.setTextColor(greenDim, TFT_BLACK);
-  if (openAlert) snprintf(buf, sizeof(buf), tr("ALERT: sound for a new opening within %s (quiet hours apply)"), openAlert == 3 ? "the grid" : openAlert == 1 ? "300 km" : "1000 km");
+  if (openAlert) snprintf(buf, sizeof(buf), tr("ALERT: sound for a new opening within %s (quiet hours apply)"), openAlert == 3 ? tr("the grid") : openAlert == 1 ? "300 km" : "1000 km");
   else snprintf(buf, sizeof(buf), tr("ALERT: off - checked only while this page is open"));
   lcd.drawString(buf, 240, 386);
   uiButton(OPB_BACK_X, SATB_Y, OPB_BACK_W, SATB_H, tr("BACK"), false);
   snprintf(buf, sizeof(buf), tr("PAGE %d/%d"), openPage + 1, pages);
   uiButton(OPB_PAGE_X, SATB_Y, OPB_PAGE_W, SATB_H, buf, false);
-  snprintf(buf, sizeof(buf), tr("ALERT %s"), OPEN_ALERT_NAME[openAlert]);
+  snprintf(buf, sizeof(buf), tr("ALERT %s"), tr(OPEN_ALERT_NAME[openAlert]));
   uiButton(OPB_ALERT_X, SATB_Y, OPB_ALERT_W, SATB_H, buf, false);
   uiButton(OPB_UPD_X, SATB_Y, OPB_UPD_W, SATB_H, tr("UPDATE"), openBusy);
 }
@@ -499,12 +499,12 @@ static void drawOpenDetail() {
   struct tm tmv;
   gmtime_r(&tt, &tmv);
   openWhere(idx, wh, sizeof(wh));
-  snprintf(buf, sizeof(buf), "%04d-%02d-%02d %02d:%02d UTC - %s - %u km %s of you", tmv.tm_year + 1900, tmv.tm_mon + 1, tmv.tm_mday, tmv.tm_hour, tmv.tm_min,
+  snprintf(buf, sizeof(buf), tr("%04d-%02d-%02d %02d:%02d UTC - %s - %u km %s of you"), tmv.tm_year + 1900, tmv.tm_mon + 1, tmv.tm_mday, tmv.tm_hour, tmv.tm_min,
            wh, (unsigned)ev.distKm, compass16((float)ev.bearing));
   lcd.drawString(buf, 20, 86);
   lcd.setTextColor(greenDim, TFT_BLACK);
   if (pos >= 0 && openShownRep[pos] > 0) {
-    snprintf(buf, sizeof(buf), "the same first path was reported %d more time%s before", openShownRep[pos], openShownRep[pos] > 1 ? "s" : "");
+    snprintf(buf, sizeof(buf), tr("the same first path was reported %d more time%s before"), openShownRep[pos], trPl(openShownRep[pos]));
     lcd.drawString(buf, 20, 100);
   }
   int known = 0;
@@ -536,15 +536,15 @@ static void drawOpenDetail() {
   lcd.drawString(tr("APRS beacons, asked for on APRS-IS; a fixed station sends one in 10-30 min."), 240, 346);
   uint16_t color = green;                               // APRS-IS durumu: yerler yalnızca bağlıyken öğrenilir
   openDetAprsShown = (int)aprsState;
-  if (aprsState == APRS_ONLINE && openBudSent[0])  snprintf(buf, sizeof(buf), "APRS-IS connected: listening for %d station%s of the openings", openBudCount(), openBudCount() == 1 ? "" : "s");
+  if (aprsState == APRS_ONLINE && openBudSent[0])  snprintf(buf, sizeof(buf), tr("APRS-IS connected: listening for %d station%s of the openings"), openBudCount(), trPl(openBudCount()));
   else if (aprsState == APRS_ONLINE)               snprintf(buf, sizeof(buf), tr("APRS-IS connected"));
-  else if (!cfgCall[0])                            { snprintf(buf, sizeof(buf), "places need APRS-IS: set your callsign (HOME > SETTINGS)"); color = TFT_YELLOW; }
+  else if (!cfgCall[0])                            { snprintf(buf, sizeof(buf), tr("places need APRS-IS: set your callsign (HOME > SETTINGS)")); color = TFT_YELLOW; }
   else if (WiFi.status() != WL_CONNECTED)          { snprintf(buf, sizeof(buf), tr("places need APRS-IS: no WiFi")); color = TFT_YELLOW; }
   else                                             snprintf(buf, sizeof(buf), tr("APRS-IS: connecting..."));
   lcd.setTextColor(color, TFT_BLACK);
   lcd.drawString(buf, 240, 362);
-  if (pos >= 0) snprintf(buf, sizeof(buf), "opening %d of %d", pos + 1, openShownN);
-  else          snprintf(buf, sizeof(buf), "an older report of a path that is in the list");
+  if (pos >= 0) snprintf(buf, sizeof(buf), tr("opening %d of %d"), pos + 1, openShownN);
+  else          snprintf(buf, sizeof(buf), tr("an older report of a path that is in the list"));
   lcd.setTextColor(greenDim, TFT_BLACK);
   lcd.drawString(buf, 240, 378);
   uiButton(SP3_BACK_X, SATB_Y, SP3_W, SATB_H, tr("BACK"), false);

@@ -1,0 +1,2 @@
+micro-mp3 0.6.2 (https://github.com/esphome-libs/micro-mp3, commit 4a209b4), Apache-2.0: LICENSE ve NOTICE.
+Depodan yalnizca src/, include/, LICENSE ve NOTICE alindi; kaynak degistirilmedi. Kullanan: ../../86_radyo.ino

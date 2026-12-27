@@ -317,20 +317,20 @@ static void drawPropInfo() {
   }
   lcd.setTextSize(1);
   lcd.setTextColor(green, TFT_BLACK);
-  lcd.drawString(PI_WHAT[propInfoSel][0], 240, 104);
-  lcd.drawString(PI_WHAT[propInfoSel][1], 240, 120);
+  lcd.drawString(tr(PI_WHAT[propInfoSel][0]), 240, 104);
+  lcd.drawString(tr(PI_WHAT[propInfoSel][1]), 240, 120);
   for (int i = 0; i < 5; i++) {
     const int y = 148 + i * 46;
     const bool on = i == cur;
     const uint16_t c = on ? (uint16_t)TFT_YELLOW : green;
-    lcd.drawRoundRect(20, y, 440, 42, 5, on ? c : greenDim);
+    uiKutu(20, y, 440, 42, 5, on ? c : greenDim);
     lcd.setTextDatum(top_left);
     lcd.setTextSize(2);
     lcd.setTextColor(c, TFT_BLACK);
-    lcd.drawString(PI_ROWS[propInfoSel][i].range, 30, y + 5);
+    lcd.drawString(tr(PI_ROWS[propInfoSel][i].range), 30, y + 5);
     lcd.setTextSize(1);
     lcd.setTextColor(on ? (uint16_t)TFT_WHITE : green, TFT_BLACK);
-    lcd.drawString(PI_ROWS[propInfoSel][i].text, 30, y + 27);
+    lcd.drawString(tr(PI_ROWS[propInfoSel][i].text), 30, y + 27);
   }
   lcd.setTextDatum(top_center);
   lcd.setTextSize(1);
@@ -363,7 +363,7 @@ static void propAllPanel(int i, const char* title) {
   title = tr(title);   // v5.60: language
   const int x = PA_X0 + (i % 2) * PA_DX, y = PA_Y0 + (i / 2) * PA_DY;
   lcd.fillRect(x, y, PA_W, PA_H, TFT_BLACK);
-  lcd.drawRoundRect(x, y, PA_W, PA_H, 6, greenDim);
+  uiKutu(x, y, PA_W, PA_H, 6, greenDim);
   lcd.setTextDatum(top_left);
   lcd.setTextSize(1);
   lcd.setTextColor(greenDim, TFT_BLACK);
@@ -396,7 +396,7 @@ static void drawPropAllBody() {
     lcd.setTextSize(1);
     lcd.setTextColor(green, TFT_BLACK);
     if (isnan(propWind)) snprintf(buf, sizeof(buf), propBusy ? tr("downloading...") : tr("no data yet"));
-    else snprintf(buf, sizeof(buf), "wind %.0f km/s  Bz %+.0f  Bt %.0f nT", propWind, isnan(propBz) ? 0.0f : propBz, isnan(propBt) ? 0.0f : propBt);
+    else snprintf(buf, sizeof(buf), tr("wind %.0f km/s  Bz %+.0f  Bt %.0f nT"), propWind, isnan(propBz) ? 0.0f : propBz, isnan(propBt) ? 0.0f : propBt);
     lcd.drawString(buf, x + 8, y + 82);
     char xr[40];                                        // dördüncü satır: X-ışını uyarısı > güneye dönük Bz > X-ışını bilgisi (v5.38)
     const int xl = propXrayShort(xr, sizeof(xr));
@@ -415,7 +415,7 @@ static void drawPropAllBody() {
   {
     const int x = PA_X0 + PA_DX, y = PA_Y0;
     const bool day = propAllIsDay();
-    snprintf(buf, sizeof(buf), tr("HF BANDS NOW (%s)"), day ? "day" : "night");
+    snprintf(buf, sizeof(buf), tr("HF BANDS NOW (%s)"), day ? tr("day") : tr("night"));
     propAllPanel(1, buf);
     if (isnan(propSfi) || isnan(kp)) { lcd.setTextColor(greenDim, TFT_BLACK); lcd.drawString(tr("needs SFI and Kp"), x + 8, y + 50); }
     else {
@@ -452,11 +452,11 @@ static void drawPropAllBody() {
     const float ti = vhfTropoNow();
     lcd.setTextSize(1);
     if (ti < 0) { lcd.setTextColor(greenDim, TFT_BLACK); snprintf(buf, sizeof(buf), tr("tropo index: --")); }
-    else { lcd.setTextColor(vhfTropoColor(ti), TFT_BLACK); snprintf(buf, sizeof(buf), "tropo index %.1f %s", ti, vhfTropoWord(ti)); }
+    else { lcd.setTextColor(vhfTropoColor(ti), TFT_BLACK); snprintf(buf, sizeof(buf), tr("tropo index %.1f %s"), ti, vhfTropoWord(ti)); }
     lcd.drawString(buf, x + 8, y + 74);
     const int an = vhfAprsRecent();
     lcd.setTextColor(an ? (uint16_t)TFT_YELLOW : greenDim, TFT_BLACK);
-    snprintf(buf, sizeof(buf), "APRS direct > %u km: %d", (unsigned)VHF_APRS_KM, an);
+    snprintf(buf, sizeof(buf), tr("APRS direct > %u km: %d"), (unsigned)VHF_APRS_KM, an);
     lcd.drawString(buf, x + 8, y + 90);
   }
   // 3: açılışlar
@@ -480,9 +480,9 @@ static void drawPropAllBody() {
     lcd.setTextSize(1);
     lcd.setTextColor(green, TFT_BLACK);
     if (nearest >= 0) {
-      snprintf(buf, sizeof(buf), "nearest: %s, %u km from you", openEvts[nearest].sq, (unsigned)openEvts[nearest].distKm);
+      snprintf(buf, sizeof(buf), tr("nearest: %s, %u km from you"), openEvts[nearest].sq, (unsigned)openEvts[nearest].distKm);
       lcd.drawString(buf, x + 8, y + 50);
-      snprintf(buf, sizeof(buf), "%.15s, paths up to %u km", openEvts[nearest].kind, (unsigned)openEvts[nearest].maxKm);
+      snprintf(buf, sizeof(buf), tr("%.15s, paths up to %u km"), openEvts[nearest].kind, (unsigned)openEvts[nearest].maxKm);
       lcd.drawString(buf, x + 8, y + 66);
     } else lcd.drawString(openBusy ? tr("downloading...") : tr("no opening in the last hours"), x + 8, y + 50);
     if (nearNow) { lcd.setTextColor(TFT_YELLOW, TFT_BLACK); lcd.drawString(tr("OPENING NEAR YOU"), x + 8, y + 90); }
@@ -516,7 +516,7 @@ static void drawPropAllBody() {
       lcd.setTextDatum(top_left);
       lcd.setTextSize(2);
       lcd.setTextColor(greenBright, TFT_BLACK);
-      snprintf(buf, sizeof(buf), "%.0f%% %s", m.illum * 100.0, m.elong < 180 ? "wax" : "wane");
+      snprintf(buf, sizeof(buf), "%.0f%% %s", m.illum * 100.0, m.elong < 180 ? tr("wax") : tr("wane"));
       lcd.drawString(buf, x + 88, y + 26);
       lcd.setTextColor(m.el > 0 ? (uint16_t)TFT_YELLOW : green, TFT_BLACK);
       snprintf(buf, sizeof(buf), "EL %+.0f", m.el);

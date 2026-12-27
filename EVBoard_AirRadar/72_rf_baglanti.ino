@@ -253,11 +253,11 @@ static void drawRfLinksBody() {
     lcd.drawString(tr("Normal local links are green. Long yellow, orange or red links: a VHF opening."), 240, 262);
   } else {
     lcd.setTextColor(green, TFT_BLACK);
-    if (rflFilter[0]) snprintf(buf, sizeof(buf), "%s: %d links in the last 60 minutes (of %d in the area)", rflFilter, rflShown, total);
-    else              snprintf(buf, sizeof(buf), "last 60 minutes: %d direct radio links, %d longer than 200 km", total, farN);
+    if (rflFilter[0]) snprintf(buf, sizeof(buf), tr("%s: %d links in the last 60 minutes (of %d in the area)"), rflFilter, rflShown, total);
+    else              snprintf(buf, sizeof(buf), tr("last 60 minutes: %d direct radio links, %d longer than 200 km"), total, farN);
     lcd.drawString(buf, 240, 46);
     lcd.setTextColor(farN ? (uint16_t)TFT_YELLOW : (uint16_t)TFT_WHITE, TFT_BLACK);
-    snprintf(buf, sizeof(buf), "longest: %s heard by %s, %u km", rfl[longest].a, rfl[longest].b, (unsigned)rfl[longest].km);
+    snprintf(buf, sizeof(buf), tr("longest: %s heard by %s, %u km"), rfl[longest].a, rfl[longest].b, (unsigned)rfl[longest].km);
     lcd.drawString(buf, 240, 60);
     lcd.setTextDatum(top_left);
     lcd.setTextColor(greenDim, TFT_BLACK);
@@ -275,18 +275,18 @@ static void drawRfLinksBody() {
         const bool hears = !strcmp(l.b, rflFilter);
         maidenhead(hears ? l.aLat : l.bLat, hears ? l.aLon : l.bLon, g);
         const int brg = (int)lroundf(hears ? bearingDeg(l.bLat, l.bLon, l.aLat, l.aLon) : bearingDeg(l.aLat, l.aLon, l.bLat, l.bLon)) % 360;
-        snprintf(buf, sizeof(buf), "%-16s %-9s  %-6s   %3d %-3s", hears ? "hears" : "is heard by", hears ? l.a : l.b, g, brg, compass16(brg));
+        snprintf(buf, sizeof(buf), "%-16s %-9s  %-6s  %3d %-3s", hears ? tr("hears") : tr("is heard by"), hears ? l.a : l.b, g, brg, compass16(brg));
       } else {
         maidenhead(l.aLat, l.aLon, g);
         const int brg = (int)lroundf(bearingDeg(l.bLat, l.bLon, l.aLat, l.aLon)) % 360;
-        snprintf(buf, sizeof(buf), "%-9s >  %-9s      %-6s   %3d %-3s", l.a, l.b, g, brg, compass16(brg));
+        snprintf(buf, sizeof(buf), "%-9s >  %-9s      %-6s  %3d %-3s", l.a, l.b, g, brg, compass16(brg));
       }
-      lcd.drawString(buf, 20, y);
+      lcd.drawTablo(buf, 20, y);
       lcd.fillRect(290, y - 2, 44, 13, rfLinkColor(l.km));
       lcd.setTextDatum(top_right);
       lcd.setTextColor(TFT_BLACK, rfLinkColor(l.km));
       snprintf(buf, sizeof(buf), "%u", (unsigned)l.km);
-      lcd.drawString(buf, 330, y);
+      lcd.drawTablo(buf, 330, y);
       lcd.setTextColor(green, TFT_BLACK);
       lcd.drawString(age, 372, y);
       snprintf(buf, sizeof(buf), "%u", (unsigned)l.n);
@@ -304,7 +304,7 @@ static void drawRfLinksBody() {
   lcd.setTextColor(greenDim, TFT_BLACK);
   if (total) lcd.drawString(rflFilter[0] ? tr("tap a row: that station  -  bearing is from the selected station") : tr("tap a call sign: only that station  -  bearing is from the hearing station"), 240, 386);
   else {
-    snprintf(buf, sizeof(buf), "area: about %d km around your APRS map (zoom the map out for more)", aprsFilterKm > 0 ? aprsFilterKm : aprsViewRadiusKm());
+    snprintf(buf, sizeof(buf), tr("area: about %d km around your APRS map (zoom the map out for more)"), aprsFilterKm > 0 ? aprsFilterKm : aprsViewRadiusKm());
     lcd.drawString(buf, 240, 386);
   }
 }
@@ -323,7 +323,7 @@ static void drawRfLinksButtons() {
 
 static void drawRfLinks() {
   char t[32];
-  if (rflFilter[0]) snprintf(t, sizeof(t), "%s RF LINKS", rflFilter); else snprintf(t, sizeof(t), tr("APRS RF LINKS"));
+  if (rflFilter[0]) snprintf(t, sizeof(t), tr("%s RF LINKS"), rflFilter); else snprintf(t, sizeof(t), tr("APRS RF LINKS"));
   uiTitle(t);
   drawRfLinksBody();
   drawRfLinksButtons();
@@ -411,7 +411,7 @@ static void aprsStationRepeater() {
   for (int k = 0; k < total && k < 2; k++) {
     const Rpt& r = rpts[idx[k]];
     bpFmt(f, sizeof(f), r.rxHz);
-    snprintf(buf, sizeof(buf), "RPT %s", f);
+    snprintf(buf, sizeof(buf), tr("RPT %s"), f);
     if (r.txHz && r.txHz != r.rxHz) { rptFmtShift(sh, sizeof(sh), (long)r.txHz - (long)r.rxHz); appendf(buf, sizeof(buf), " %s", sh); }
     if (r.toneD) appendf(buf, sizeof(buf), " T%d.%d", r.toneD / 10, r.toneD % 10);
     if (r.dmrId || r.cc) appendf(buf, sizeof(buf), " DMR CC%d", (int)r.cc);
@@ -425,7 +425,7 @@ static void aprsStationRepeater() {
   if (total > 2) {
     lcd.setTextSize(1);
     lcd.setTextColor(greenDim, TFT_BLACK);
-    snprintf(buf, sizeof(buf), "+%d more under this call sign: HAM RADIO > REPEATERS", total - 2);
+    snprintf(buf, sizeof(buf), tr("+%d more under this call sign: HAM RADIO > REPEATERS"), total - 2);
     lcd.setTextDatum(top_right);
     lcd.drawString(buf, 462, 120);
   }

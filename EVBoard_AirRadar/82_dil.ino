@@ -15,7 +15,8 @@
 // - Sütun başlıkları gibi boşluklarla hizalanmış satırlarda uzunluk birebir aynı tutulur.
 // - Çağrı işareti, lokatör, frekans, kip adı (CW, SSB, FM), ölçü birimi, servis ve ürün adları çevrilmez.
 // - Tablo sıralı olmak zorunda değildir: açılışta sıralı bir dizin kurulur (PSRAM, kayıt başına 2 bayt).
-// - Klavye ve yazılan metinler değişmez (çağrı işareti, mesaj ve parolalar ASCII'dir).
+// - Türkçe Q klavye (5.73) yalnızca kbTrField() alanlarında açılır; çağrı işareti, APRS metni, parola gibi alanlar ASCII'dir.
+// - Web panelinin sözlüğü ayrıdır: src/web_tr.h (aynı betik üretir); çeviri tarayıcıda yapılır (80_web.ino, lang()).
 // - EŞ SESLİLER: tablo anahtarı İngilizce metnin kendisidir; aynı sözcük iki ayrı anlamda kullanılıyorsa tek karşılığı olur.
 //   Örnek: SAT hem "uydu" hem "cumartesi", SUN hem "güneş" hem "pazar". Böyle sözcükler tabloya konmaz; gün adları
 //   76_hava.ino'da ayrı bir Türkçe dizidedir, keyer'deki SENT için 56_keyer.ino'da ayrı bir dal vardır.
@@ -58,6 +59,16 @@ static const char* tr(const char* s) {
     if (c < 0) hi = mid - 1; else lo = mid + 1;
   }
   return s;
+}
+
+// İngilizce çoğul eki: "%d station%s" için. Türkçede sayıdan sonra ek gelmez.
+static const char* trPl(long n) {
+  return n == 1 || uiLang == LANG_TR ? "" : "s";
+}
+
+// Metni en çok n HARFTE keser (Türkçe harf iki bayttır; bayta göre kesmek harfi ortadan böler)
+static void trCut(char* s, int n) {
+  for (; *s; s++) if (((uint8_t)*s & 0xC0) != 0x80 && n-- <= 0) { *s = 0; return; }
 }
 
 static void langLoad() {

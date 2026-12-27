@@ -178,14 +178,14 @@ static void drawHamMorseRow(int row) {
     return;
   }
   lcd.fillRect(SET_X, y, SET_W, MSE_H, TFT_BLACK);
-  lcd.drawRect(SET_X, y, SET_W, MSE_H, (row == MSE_KOCH && morseContent == 5) ? greenBright : greenDim);
+  uiKutu(SET_X, y, SET_W, MSE_H, 0, (row == MSE_KOCH && morseContent == 5) ? greenBright : greenDim);
   lcd.setTextSize(2);
   lcd.setTextDatum(middle_left);
   lcd.setTextColor(greenBright, TFT_BLACK);
   if (row == MSE_KOCH) {
     lcd.drawString(tr("KOCH LEVEL"), SET_X + 12, y + MSE_H / 2);
-    lcd.drawRect(300, y + 2, 44, MSE_H - 4, greenBright);
-    lcd.drawRect(416, y + 2, 42, MSE_H - 4, greenBright);
+    uiKutu(300, y + 2, 44, MSE_H - 4, 0, greenBright);
+    uiKutu(416, y + 2, 42, MSE_H - 4, 0, greenBright);
     lcd.setTextDatum(middle_center);
     lcd.drawString("-", 322, y + MSE_H / 2);
     lcd.drawString("+", 437, y + MSE_H / 2);
@@ -198,7 +198,7 @@ static void drawHamMorseRow(int row) {
   const char* label = "";
   switch (row) {
     case MSE_SPEED:   label = "CHAR SPEED"; snprintf(v, sizeof(v), "%d WPM", (int)MORSE_WPM[morseSpeedIdx]); break;
-    case MSE_FARN:    label = "FARNSWORTH"; { const int e = morseEffWpm(); if (e > 0) snprintf(v, sizeof(v), "%d WPM EFF", e); else snprintf(v, sizeof(v), tr("OFF")); } break;
+    case MSE_FARN:    label = "FARNSWORTH"; { const int e = morseEffWpm(); if (e > 0) snprintf(v, sizeof(v), tr("%d WPM EFF"), e); else snprintf(v, sizeof(v), tr("OFF")); } break;
     case MSE_TONE:    label = "TONE";       snprintf(v, sizeof(v), "%d Hz", (int)MORSE_HZ[morseToneIdx]); break;
     default:          label = "PRACTICE";   snprintf(v, sizeof(v), "%s", tr(MORSE_CONTENT[morseContent])); break;
   }
@@ -551,7 +551,7 @@ static void drawCwText() {
 
 static void drawCwButtons() {
   char g[12];
-  snprintf(g, sizeof(g), "GAIN %d", (int)MIC_GAIN_DB[micGainIdx]);
+  snprintf(g, sizeof(g), tr("GAIN %d"), (int)MIC_GAIN_DB[micGainIdx]);
   uiButton(MB_NEW_X, CWB_Y, MB_NEW_W, CWB_H, tr("TEST"), morsePlaying);
   uiButton(MB_REP_X, CWB_Y, MB_REP_W, CWB_H, g, false);
   uiButton(MB_SHOW_X, CWB_Y, MB_SHOW_W, CWB_H, tr("CLEAR"), false);
@@ -580,7 +580,7 @@ static void drawHamCwRx() {
   lcd.drawString(tr("1050 Hz"), 136, 96);
   lcd.setTextDatum(top_right);
   lcd.drawString("1650", 252, 96);
-  lcd.drawRect(10, 110, 460, 270, greenDim);
+  uiKutu(10, 110, 460, 270, 0, greenDim);
   lcd.setTextDatum(top_center);
   lcd.drawString(tr("* = not recognised - GAIN: dB - TEST: CQ TEST"), 240, 386);
   drawCwMeter();
@@ -645,7 +645,7 @@ static void dtmfAppend(char* buf, char c) {             // son 32 karakter tutul
 
 static void drawDtmfLines() {
   lcd.fillRect(12, 50, 456, 78, TFT_BLACK);
-  lcd.drawRect(12, 50, 456, 78, greenDim);
+  uiKutu(12, 50, 456, 78, 0, greenDim);
   lcd.setTextDatum(top_left);
   lcd.setTextSize(1);
   lcd.setTextColor(greenDim, TFT_BLACK);
@@ -669,7 +669,7 @@ static void drawDtmfMeter() {
 static void drawDtmfButtons() {
   char buf[16];
   uiButton(SP3_BACK_X, SATB_Y, SP3_W, SATB_H, tr("BACK"), false);
-  snprintf(buf, sizeof(buf), "GAIN %u dB", (unsigned)MIC_GAIN_DB[micGainIdx]);
+  snprintf(buf, sizeof(buf), tr("GAIN %u dB"), (unsigned)MIC_GAIN_DB[micGainIdx]);
   uiButton(SP3_DOP_X, SATB_Y, SP3_W, SATB_H, buf, false);
   uiButton(SP3_ALARM_X, SATB_Y, SP3_W, SATB_H, tr("CLEAR"), false);
 }

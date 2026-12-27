@@ -148,7 +148,7 @@ static void pxLine() {
 // Köşe etiketi
 static bool pxBadge(char* out, size_t cap) {
   if (!pxNoteOn || pxLogN == 0) return false;
-  snprintf(out, cap, "NEAR %s", pxLog[0].call);
+  snprintf(out, cap, tr("NEAR %s"), pxLog[0].call);
   return true;
 }
 
@@ -161,7 +161,7 @@ static bool pxMapNote(char* out, size_t cap) {
   if (!pxNoteOn || pxLogN == 0) return false;
   char w[32];
   pxDistBrg(0, w, sizeof(w));
-  if (pxLog[0].kmh >= PX_MOVING_KMH) snprintf(out, cap, " NEAR %s: %s, %d km/h ", pxLog[0].call, w, (int)lroundf(pxLog[0].kmh));
+  if (pxLog[0].kmh >= PX_MOVING_KMH) snprintf(out, cap, tr(" NEAR %s: %s, %d km/h "), pxLog[0].call, w, (int)lroundf(pxLog[0].kmh));
   else snprintf(out, cap, " NEAR %s: %s ", pxLog[0].call, w);
   return true;
 }
@@ -225,7 +225,7 @@ static void drawProxList() {
     lcd.setTextColor(green, TFT_BLACK);
     snprintf(buf, sizeof(buf), "%s", w);
     if (pxLog[r].kmh >= PX_MOVING_KMH) appendf(buf, sizeof(buf), ", %d km/h", (int)lroundf(pxLog[r].kmh));
-    appendf(buf, sizeof(buf), "   %s ago", a);
+    appendf(buf, sizeof(buf), tr("   %s ago"), a);
     lcd.drawString(buf, 150, y + 6);
     lcd.drawFastHLine(20, y + PX_LIST_DY - 2, 440, greenDark);
   }

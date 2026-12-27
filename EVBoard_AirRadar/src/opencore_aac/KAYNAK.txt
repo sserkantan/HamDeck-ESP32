@@ -1,0 +1,6 @@
+OpenCORE aacdec (PacketVideo, 1998-2009): https://github.com/aosp-mirror/platform_frameworks_base, etiket android-2.3.7_r1,
+media/libstagefright/codecs/aacdec. Apache-2.0: LICENSE ve her dosyanin basligi.
+Yalnizca AAC-LC icin gereken dosyalar alindi (AAC_PLUS tanimsiz: SBR ve PS derlenmez). Degisiklikler: pv_audio_type_defs.h icindeki uc
+OSCL_* tanimi (Android'de derleme bayragiydi) ve bozuk yayin denetimleri: "HamDeck" notlu yerler (apply_tns, get_tns, getbits,
+huffspec_fxp, pulse_nc, pvmp4audiodecoderframe, unpack_idx). Kullanan: ../aac_radyo.cpp
+fft_rx4_tables_fxp: 0x80000000 ve ustu sabitlere (Int32) donusumu eklendi (derleyici daraltmayi hata sayiyor; degerler ayni).

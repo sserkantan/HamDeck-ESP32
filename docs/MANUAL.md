@@ -1,6 +1,6 @@
 # User manual
 
-For HamDeck ESP32 (formerly EVBoard AirRadar) v5.68.0. Button and row names are written as they appear on the screen.
+For HamDeck ESP32 (formerly EVBoard AirRadar) v5.78.0. Button and row names are written as they appear on the screen.
 
 [Home](../README.en.md) · [Türkçe kılavuz](KULLANIM.md) · [Changelog](../CHANGELOG.md)
 
@@ -15,6 +15,7 @@ For HamDeck ESP32 (formerly EVBoard AirRadar) v5.68.0. Button and row names are 
     - [WIFI](#wifi)
     - [WEB SETUP (web panel)](#web-setup-web-panel)
     - [ACCOUNTS](#accounts-version-556)
+    - [SITE (the project's site)](#site-the-projects-site-version-574)
     - [C6 BOARD (helper board)](#c6-board-helper-board-version-553)
         - [The GPS receiver is on the C6](#the-gps-receiver-is-on-the-c6-version-555-c6-030)
         - [Audio test over the link](#audio-test-over-the-link-version-557-c6-040)
@@ -26,9 +27,10 @@ For HamDeck ESP32 (formerly EVBoard AirRadar) v5.68.0. Button and row names are 
         - [Updating the C6 through HamDeck](#updating-the-c6-through-hamdeck-version-554)
     - [DISPLAY (SCREEN & LED)](#display-screen--led)
         - [THEME & CYCLE](#theme--cycle-version-523)
+        - [LOOK](#look-version-578)
     - [SOUND](#sound)
 4. [Aircraft radar](#4-aircraft-radar)
-    - [GLIDERS: gliders and balloons](#gliders-gliders-and-balloons-version-539)
+    - [GLIDERS and BALLOONS](#gliders-and-balloons-version-539)
 5. [APRS map](#5-aprs-map)
     - [Emergency alarm](#emergency-alarm)
     - [APRS settings](#aprs-settings)
@@ -59,6 +61,7 @@ For HamDeck ESP32 (formerly EVBoard AirRadar) v5.68.0. Button and row names are 
     - [PREFIX LOOKUP](#prefix-lookup)
     - [DX CLUSTER](#dx-cluster)
     - [KIWISDR](#kiwisdr)
+    - [WEB RADIO: internet radio](#9a-web-radio-internet-radio)
     - [POTA](#9b-pota)
     - [GPS](#9c-gps)
 10. [BOOT button](#10-boot-button)
@@ -86,13 +89,24 @@ Then set these two (both under HOME > SETTINGS):
 
 The device always starts on the HOME screen. Tapping a tile opens that section. To move from one mode to another, first return here with that mode's MENU > HOME button.
 
+### Quick panel (version 5.78)
+
+Put your finger on the **very top edge** of the screen and pull down. The panel comes over the open page; the page does not change and what you are listening to goes on.
+
+- **- / +** and the six steps between them: the volume. **MUTE** silences, a second tap brings the previous volume back.
+- **SOUND** and **LOOK** open their settings pages, **HOME** the start screen; **SCREEN OFF** turns the screen off.
+- To close it, swipe up or tap below the panel. It closes by itself after 15 seconds without a touch.
+- The radar and the APRS map are not refreshed while the panel is open. It does not open on the keyboard, while transmitting (radio or SSTV) or during the Wi-Fi setup.
+
+<img src="img/manual/quick-panel.png" width="240" alt="Quick panel">
+
 ### Menu tree (version 5.49)
 
-HOME has nine tiles, no other menu has more than eight; related pages share a tile. Square brackets are tabs or buttons inside a page.
+HOME has nine tiles, no other menu has more than eight; related pages share a tile. Square brackets are tabs or buttons inside a page. The MENU page of every mode has three buttons at the bottom: BACK, HOME and that mode's SETTINGS (version 5.72; HOME and SETTINGS used to be tiles).
 
 ```
 HOME
-├─ RADAR ......... MENU: AIRPORT WX · GLIDERS (gliders and balloons)
+├─ RADAR ......... MENU: AIRPORT WX · GLIDERS · BALLOONS
 ├─ APRS .......... MENU: MESSAGES · RF DECODER · NETWORK
 │                  NETWORK: RF LINKS · DIGIPEATERS · MY PACKETS · FREQUENCIES ·
 │                           BULLETINS · TELEMETRY · ALERTS [FRIENDS | PROXIMITY]
@@ -107,7 +121,8 @@ HOME
 │   ├─ DX & LOG: DX CLUSTER · POTA · LOGBOOK · PREFIX · KIWISDR
 │   ├─ ON AIR: [NETS | CONTESTS | SWL]
 │   ├─ TOOLS: GRID · ANTENNA/RF · REFERENCE · MORSE · DTMF · SSTV · KEYER
-│   └─ EMERGENCY: [TR AFAD | IARU / INTL | QUAKES]
+│   ├─ EMERGENCY: [TR AFAD | IARU / INTL | QUAKES]
+│   └─ WEB RADIO: [FAVORITES | STATIONS] · SEARCH
 ├─ STATION ....... the clock; [WEATHER] and [GPS] at the bottom
 ├─ RADIO ......... the radio connected to the C6; at the bottom [KEYER] and [LOG]; tap the channel for the channel list
 └─ SETTINGS: WIFI · LOCATION · ACCOUNTS · UNITS · TIME ZONE · DISPLAY · SOUND · C6 BOARD
@@ -131,6 +146,8 @@ What moved since 5.48:
 | FRIENDS, PROXIMITY | two NETWORK tiles | NETWORK > ALERTS (opens FRIENDS; PROXIMITY is a button) |
 | THEME & CYCLE | a SETTINGS tile | SETTINGS > DISPLAY > THEME & CYCLE |
 | SYS INFO | a SETTINGS tile | a button at the bottom of SETTINGS |
+| HOME and SETTINGS (in the mode menus, version 5.72) | tiles | buttons at the bottom |
+| Balloons (version 5.72) | RADAR MENU > GLIDERS | RADAR MENU > BALLOONS |
 
 When the bottom line of HOME reports a thunderstorm, an earthquake or the tracked balloon, a tap on the line opens that page.
 
@@ -209,6 +226,7 @@ For typing long texts from a phone or computer instead of the on-screen keyboard
 <table><tr>
 <td align="center"><img src="img/manual/web-setup.png" width="240" alt="WEB SETUP page"><br>The page on the device</td>
 <td align="center"><img src="img/manual/web-panel.png" width="200" alt="The panel in a browser"><br>The panel in a browser</td>
+<td align="center"><img src="img/manual/web-panel-tr.png" width="200" alt="The panel in Turkish"><br>In Turkish (version 5.73)</td>
 </tr></table>
 
 1. On the device tap HOME > SETTINGS > WIFI > WEB. An address and a 6-digit PIN appear.
@@ -217,9 +235,10 @@ For typing long texts from a phone or computer instead of the on-screen keyboard
 
 - **Editable:** location, timezone/DST, callsign, local ADS-B URL, APRS server/port and beacon texts, quick recipients and quick texts, DMR talkgroups, custom satellites and Doppler step, your own repeaters, MESH server / port / TLS / user name / root topic / channel (the channel key, PSK, is entered on the device only; the panel never shows it and the backup leaves it out), DX/POTA watchlist and the sound settings.
 - **LOGBOOK:** add a contact, see the newest ones, **DOWNLOAD ADIF** (all contacts as `evboard-log.adi`), **LAST SSTV PICTURE** (the newest received SSTV picture, BMP) and **CLEAR LOGBOOK**. These act at once, without SAVE. See the [LOGBOOK section](#logbook).
+- **RADIO RECORDINGS** (version 5.70): the log of the conversations received by the radio; those that still have sound can be played or downloaded as WAV.
 - **CUSTOM REPEATER CSV:** uploads a custom or non-Turkey repeater CSV file (up to 256 KB, header starting with `city,...` and containing a `,rx,` column) to the device; **RESET DEFAULT** reverts to the default list.
 - **FIRMWARE UPDATE (OTA):** flashes a compiled `.bin` firmware file from a browser. For safety you must first tap the physical **ARM OTA** button on the device's `WEB SETUP` screen; it auto-disarms after 120 seconds if no upload starts.
-- **DOWNLOAD BACKUP / RESTORE BACKUP (`schema: 2`):** downloads the settings as `evboard-backup.json` and restores them from the same file (older `schema: 1` backups remain supported).
+- **DOWNLOAD BACKUP / RESTORE BACKUP (`schema: 2`):** downloads the settings as `evboard-backup.json` and restores them from the same file (older `schema: 1` backups remain supported). Since version 5.70 the CW texts and speed of the keyer and your own KiwiSDR receivers are included; the voice recordings of the keyer are not.
 - **Passwords** (WiFi, MQTT, DMR) are never shown in the panel, cannot be changed there and are not in the backup; they are entered only on the device's keyboard.
 - **Security:** the panel runs only while this page is open and stops when you leave it. The PIN changes every time, five wrong attempts lock the panel (leave the page and open it again), and `Host`/`Origin` CSRF checks are enforced. The connection is plain HTTP; use it only on your own trusted network, not on shared ones.
 - While the page is open the other modes are paused and the screen does not turn off.
@@ -235,6 +254,7 @@ SETTINGS > **ACCOUNTS**. Everything that needs a login is on one page; when the 
 | DMR | DMR ID; if something is missing, which (`DMR ID missing`, `password missing`) | DMR ACCOUNT page |
 | MESH | MQTT user; if something is missing, which | MESH settings (server, user, password, channel key) |
 | DX CLUSTER | Server address | DX CLUSTER page (the HOST button is there) |
+| SITE | `OFF` while logs are not sent, otherwise the last result (version 5.74) | [SITE page](#site-the-projects-site-version-574). Optional, never counted as missing |
 
 - Yellow text means not set, green set, bright green connected.
 - The BACK button of the page that opens returns to ACCOUNTS. The same pages are still reachable the old way; then BACK goes where it always did.
@@ -244,6 +264,41 @@ SETTINGS > **ACCOUNTS**. Everything that needs a login is on one page; when the 
 <table><tr>
 <td align="center"><img src="img/manual/accounts.png" width="240" alt="Accounts"><br>ACCOUNTS</td>
 </tr></table>
+
+### SITE (the project's site, version 5.74)
+
+SETTINGS > ACCOUNTS > **SITE**. Settings about the project's site. None of them is required; without touching this page the device works as before.
+
+| Row | What it does |
+|---|---|
+| ADDRESS | The address of the site (without `https://`). Empty means the project's own site. SITE DATA, the ready-made lists of WEB RADIO and the repeater list use it too |
+| USER / PASSWORD | The account of this device on the site. Made on the admin page of the site and entered only here |
+| SEND LOGS | **OFF** (default), **ERRORS** (error lines only) or **ALL** (every line) |
+| REPEATER LIST | Where the repeater list comes from: **GITHUB** (default) or **SITE**. If the site does not answer, GitHub is used |
+
+- **TEST** tries the account: `account OK`, or `wrong user or password`. With a wrong account the device does not try again until you change a setting.
+- Lines go every 5 minutes, errors within a minute. After a crash the last lines before it are sent on the next start.
+- **What is sent:** the lines the device writes to the serial console (connection states, download results, memory, errors). **What is not:** Wi-Fi names, message texts, passwords, GPS sentences, glider data. Positions are cut to about 10 km. While OFF, no copy of the lines is kept either.
+- The password never crosses the network; uploads are signed with it. It is not in the web backup.
+
+<table><tr>
+<td align="center"><img src="img/manual/site.png" width="240" alt="Site settings"><br>SITE</td>
+<td align="center"><img src="img/manual/site_more.png" width="240" alt="Site: backup"><br>SITE > MORE</td>
+</tr></table>
+
+#### SITE > MORE: version notice, backup, favorites (version 5.75)
+
+Uses the device account on the site (USER / PASSWORD); works while SEND LOGS is off too.
+
+| Row | What it does |
+|---|---|
+| NEW VERSION NOTICE | **OFF** (default) / **ON**. When on, the device asks once a day; if the site names a newer version, the bottom line of HOME says so in yellow. Installing stays manual |
+| SEND SETTINGS BACKUP | Sends the settings to the site. They include the position, callsign and Wi-Fi names, but no passwords. The site keeps the last 5 |
+| RESTORE SETTINGS | Takes the last backup on the site; needs two taps. It replaces the settings here |
+| SEND RADIO FAVORITES | Sends the WEB RADIO favorites to the site |
+| GET RADIO FAVORITES | Takes the list ordered or extended on the site; needs two taps. It replaces the favorites here |
+
+Everything starts on the device; the site cannot change anything on it by itself. A backup or list is used only if it carries the right signature of the site. Passwords are not in the backup, so enter them again when you restore to another device.
 
 ### C6 BOARD (helper board, version 5.53)
 
@@ -435,7 +490,8 @@ HOME > RADIO > **LOG**. Every conversation received by the radio is one row: dat
 - A new conversation that arrives during playback is not heard, but it is recorded.
 - A conversation ends after 2.5 seconds without sound; people who answer faster stay in the same row. Sounds shorter than 0.3 seconds (clicks) are not listed. A conversation longer than 2 minutes continues in a new row.
 - **The sound is lost when the device is switched off.** The rows (last 200) stay; they are stored when you leave the radio pages, or every 10 minutes if a page stays open.
-- Your own transmissions are not recorded. Recordings are not sent anywhere.
+- **Listening from a computer or phone** (version 5.70): the **RADIO RECORDINGS** section of the web panel has the same list. **PLAY** plays a conversation in the browser, **WAV** downloads it as a file; use it for those you want to keep. The radio is not heard while the panel is open.
+- Your own transmissions are not recorded. Recordings leave the device only when you take them through the web panel.
 
 #### Updating the C6 through HamDeck (version 5.54)
 
@@ -464,10 +520,11 @@ The C6 firmware travels inside the firmware of HamDeck. After you load new firmw
 
 The SETTINGS > **DISPLAY** tile opens this page; its title is SCREEN & LED.
 
-**Interface language (version 5.60):** the **ENGLISH / TÜRKÇE** button in the top right corner switches the screen language; the choice is kept. In Turkish most menus, buttons, setting rows and notes are translated; the web panel, the keyboard, data from the network and part of the detail lines stay in English.
+**Interface language (version 5.60):** the **ENGLISH / TÜRKÇE** button in the top right corner switches the screen language; the choice is kept. In Turkish the screen texts and the web panel are translated (version 5.73). Country names, callsigns, units, service names and data from the network stay as they are. A Turkish Q keyboard opens for MESH messages and the internet radio station search; callsign, APRS message, location name and password fields keep the English keyboard.
 
 <table><tr>
 <td align="center"><img src="img/manual/screen-led.png" width="240" alt="Screen and LED settings"><br>SCREEN & LED</td>
+<td align="center"><img src="img/manual/keyboard-tr.png" width="240" alt="Turkish Q keyboard (version 5.73)"><br>Turkish Q keyboard (version 5.73)</td>
 </tr></table>
 
 | Row | Description |
@@ -500,6 +557,24 @@ Opened with the **THEME & CYCLE** button at the bottom of the SETTINGS > DISPLAY
 <td align="center"><img src="img/manual/theme-cycle.png" width="240" alt="Theme and cycle"><br>THEME & CYCLE</td>
 <td align="center"><img src="img/manual/theme-red.png" width="240" alt="Red theme"><br>RED (NIGHT)</td>
 <td align="center"><img src="img/manual/theme-radar-red.png" width="240" alt="Red radar"><br>Radar, red theme</td>
+</tr></table>
+
+#### LOOK (version 5.78)
+
+Opened with the **LOOK** button at the bottom right of THEME & CYCLE, or from the quick panel. Every tap on a row moves to the next choice and the sample below changes at once. The choice is stored.
+
+| Row | Choices |
+|---|---|
+| STYLE | FILLED (filled boxes and buttons) / OUTLINE (frames only) |
+| CORNERS | ROUND / SQUARE |
+| FONT | MODERN / MONO (fixed width) / CLASSIC (the old pixel font) |
+| COLOUR THEME | the same choice as on THEME & CYCLE |
+
+For the old look set STYLE to OUTLINE and FONT to CLASSIC. The text inside the radar picture does not follow this setting.
+
+<table><tr>
+<td align="center"><img src="img/manual/look.png" width="240" alt="Look settings"><br>LOOK</td>
+<td align="center"><img src="img/manual/look-classic.png" width="240" alt="The old look"><br>OUTLINE and CLASSIC</td>
 </tr></table>
 
 ### SOUND
@@ -560,13 +635,13 @@ Shows the aircraft around the location you chose. The data comes from two volunt
 | FILTER | Quick aircraft filter: ALL / MIL (military) / EMG (emergency) / LOW<10k / HI>10k |
 | LOCAL ADS-B | Local LAN `dump1090` / `readsb` JSON URL (e.g. `http://192.168.1.50/data/aircraft.json`); empty uses online feeds only |
 
-### GLIDERS: gliders and balloons (version 5.39)
+### GLIDERS and BALLOONS (version 5.39)
 
-RADAR MENU > **GLIDERS**. Adds two more kinds of targets to the aircraft radar. Both are listed on this page; inside the radar range they also appear on the aircraft radar with their own symbol (glider: a diamond, balloon: a ring with its basket), and tapping one opens the same details page as for aircraft.
+RADAR MENU > **GLIDERS** and RADAR MENU > **BALLOONS** (one page until version 5.72). They add two more kinds of targets to the aircraft radar. Each has its own list (at most 12 rows), and a button at the bottom goes from one to the other; inside the radar range they also appear on the aircraft radar with their own symbol (glider: a diamond, balloon: a ring with its basket), and tapping one opens the same details page as for aircraft.
 
 **Gliders** come from the [Open Glider Network](https://www.glidernet.org) (ODbL data): gliders, tow planes, paragliders, helicopters and other aircraft carrying a FLARM or OGN device. A row gives the name, height, climb rate (m/s), distance and direction.
 
-- **Off by default.** The **OGN ON / OFF** button at the bottom switches it. It connects only in RADAR mode and while this page is open; the area is the radar range, at most 150 km.
+- **Off by default.** The **OGN ON / OFF** button at the bottom switches it. It connects only in RADAR mode and while the GLIDERS page is open; the area is the radar range, at most 150 km.
 - **Privacy:** an aircraft is shown only after the OGN device database has been asked. If its owner does not want to be tracked, it is never shown. If it is not registered, or the owner does not want to be identified, it is shown by its type only (`GLIDER`, `PARA`, `TOW`...) without a registration. If the database cannot be reached, everything stays hidden. The line at the top says how many are shown, how many are hidden by their owner's choice and how many are being checked.
 - An aircraft that ADS-B already shows is not drawn twice. The details page of a glider makes no route lookup.
 - OGN data is only displayed; it is not stored or passed on. A target not heard for two minutes is removed.
@@ -615,7 +690,9 @@ RADAR MENU > **GLIDERS**. Adds two more kinds of targets to the aircraft radar. 
 </tr></table>
 
 <table><tr>
-<td align="center"><img src="img/manual/air-xtra.png" width="240" alt="Gliders and balloons"><br>GLIDERS</td>
+<td align="center"><img src="img/manual/air-xtra.png" width="240" alt="Gliders"><br>GLIDERS</td>
+<td align="center"><img src="img/manual/balloons.png" width="240" alt="Balloons"><br>BALLOONS</td>
+</tr><tr>
 <td align="center"><img src="img/manual/radar-gliders.png" width="240" alt="Gliders on the radar"><br>gliders on the radar</td>
 <td align="center"><img src="img/manual/glider-detail.png" width="240" alt="Glider details"><br>details</td>
 </tr></table>
@@ -911,7 +988,7 @@ Shows the traffic that Meshtastic nodes forward to an MQTT server and sends mess
 
 ## 9. HAM RADIO
 
-HOME > HAM RADIO. Seven tiles (version 5.49): BAND PLAN, REPEATERS, PROPAGATION, DX & LOG (DX CLUSTER, POTA, LOGBOOK, PREFIX, KIWISDR), ON AIR (nets, contests, shortwave broadcasts), TOOLS and EMERGENCY (frequencies and earthquakes). The ON AIR tile is yellow while a contest or a net is running, the EMERGENCY tile for an hour after an earthquake alert. The station clock is the STATION tile on the HOME screen. The headings below describe the pages; where each one lives is in the [menu tree](#menu-tree-version-549).
+HOME > HAM RADIO. Eight tiles: BAND PLAN, REPEATERS, PROPAGATION, DX & LOG (DX CLUSTER, POTA, LOGBOOK, PREFIX, KIWISDR), ON AIR (nets, contests, shortwave broadcasts), TOOLS, EMERGENCY (frequencies and earthquakes) and WEB RADIO (internet radio, version 5.69). The ON AIR tile is yellow while a contest or a net is running, the EMERGENCY tile for an hour after an earthquake alert. The station clock is the STATION tile on the HOME screen. The headings below describe the pages; where each one lives is in the [menu tree](#menu-tree-version-549).
 
 <table><tr>
 <td align="center"><img src="img/manual/ham-menu.png" width="240" alt="HAM RADIO menu"><br>HAM RADIO</td>
@@ -967,7 +1044,7 @@ Use:
 
 ### REPEATERS
 
-Repeater list, nearest to your location first. The default Turkey list is downloaded from [`Code/repeaters.csv`](../Code/repeaters.csv) in this repository (637 validated entries), stored on the device and refreshed automatically once a week. You can also upload a custom or non-Turkey regional repeater CSV via the **CUSTOM REPEATER CSV** section in the web panel (up to 256 KB; **RESET DEFAULT** reverts to the default list).
+Repeater list, nearest to your location first. The default Turkey list is downloaded from [`Code/repeaters.csv`](../Code/repeaters.csv) in this repository (637 validated entries), stored on the device and refreshed automatically once a week. It can also come from the project's site ([SITE](#site-the-projects-site-version-574) > REPEATER LIST, version 5.74). You can also upload a custom or non-Turkey regional repeater CSV via the **CUSTOM REPEATER CSV** section in the web panel (up to 256 KB; **RESET DEFAULT** reverts to the default list).
 
 <table><tr>
 <td align="center"><img src="img/manual/rpt-list.png" width="240" alt="Repeater list"><br>List</td>
@@ -1108,13 +1185,24 @@ The **VHF DX** tile (version 5.21) watches for unusual propagation on 6 m and 2 
 
 **Storm alert:** when the forecast has a thunderstorm now or within the next hour (weather code 95, with hail 96 / 99) a yellow strip appears at the top of the page (`THUNDERSTORM IN ~36 MIN`, `STORM + HAIL` with hail), the WEATHER tile turns yellow, and HOME's bottom line and the STATION page say `THUNDERSTORM FORECAST - do not touch the antenna or its cables`. (Until version 5.51.1 they said "disconnect antennas"; once a storm has started, unplugging an antenna or its cable is dangerous, because lightning can come in along the cable.)
 
-- **STORM ALERT** button: **OFF** (default), **SOUND** (sound + wakes the screen, `STORM` in the corner of titled pages), **SILENT** (no sound, `STORM` in the corner). Volume and quiet hours follow SETTINGS > SOUND.
+- **STORM** button: **OFF** (default), **SOUND** (sound + wakes the screen, `STORM` in the corner of titled pages), **SILENT** (no sound, `STORM` in the corner). Volume and quiet hours follow SETTINGS > SOUND.
 - While the alert is on, the forecast is fetched every 30 minutes even with the page closed. It sounds once per storm and is set again once the forecast no longer shows one. A forecast older than three hours gives no warning.
 - This is a **forecast**, not a lightning measurement: it is based on the weather model's hourly data and may show a local storm late or not at all. Do not leave the decision to disconnect your antenna to it alone; disconnect before a storm arrives, and do not touch the antenna or its cables during one.
+
+**Wind, rain and frost warning** (version 5.77): the **WARN** button is **OFF** (default), **SOUND** or **SILENT**. When on, this page and the bottom line of HOME say what the forecast has for the next 24 hours, with the hour it starts:
+
+| Warning | Limit |
+|---|---|
+| WIND | gusts of 60 km/h or more |
+| RAIN / SNOW | 10 mm in an hour or 30 mm in 24 hours (for snow the water equivalent) |
+| FROST | the temperature falls to 0 °C (while it is above zero now) |
+
+Each kind sounds once and not again within 12 hours. **It is not an official warning:** the limits are this project's own and are applied to the Open-Meteo forecast. For official warnings see the national weather service.
 
 <table><tr>
 <td align="center"><img src="img/manual/weather.png" width="240" alt="Weather"><br>WEATHER</td>
 <td align="center"><img src="img/manual/weather-storm.png" width="240" alt="Storm alert"><br>Storm alert</td>
+<td align="center"><img src="img/manual/weather-warn.png" width="240" alt="Warning from the forecast"><br>Weather warning</td>
 <td align="center"><img src="img/manual/ham-clock.png" width="240" alt="Station clock"><br>Weather line on STATION CLOCK</td>
 </tr></table>
 
@@ -1165,6 +1253,8 @@ Offline calculators and reference cards. Seven tiles: GRID, ANTENNA/RF, REFERENC
 - The mode is taken automatically (`AUTO`) from the VIS code at the start of the picture: Martin M1/M2, Scottie S1/S2/DX, Robot 36/72, PD 90/120/180. Pictures from the ISS are usually PD 120, PD 180 or Robot 36.
 - **MODE** and **FORCE START (left strip):** if the VIS code is buried in noise or QSB, pick the mode manually and tap **FORCE START** to begin decoding immediately.
 - The picture is drawn line by line as it arrives. Each line's sync pulse is tracked and intra-line timing is scaled to remove slant automatically; if needed, use **SL+ / SL-** on the right strip for manual ±0.2% slant trim (tap the readout to reset).
+- **AUTO SLANT** (on by default; tap to switch off, the setting is stored): when the picture is complete or the signal is lost, one smooth timing curve is fitted to the sync pulses of all lines and the picture is redrawn from it; the corrected picture goes to the gallery. This removes slant (clock difference between the two stations), the slight bend caused by the changing distance of a satellite, and rows that jitter in noise. The button shows the measured difference in ppm. **NO FIX**: the sync was too weak or the sound was interrupted; the picture stays as received. With AUTO SLANT on, SL+ / SL- only affect the live drawing. Switched on in the middle of a picture, it starts with the next one.
+- AUTO SLANT does not change colours. On FM (such as the ISS) Doppler does not shift the audio tone; on SSB it does, so correct that with the radio's frequency.
 - The gauge at the bottom is the current audio frequency (1100–2300 Hz; 1200 sync, 1500 black, 2300 white).
 - A finished picture (or one cut short when the signal stops) is added to the gallery as received.
 - **GAIN** is the microphone gain (shared with Morse and DTMF), **RESTART** drops a picture in progress and waits for a new one.
@@ -1274,7 +1364,8 @@ The **QUAKES** tab on the HAM RADIO > EMERGENCY page opens the recent earthquake
 - **When the list is not current** (version 5.51.1): for a list older than 30 minutes the bottom line says `NOT CURRENT: last updated ... ago` in yellow; an empty old list says `the list is out of date`, not "no earthquake". Press UPDATE.
 - **ALERT ON** (default): the device refreshes the list in the background every 5 minutes. For an earthquake of the last 30 minutes that is M4.0 or above, or M3.0 or above and within 100 km of you, it sounds, wakes the screen and (from HOME or the clock) opens this page. For an hour the bottom line of HOME says so. **ALERT OFF** also stops the background requests.
 - **EMERGENCY** goes to the [emergency frequencies](#emergency) page with one tap. **UPDATE** refreshes the list (at most once a minute).
-- **This is not an early warning:** the data arrives minutes after the earthquake. Source: [AFAD](https://deprem.afad.gov.tr).
+- **This is not an early warning:** the data arrives minutes after the earthquake. Source: [AFAD](https://deprem.afad.gov.tr) or the [Kandilli Observatory of Bogazici University](http://www.koeri.boun.edu.tr/scripts/lst0.asp).
+- **AFAD / KANDILLI** (top right, version 5.77): the source of the list; a tap changes to the other one, AFAD is the default. Time, place and magnitude can differ a little between the two. An entry that Kandilli has just revised does not alert twice.
 
 <img src="img/manual/ham-quakes.png" width="240" alt="Recent earthquakes">
 
@@ -1345,17 +1436,45 @@ HOME > HAM RADIO > DX & LOG > **KIWISDR** (version 5.67). Listen to shortwave (1
 3. **AM / LSB / USB / CW** set the mode, **-** and **+** the frequency, **STEP** the step. The band buttons go to a usual voice or CW frequency on the band. Touch the frequency to type one: `7100` (kHz) or `7.1` (MHz).
 4. **STOP** closes the connection, **PLAY** opens it again. **VOLUME** changes the volume.
 
-- **From DX CLUSTER:** touch **LISTEN** on the details page of a spot below 30 MHz, then choose a receiver; the frequency and mode of the spot are already set. To hear the station you may need a receiver close to it.
+- **From DX CLUSTER:** touch **LISTEN** on the details page of a spot below 30 MHz, then choose a receiver; the frequency and mode of the spot are already set. The page of a POTA spot has the same button (version 5.70).
+- **Which receiver?** (version 5.70) Opened from a spot, the list is not sorted by the distance to you but by which receivers are likely to hear that station. For a DX spot receivers near the spotter come first (they heard it); for POTA those at a distance that can be heard on that band at that time of day. Distances are from that station; the noise score (SNR) of the receiver and whether it is full count too. **It is a rough estimate:** it uses the middle of countries and does not know today's propagation. If you hear nothing, try the next one.
+- **Your own receiver** (version 5.70): touch **ADD** on the list and type the address: `name:port`, 8073 if no port is given (e.g. `kiwi.example.org:8073` or `192.168.1.77` at home). Four at most; they stay on top of the list and are in the backup. **DEL** deletes at the second touch.
 - **The connection stays open only while needed.** Most receivers have room for 4 or 8 listeners. It closes when you leave the page or after 30 minutes without a touch; if the receiver has a time limit of its own, the page shows it. A lost connection is not reopened by itself.
 - The list holds only receivers with a direct address that leave room for apps. `*.proxy.kiwisdr.com` receivers are not shown: the owner of KiwiSDR blocks the address of apps without permission for 24 hours.
 - "the receiver is full": no room, choose another. "the receiver does not accept apps now": its owner does not allow apps. "needs a password": the receiver is not public.
 - The owner of the receiver you connect to sees your IP address and the name "HamDeck"; your callsign and position are not sent.
 - It does not run together with DMR, radio listening (LISTEN) or the MORSE / DTMF / SSTV decoders; key clicks are silent while it plays.
+- **SNR** on a row is the signal-to-noise score of the receiver on shortwave; a higher one hears better.
+- **Reading Morse** (version 5.71): in CW, tap **CW TEXT** (the CW button again). The decoded text takes the place of the band buttons, with the speed (WPM) below it; **CW BANDS** brings the band buttons back. Set STEP to 10 Hz and tune to where the tone is clearest. The first letters may be wrong; weak, fading or overlapping stations and uneven hand keying may not be readable. An unknown letter is shown as `*`.
 - UPDATE downloads the list again at most once an hour (10 minutes after an error).
 
 <table><tr>
 <td align="center"><img src="img/manual/kiwi-list.png" width="240" alt="KIWISDR receiver list"><br>Receiver list (sample names)</td>
 <td align="center"><img src="img/manual/kiwi-listen.png" width="240" alt="KIWISDR listening"><br>Listening</td>
+<td align="center"><img src="img/manual/kiwi-cw.png" width="240" alt="KIWISDR reading Morse"><br>Reading Morse</td>
+</tr></table>
+
+## 9a. WEB RADIO: internet radio
+
+HOME > HAM RADIO > **WEB RADIO** (version 5.69). Plays radio stations that broadcast over the internet; WiFi is needed.
+
+1. The page opens with your favourites; if there are none, the stations of Turkey are downloaded (by votes, 100 at most). Switch between the **FAVORITES** and **STATIONS** tabs; **<** and **>** turn the page.
+2. For other stations use **SEARCH**: tap the name to type it, choose a country and a genre, then **SEARCH**.
+3. Tap a station: it plays within a few seconds. The page shows its name, the current track (if the station sends it) and how full the buffer is.
+4. **FAVORITE** adds the station to the favourites, a second tap removes it (24 at most). **<** and **>** go to the previous and next station of the list. **STOP** stops, **PLAY** starts again, **VOLUME** changes the volume.
+
+- **It plays in the background:** it goes on when you open another page or the screen sleeps. The WEB RADIO tile in the HAM RADIO menu turns yellow; tap it for the player and stop it there.
+- When an alert sounds the radio pauses for that moment. Key clicks are silent while it plays.
+- **It stops by itself for:** DMR listening, the RADIO pages, KIWISDR, SSTV, the MORSE / DTMF decoders, KEYER and APRS RF. They use the same speaker or microphone. It does not start again by itself afterwards.
+- If the stream breaks it connects again five times at growing intervals. A station it could never reach is not retried.
+- MP3 and AAC / AAC+ (version 5.71) streams play; HLS, OGG and Opus stations are left out of the list. The sound is 16 kHz mono; the highest sounds of low-bitrate AAC+ streams are not heard.
+- The station list comes from [radio-browser.info](https://www.radio-browser.info), kept by volunteers; some stations may be closed. Country and genre lists come first from a daily copy on the project site, or straight from the service if that is missing; a search by name always goes to the service. A station you start is reported to that service once (its ranking is made this way). The station, the service and the site see your IP address; your callsign and position are not sent.
+- A 128 kbit/s station uses about 58 MB an hour.
+
+<table><tr>
+<td align="center"><img src="img/manual/webradio-list.png" width="240" alt="Station list"><br>Stations (sample names)</td>
+<td align="center"><img src="img/manual/webradio-play.png" width="240" alt="Player"><br>Player</td>
+<td align="center"><img src="img/manual/webradio-search.png" width="240" alt="Station search"><br>SEARCH</td>
 </tr></table>
 
 ## 9b. POTA

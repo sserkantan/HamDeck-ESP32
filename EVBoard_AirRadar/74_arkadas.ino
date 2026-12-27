@@ -198,7 +198,7 @@ static void friendLine(const char* line, bool parsed, bool rf) {
 // Köşe etiketi (başlıklı sayfalar) için kısa yazı; etkin uyarı yoksa false
 static bool friendBadge(char* out, size_t cap) {
   if (friendNew < 0 || friendNew >= friendN) return false;
-  snprintf(out, cap, "FRIEND %s", friends[friendNew].heardAs);
+  snprintf(out, cap, tr("FRIEND %s"), friends[friendNew].heardAs);
   return true;
 }
 static int friendBadgeKey() {
@@ -211,7 +211,7 @@ static bool friendMapNote(char* out, size_t cap) {
   const FriendRec& f = friends[friendNew];
   char w[32];
   if (f.hasPos) friendDistBrg(friendNew, w, sizeof(w)); else snprintf(w, sizeof(w), tr("position not known"));
-  snprintf(out, cap, " FRIEND %s on the air: %s ", f.heardAs, w);
+  snprintf(out, cap, tr(" FRIEND %s on the air: %s "), f.heardAs, w);
   return true;
 }
 
@@ -238,7 +238,7 @@ static bool friendTileHint(char* out, size_t cap) {
   for (int i = 0; i < friendN; i++) if (friends[i].unix && unix - friends[i].unix <= FR_GAP_S) on++;
   if (friendN == 0) snprintf(out, cap, tr("alert on a call sign"));
   else if (on) snprintf(out, cap, tr("%d of %d on the air"), on, friendN);
-  else snprintf(out, cap, "%d watched%s", friendN, friendAlert == FRA_OFF ? ", alert off" : "");
+  else snprintf(out, cap, tr("%d watched%s"), friendN, friendAlert == FRA_OFF ? tr(", alert off") : "");
   return on > 0;
 }
 
@@ -274,7 +274,7 @@ static void drawFriendRows() {
     const int y = FR_Y0 + r * FR_DY;
     lcd.setTextDatum(top_left);
     if (r >= friendN) {
-      lcd.drawRoundRect(12, y, 456, FR_H, 6, greenDark);
+      uiKutu(12, y, 456, FR_H, 6, greenDark);
       if (r == friendN) {
         lcd.setTextSize(1);
         lcd.setTextColor(greenDim, TFT_BLACK);
@@ -284,7 +284,7 @@ static void drawFriendRows() {
     }
     const FriendRec& f = friends[r];
     const bool on = f.unix && unix - f.unix <= FR_GAP_S;
-    lcd.drawRoundRect(12, y, 456, FR_H, 6, on ? (uint16_t)TFT_CYAN : greenDim);
+    uiKutu(12, y, 456, FR_H, 6, on ? (uint16_t)TFT_CYAN : greenDim);
     lcd.setTextSize(2);
     lcd.setTextColor(on ? (uint16_t)TFT_CYAN : (uint16_t)TFT_WHITE, TFT_BLACK);
     lcd.drawString(f.call, 24, y + 10);
@@ -300,12 +300,12 @@ static void drawFriendRows() {
       lcd.drawString(buf, 154, y + 7);
       lcd.setTextColor(greenDim, TFT_BLACK);
       if (f.via == FR_VIA_RF)        snprintf(buf, sizeof(buf), tr("heard by this device (RF DECODER)"));
-      else if (f.via == FR_VIA_GATE) snprintf(buf, sizeof(buf), "radio, gate %s", f.gate);
+      else if (f.via == FR_VIA_GATE) snprintf(buf, sizeof(buf), tr("radio, gate %s"), f.gate);
       else                           snprintf(buf, sizeof(buf), "internet");
       if (strcasecmp(f.heardAs, f.call)) appendf(buf, sizeof(buf), "  as %s", f.heardAs);
       lcd.drawString(buf, 154, y + 21);
     }
-    lcd.drawRoundRect(FR_DEL_X, y + 4, FR_DEL_W - 4, FR_H - 8, 4, greenDim);
+    uiKutu(FR_DEL_X, y + 4, FR_DEL_W - 4, FR_H - 8, 4, greenDim);
     lcd.setTextDatum(middle_center);
     lcd.setTextSize(2);
     lcd.setTextColor(greenDim, TFT_BLACK);

@@ -547,16 +547,16 @@ static void drawAxHub() {
   if (ax) for (int k = 0; k < ax->digiN; k++) { if (unix - ax->digi[k].last <= 3600) act++; else if (unix - ax->digi[k].last <= 86400 && ax->digi[k].total >= 5) sil++; }
   if (act + sil == 0) snprintf(h, sizeof(h), tr("relays and gates")); else if (sil) snprintf(h, sizeof(h), tr("%d active, %d silent"), act, sil); else snprintf(h, sizeof(h), tr("%d active"), act);
   tileBox(1, HAM_Y0, TI_VHF, tr("DIGIPEATERS"), h, sil ? (uint16_t)TFT_YELLOW : green, false);
-  if (ax && ax->mineN) { char a[10]; axFmtAge(ax->mine[ax->mineN - 1].unix, a, sizeof(a)); snprintf(h, sizeof(h), "last %s ago, %d hop%s", a, ax->mine[ax->mineN - 1].hops, ax->mine[ax->mineN - 1].hops == 1 ? "" : "s"); }
+  if (ax && ax->mineN) { char a[10]; axFmtAge(ax->mine[ax->mineN - 1].unix, a, sizeof(a)); snprintf(h, sizeof(h), tr("last %s ago, %d hop%s"), a, ax->mine[ax->mineN - 1].hops, trPl(ax->mine[ax->mineN - 1].hops)); }
   else snprintf(h, sizeof(h), tr("path of my packets"));
   tileBox(2, HAM_Y0, TI_CALL, tr("MY PACKETS"), h, green, false);
   int fn = 0;
   if (ax) for (int i = 0; i < ax->infoN; i++) if (ax->info[i].freqKHz) fn++;
   if (fn) snprintf(h, sizeof(h), tr("%d heard"), fn); else snprintf(h, sizeof(h), tr("repeaters, QRV"));
   tileBox(3, HAM_Y0, TI_WAVE, tr("FREQUENCIES"), h, green, false);
-  if (ax && ax->blnN) snprintf(h, sizeof(h), "%d bulletin%s", ax->blnN, ax->blnN == 1 ? "" : "s"); else snprintf(h, sizeof(h), "announcements");
+  if (ax && ax->blnN) snprintf(h, sizeof(h), tr("%d bulletin%s"), ax->blnN, trPl(ax->blnN)); else snprintf(h, sizeof(h), tr("announcements"));
   tileBox(4, HAM_Y0, TI_MAIL, tr("BULLETINS"), h, (ax && ax->blnN) ? (uint16_t)TFT_YELLOW : green, false);
-  if (ax && ax->tlmN) snprintf(h, sizeof(h), "%d station%s", ax->tlmN, ax->tlmN == 1 ? "" : "s"); else snprintf(h, sizeof(h), tr("voltage, temperature"));
+  if (ax && ax->tlmN) snprintf(h, sizeof(h), tr("%d station%s"), ax->tlmN, trPl(ax->tlmN)); else snprintf(h, sizeof(h), tr("voltage, temperature"));
   tileBox(5, HAM_Y0, TI_LIST, tr("TELEMETRY"), h, green, false);
   { const bool fr = friendTileHint(h, sizeof(h)); char p[32]; const bool px = pxTileHint(p, sizeof(p));       // 5.49: FRIENDS ve PROXIMITY tek kutu
     tileBox(6, HAM_Y0, TI_SOUND, tr("ALERTS"), (px && !fr) ? p : h, (fr || px) ? (uint16_t)TFT_CYAN : green, false); }   // (74_arkadas.ino, 77_yakinlik.ino)
@@ -582,7 +582,7 @@ static void drawAxDigi() {
   lcd.setTextDatum(top_center);
   lcd.setTextSize(1);
   lcd.setTextColor(green, TFT_BLACK);
-  if (tot > 0) snprintf(buf, sizeof(buf), "last hour: %ld radio packets - no relay %ld%%, 1 relay %ld%%, 2: %ld%%, 3+: %ld%%", tot, hop[0] * 100 / tot, hop[1] * 100 / tot, hop[2] * 100 / tot, hop[3] * 100 / tot);
+  if (tot > 0) snprintf(buf, sizeof(buf), tr("last hour: %ld radio packets - no relay %ld%%, 1 relay %ld%%, 2: %ld%%, 3+: %ld%%"), tot, hop[0] * 100 / tot, hop[1] * 100 / tot, hop[2] * 100 / tot, hop[3] * 100 / tot);
   else snprintf(buf, sizeof(buf), tr("no packets by radio in the last hour"));
   lcd.drawString(buf, 240, 46);
   lcd.setTextColor(greenDim, TFT_BLACK);
@@ -599,8 +599,8 @@ static void drawAxDigi() {
     lcd.setTextColor(silent ? (uint16_t)TFT_YELLOW : green, TFT_BLACK);
     snprintf(buf, sizeof(buf), "%-9s  %-10s  %5d   %6d   ", d.name, d.digi && d.gate ? "digi+gate" : d.gate ? "gate" : "digipeater", hears, axDigiHour(axOrder[r], unix));
     if (longest) appendf(buf, sizeof(buf), "%4d km", longest); else appendf(buf, sizeof(buf), "      -");
-    appendf(buf, sizeof(buf), "    %s%s ago", silent ? "SILENT " : "", a);
-    lcd.drawString(buf, 20, y);
+    appendf(buf, sizeof(buf), tr("    %s%s ago"), silent ? tr("SILENT ") : "", a);
+    lcd.drawTablo(buf, 20, y);
   }
 }
 
@@ -618,14 +618,14 @@ static void drawAxMine() {
     return;
   }
   if (ax == nullptr || ax->mineN == 0) {
-    snprintf(buf, sizeof(buf), "When a packet from %s (any SSID) is sent by RADIO and a gate passes it", mine);
+    snprintf(buf, sizeof(buf), tr("When a packet from %s (any SSID) is sent by RADIO and a gate passes it"), mine);
     axEmpty(axListening(), buf, "to APRS-IS, its path shows here. What this device sends over the internet does not.");
     return;
   }
   lcd.setTextDatum(top_center);
   lcd.setTextSize(1);
   lcd.setTextColor(green, TFT_BLACK);
-  snprintf(buf, sizeof(buf), "paths of radio packets from %s (newest first): sender > relays > gate", mine);
+  snprintf(buf, sizeof(buf), tr("paths of radio packets from %s (newest first): sender > relays > gate"), mine);
   lcd.drawString(buf, 240, top);
   lcd.setTextDatum(top_left);
   for (int r = 0; r < ax->mineN; r++) {
@@ -634,7 +634,7 @@ static void drawAxMine() {
     if (y > 372) break;
     axFmtAge(m.unix, a, sizeof(a));
     lcd.setTextColor(greenDim, TFT_BLACK);
-    snprintf(buf, sizeof(buf), "%s ago   %d relay%s", a, m.hops, m.hops == 1 ? "" : "s");
+    snprintf(buf, sizeof(buf), tr("%s ago   %d relay%s"), a, m.hops, trPl(m.hops));
     lcd.drawString(buf, 20, y);
     lcd.setTextColor(TFT_WHITE, TFT_BLACK);
     lcd.drawString(m.path, 20, y + 14);
@@ -670,13 +670,13 @@ static void drawAxFreq() {
     const int si = stations ? aprsFindStation(ax->info[i].name) : -1;
     lcd.setTextColor(TFT_WHITE, TFT_BLACK);
     snprintf(buf, sizeof(buf), "%-9s  %-28s", ax->info[i].name, f);
-    lcd.drawString(buf, 20, y);
+    lcd.drawTablo(buf, 20, y);
     lcd.setTextColor(green, TFT_BLACK);
     if (si >= 0) {
       fmtDistance(d, sizeof(d), dist[i]);
       const int brg = (int)lroundf(bearingDeg(homeLat, homeLon, stations[si].lat, stations[si].lon)) % 360;
       snprintf(buf, sizeof(buf), "%8s   %3d %-3s", d, brg, compass16(brg));
-      lcd.drawString(buf, 262, y);
+      lcd.drawTablo(buf, 262, y);
     }
     lcd.setTextDatum(top_right);
     lcd.drawString(a, 452, y);
@@ -748,7 +748,7 @@ static void drawAxTlm() {
   lcd.setTextSize(1);
   lcd.setTextDatum(top_center);
   lcd.setTextColor(green, TFT_BLACK);
-  if (m.unix > 1) { axFmtAge(m.unix, a, sizeof(a)); snprintf(buf, sizeof(buf), "packet #%u, %s ago - %s", (unsigned)m.seq, a, m.hasEq ? "scaled with the station's own formula" : "raw values (the station has not sent its scaling yet)"); }
+  if (m.unix > 1) { axFmtAge(m.unix, a, sizeof(a)); snprintf(buf, sizeof(buf), tr("packet #%u, %s ago - %s"), (unsigned)m.seq, a, m.hasEq ? tr("scaled with the station's own formula") : tr("raw values (the station has not sent its scaling yet)")); }
   else snprintf(buf, sizeof(buf), tr("names received, waiting for the first measurement"));
   lcd.drawString(buf, 240, 50);
   for (int c = 0; c < 5; c++) {
@@ -758,7 +758,7 @@ static void drawAxTlm() {
     lcd.setTextColor(greenDim, TFT_BLACK);
     snprintf(buf, sizeof(buf), "%d  %s", c + 1, m.parm[c][0] ? m.parm[c] : tr("(no name)"));
     lcd.drawString(buf, 20, y);
-    lcd.drawRect(230, y, 230, 48, greenDark);
+    uiKutu(230, y, 230, 48, 0, greenDark);
     if (c >= m.n) continue;
     lcd.setTextSize(3);
     lcd.setTextColor(TFT_CYAN, TFT_BLACK);

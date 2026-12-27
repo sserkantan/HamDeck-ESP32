@@ -383,7 +383,7 @@ static void drawRadioBody() {
   lcd.drawString(buf, 240, RD_ST_Y + RD_ST_H / 2);
   const int mx = RD_X + RD_STEP_W + 4, mw = RD_W - 2 * RD_STEP_W - 8;
   lcd.fillRect(mx, RD_CH_Y, mw, RD_ROW_H, TFT_BLACK);
-  lcd.drawRect(mx, RD_CH_Y, mw, RD_ROW_H, greenDim);      // dokununca kanal listesi
+  uiKutu(mx, RD_CH_Y, mw, RD_ROW_H, 0, greenDim);      // dokununca kanal listesi
   const RdChan& c = rdChans[rdCh - 1];
   char f[16];
   rdFreqText(c.hz, f, sizeof(f));
@@ -512,7 +512,7 @@ static void drawRadioChans() {
     const RdChan& c = rdChans[ch - 1];
     const bool on = ch == rdCh;
     const uint16_t col = on ? (uint16_t)TFT_YELLOW : c.name[0] || c.hz ? greenBright : greenDim;
-    lcd.drawRect(RD_X, y, w, RDC_H, on ? (uint16_t)TFT_YELLOW : greenDim);
+    uiKutu(RD_X, y, w, RDC_H, 0, on ? (uint16_t)TFT_YELLOW : greenDim);
     lcd.setTextSize(2);
     lcd.setTextColor(col, TFT_BLACK);
     lcd.setTextDatum(middle_right);

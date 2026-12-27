@@ -307,10 +307,10 @@ static void drawGpsRow(int row) {
     case GSET_RX:
       if (!gpsOn)          snprintf(v, sizeof(v), tr("OFF"));
       else if (hkEnabled() && hkGpsLockedNow()) snprintf(v, sizeof(v), "ON  C6 IO10  %lu baud", (unsigned long)hkGpsBaudNow());
-      else if (hkEnabled() && hkGpsBaudNow())   snprintf(v, sizeof(v), "ON  C6 IO10  trying %lu", (unsigned long)hkGpsBaudNow());
-      else if (hkEnabled())                     snprintf(v, sizeof(v), "ON  waiting for the C6");
+      else if (hkEnabled() && hkGpsBaudNow())   snprintf(v, sizeof(v), tr("ON  C6 IO10  trying %lu"), (unsigned long)hkGpsBaudNow());
+      else if (hkEnabled())                     snprintf(v, sizeof(v), tr("ON  waiting for the C6"));
       else if (gpsLocked)  snprintf(v, sizeof(v), "ON  IO19  %lu baud", (unsigned long)GPS_BAUD[gpsBaudIdx]);
-      else                 snprintf(v, sizeof(v), "ON  IO19  trying %lu", (unsigned long)GPS_BAUD[gpsBaudIdx]);
+      else                 snprintf(v, sizeof(v), tr("ON  IO19  trying %lu"), (unsigned long)GPS_BAUD[gpsBaudIdx]);
       drawValueRow(row, tr("RECEIVER"), v);
       break;
     case GSET_STATUS:
@@ -320,7 +320,7 @@ static void drawGpsRow(int row) {
       else if (!gpsLocked)                              snprintf(v, sizeof(v), gpsSentences == 0 ? tr("FINDING THE SPEED") : tr("UNREADABLE DATA"));
       else if (!fix && gpsSats >= 0)                    snprintf(v, sizeof(v), tr("SEARCHING  %d sats"), gpsSats);
       else if (!fix)                                    snprintf(v, sizeof(v), tr("SEARCHING"));
-      else if (gpsSats >= 0)                            snprintf(v, sizeof(v), "FIX  %d sats", gpsSats);
+      else if (gpsSats >= 0)                            snprintf(v, sizeof(v), tr("FIX  %d sats"), gpsSats);
       else                                              snprintf(v, sizeof(v), "FIX");
       drawValueRow(row, tr("STATUS"), v);
       break;
@@ -388,7 +388,7 @@ static void drawGpsSky() {
   lcd.setTextColor(green, TFT_BLACK);
   if (!gpsOn) snprintf(buf, sizeof(buf), tr("receiver is OFF - turn it on on the GPS page"));
   else if (inView == 0) snprintf(buf, sizeof(buf), tr("no satellite list yet (GSV sentences)"));
-  else snprintf(buf, sizeof(buf), "in view %d, heard %d, used %d - fix %s%s%.1f", inView, heard, gpsUsedN,
+  else snprintf(buf, sizeof(buf), tr("in view %d, heard %d, used %d - fix %s%s%.1f"), inView, heard, gpsUsedN,
                 gpsFixType >= 3 ? "3D" : gpsFixType == 2 ? "2D" : "none", isnan(gpsHdop) ? "" : " - HDOP ", isnan(gpsHdop) ? 0.0f : gpsHdop);
   if (inView && isnan(gpsHdop)) snprintf(buf + strlen(buf) - 3, 4, "   ");
   lcd.drawString(buf, 240, 48);
@@ -432,7 +432,7 @@ static void drawGpsSky() {
     const uint16_t c = gpsSatColor(g);
     lcd.setTextColor(c, TFT_BLACK);
     snprintf(buf, sizeof(buf), "%s%-3d %2s", g.sys ? GPS_SYS_TAG[g.sys] : " ", g.prn, "");
-    lcd.drawString(buf, GSKY_LX, y + 4);
+    lcd.drawTablo(buf, GSKY_LX, y + 4);
     if (g.el <= 90) { snprintf(buf, sizeof(buf), "%2d", g.el); lcd.drawString(buf, GSKY_LX + 30, y + 4); }
     const int w = g.snr * 80 / 50;
     lcd.fillRect(GSKY_LX + 50, y + 2, w > 80 ? 80 : w, GSKY_LH - 6, c);
@@ -544,10 +544,10 @@ static void gpsTap(int x, int y) {
         applyLocation(lat, lon);
         saveSettings();
         gpsAutoMs = millis();
-        snprintf(gpsNote, sizeof(gpsNote), "AUTO, SET");
+        snprintf(gpsNote, sizeof(gpsNote), tr("AUTO, SET"));
         Serial.printf("GPS: konum ayarlandi %.5f / %.5f\n", lat, lon);
       } else {
-        snprintf(gpsNote, sizeof(gpsNote), "AUTO, NO FIX");
+        snprintf(gpsNote, sizeof(gpsNote), tr("AUTO, NO FIX"));
       }
     }
     drawGps();

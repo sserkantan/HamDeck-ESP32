@@ -240,15 +240,15 @@ static void hkUpdFail(const char* why) {
 
 static const char* hkUpdWhy(uint32_t st) {
   switch (st) {
-    case lk::U_BAD_SIZE:   return "C6 refused the size";
-    case lk::U_NO_SPACE:   return "C6 has no room for it";
-    case lk::U_STATE:      return "C6 was not expecting data";
-    case lk::U_WRITE:      return "C6 could not write to its flash";
-    case lk::U_INCOMPLETE: return "C6 did not get all of it";
-    case lk::U_SHA:        return "checksum wrong at the C6";
-    case lk::U_FINISH:     return "C6 could not switch to it";
-    case lk::U_TIMEOUT:    return "C6 gave up waiting";
-    default:               return "C6 reported an error";
+    case lk::U_BAD_SIZE:   return tr("C6 refused the size");
+    case lk::U_NO_SPACE:   return tr("C6 has no room for it");
+    case lk::U_STATE:      return tr("C6 was not expecting data");
+    case lk::U_WRITE:      return tr("C6 could not write to its flash");
+    case lk::U_INCOMPLETE: return tr("C6 did not get all of it");
+    case lk::U_SHA:        return tr("checksum wrong at the C6");
+    case lk::U_FINISH:     return tr("C6 could not switch to it");
+    case lk::U_TIMEOUT:    return tr("C6 gave up waiting");
+    default:               return tr("C6 reported an error");
   }
 }
 
@@ -503,8 +503,8 @@ static bool hkTileHint(char* out, size_t n) {
   if (!hkLoaded) hkLoad();
   if (!hkOn)                        snprintf(out, n, tr("off"));
   else if (hkUpdBusy())             snprintf(out, n, tr("updating the C6..."));
-  else if (hkFwDiffers())           snprintf(out, n, "fw %s, update ready", hkFw);
-  else if (hkState == HK_ONLINE)    snprintf(out, n, "online, fw %s", hkFw);
+  else if (hkFwDiffers())           snprintf(out, n, tr("fw %s, update ready"), hkFw);
+  else if (hkState == HK_ONLINE)    snprintf(out, n, tr("online, fw %s"), hkFw);
   else if (hkState == HK_MISMATCH)  snprintf(out, n, tr("protocol mismatch"));
   else                              snprintf(out, n, tr("searching..."));
   return hkOn && hkState == HK_ONLINE;
@@ -533,21 +533,21 @@ static void drawHelperBody() {
   else if (hkState == HK_MISMATCH) { snprintf(buf, sizeof(buf), tr("PROTOCOL MISMATCH (here %u, C6 %u)"), (unsigned)lk::PROTO_VERSION, (unsigned)hkPeerProto); row(0, tr("LINK"), buf, uiRgb(255, 80, 80)); }
   else                             row(0, "LINK", "SEARCHING - no answer from the C6", TFT_YELLOW);
   row(1, "BOARD", on && hkBoard[0] ? hkBoard : "-", TFT_WHITE);
-  if (on) snprintf(buf, sizeof(buf), "%s  (protocol %u)", hkFw, (unsigned)hkPeerProto); else snprintf(buf, sizeof(buf), "-");
+  if (on) snprintf(buf, sizeof(buf), tr("%s  (protocol %u)"), hkFw, (unsigned)hkPeerProto); else snprintf(buf, sizeof(buf), "-");
   row(2, "C6 FIRMWARE", buf, TFT_WHITE);
   if (on && hkModules == 0) snprintf(buf, sizeof(buf), tr("none yet"));
   else if (on) snprintf(buf, sizeof(buf), "%s%s%s%s", (hkModules & (1 << lk::M_RADIO)) ? "RADIO " : "", (hkModules & (1 << lk::M_GPS)) ? "GPS " : "", (hkModules & (1 << lk::M_MEASURE)) ? "MEASURE " : "", (hkModules & (1 << lk::M_SENSORS)) ? "SENSORS" : "");
   else snprintf(buf, sizeof(buf), "-");
   row(3, "MODULES", buf, TFT_WHITE);
-  if (on) snprintf(buf, sizeof(buf), "up %lu s  free heap %luK", (unsigned long)hkUptimeS, (unsigned long)(hkFreeHeap / 1024)); else snprintf(buf, sizeof(buf), "-");
+  if (on) snprintf(buf, sizeof(buf), tr("up %lu s  free heap %luK"), (unsigned long)hkUptimeS, (unsigned long)(hkFreeHeap / 1024)); else snprintf(buf, sizeof(buf), "-");
   row(4, "C6 STATUS", buf, TFT_WHITE);
-  snprintf(buf, sizeof(buf), "rx %lu  tx %lu  bad %lu  lost %lu", (unsigned long)hkRx.good, (unsigned long)hkTxFrames, (unsigned long)hkRx.errors(), (unsigned long)hkLost);
+  snprintf(buf, sizeof(buf), tr("rx %lu  tx %lu  bad %lu  lost %lu"), (unsigned long)hkRx.good, (unsigned long)hkTxFrames, (unsigned long)hkRx.errors(), (unsigned long)hkLost);
   row(5, "FRAMES", buf, hkRx.errors() ? (uint16_t)TFT_YELLOW : (uint16_t)TFT_WHITE);
   row(6, "LAST C6 LOG", hkLog[0] ? hkLog : "-", TFT_CYAN);
   row(7, "WIRES", "S3 IO19 <- C6 IO22   S3 IO20 -> C6 IO23   GND", greenBright);
   if (on && (hkModules & (1 << lk::M_GPS))) {
-    if (hkGpsLockedNow()) snprintf(buf, sizeof(buf), "C6 IO10, %lu baud, %lu sentences", (unsigned long)hkGpsBaud, (unsigned long)hkGpsGood);
-    else if (hkGpsBaudNow()) snprintf(buf, sizeof(buf), "C6 IO10: no sentences yet (trying %lu baud)", (unsigned long)hkGpsBaud);
+    if (hkGpsLockedNow()) snprintf(buf, sizeof(buf), tr("C6 IO10, %lu baud, %lu sentences"), (unsigned long)hkGpsBaud, (unsigned long)hkGpsGood);
+    else if (hkGpsBaudNow()) snprintf(buf, sizeof(buf), tr("C6 IO10: no sentences yet (trying %lu baud)"), (unsigned long)hkGpsBaud);
     else snprintf(buf, sizeof(buf), tr("receiver goes to C6 IO10"));
     row(8, "GPS", buf, hkGpsLockedNow() ? greenBright : green);
   } else row(8, "NOTE", hkOn ? "GPS input on the S3 is off while the link is on" : "turning the link on takes IO19 from the GPS input", green);
@@ -572,12 +572,12 @@ static void drawHelperBody() {
 // UPDATE düğmesinin yazısı. *hot: parlak çizilsin mi
 static const char* hkUpdLabel(bool* hot) {
   *hot = false;
-  if (hkUpdBusy()) return "CANCEL";
-  if (hkUpdAskMs != 0) { *hot = true; return "CONFIRM?"; }
-  if (!hkFwPresent()) return "NO C6 FW";
-  if (hkState == HK_ONLINE && !(hkFeatures & lk::FEAT_UPDATE)) return "NEEDS USB";
-  if (hkFwDiffers() && (hkFeatures & lk::FEAT_UPDATE)) { *hot = true; return "UPDATE C6"; }
-  return "REINSTALL";
+  if (hkUpdBusy()) return tr("CANCEL");
+  if (hkUpdAskMs != 0) { *hot = true; return tr("CONFIRM?"); }
+  if (!hkFwPresent()) return tr("NO C6 FW");
+  if (hkState == HK_ONLINE && !(hkFeatures & lk::FEAT_UPDATE)) return tr("NEEDS USB");
+  if (hkFwDiffers() && (hkFeatures & lk::FEAT_UPDATE)) { *hot = true; return tr("UPDATE C6"); }
+  return tr("REINSTALL");
 }
 
 static void drawHelper() {
