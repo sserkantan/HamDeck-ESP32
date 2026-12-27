@@ -367,7 +367,7 @@ The three wires between the display board and the C6 are under [C6 BOARD](#c6-bo
 
 ![Listening circuit](img/manual/radio-schematic-listen-en.png)
 
-The sound of the radio is reduced by R13 and passes through transformer T1. The C6 cannot read a negative voltage; R11 and R12 place the audio at the middle of 3.3 V, at 1.65 V. R14, D1 and D2 protect the input of the C6 when the voltage is too high. The C6 sends the audio to the display board at 16,000 samples a second, and the display board plays it on its speaker.
+The sound of the radio is reduced by R13 and passes through transformer T1. The C6 cannot read a negative voltage; R11 and R12 place the audio at the middle of 3.3 V, at 1.65 V. C15 and C8 keep this middle voltage steady and reduce background noise; the positive leg of C15 is on the 1.65 V side. R14, D1 and D2 protect the input of the C6 when the voltage is too high; C9 and C16 filter out high-frequency interference. The C6 sends the audio to the display board at 16,000 samples a second, and the display board plays it on its speaker.
 
 **2. Microphone: GPIO18 > microphone input of the radio**
 

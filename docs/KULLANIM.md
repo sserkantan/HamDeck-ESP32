@@ -367,7 +367,7 @@ Ekran kartıyla C6 arasındaki üç tel [C6 BOARD](#c6-board-yardımcı-kart-sü
 
 ![Dinleme devresi](img/manual/radio-schematic-listen-tr.png)
 
-Telsizin sesi R13 ile zayıflatılır ve T1 trafosundan geçer. C6 eksi gerilim okuyamaz; R11 ile R12 sesi 3,3 V'un ortasına, 1,65 V'a oturtur. R14, D1 ve D2 yüksek gerilimde C6'nın girişini korur. C6 sesi saniyede 16 000 örnek olarak ekran kartına yollar, hoparlörden ekran kartı çalar.
+Telsizin sesi R13 ile zayıflatılır ve T1 trafosundan geçer. C6 eksi gerilim okuyamaz; R11 ile R12 sesi 3,3 V'un ortasına, 1,65 V'a oturtur. C15 ile C8 bu orta gerilimi sabit tutar, dip sesi azaltır; C15'in artı bacağı 1,65 V tarafındadır. R14, D1 ve D2 yüksek gerilimde C6'nın girişini korur; C9 ile C16 yüksek frekanslı paraziti süzer. C6 sesi saniyede 16 000 örnek olarak ekran kartına yollar, hoparlörden ekran kartı çalar.
 
 **2. Mikrofon: GPIO18 > telsizin mikrofon girişi**
 
