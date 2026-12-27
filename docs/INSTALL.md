@@ -7,8 +7,8 @@
 | Part | Status |
 |---|---|
 | ESP32-S3-LCD-EV-Board, main board v1.4 or v1.5 | Required |
-| SUB2 display board (480×480, FT5x06 touch) | All features |
-| SUB3 display board (800×480, GT1151 touch) | GT1151 touch and full menu/mode navigation (5.20, 14 MHz PCLK); compiled only, never tried on a board |
+| SUB2 display (480×480, FT5x06 touch) | All features |
+| SUB3 display (800×480, GT1151 touch) | GT1151 touch and full menu/mode navigation (5.20, 14 MHz PCLK); compiled only, never tried on a board |
 | Speaker (on the board's speaker output) | Optional; DMR audio, alert and message sounds, Morse and DTMF |
 | GPS module (NEO-6M / NEO-7M / NEO-M8N) | Optional; header J5, the module's TX to IO19 |
 

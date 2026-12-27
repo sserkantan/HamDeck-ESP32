@@ -33,7 +33,7 @@
   </tr>
 </table>
 
-Görüntüler bilgisayardaki simülasyondan, örnek verilerle alındı. [Bütün ekran görüntüleri](docs/OZELLIKLER.md#ekran-görüntüleri)
+Görüntüler bilgisayardaki simülasyondan, örnek verilerle alındı. [Bütün ekran görüntüleri](docs/OZELLIKLER.md#ekran-goruntuleri)
 
 ## Neler yapar
 
@@ -54,12 +54,12 @@ Ayrıntılar: [Bütün özellikler](docs/OZELLIKLER.md) · [Kullanım kılavuzu]
 | Parça | Durum |
 |---|---|
 | ESP32-S3-LCD-EV-Board, ana kart v1.4 ya da v1.5 | Gerekli |
-| SUB2 ekran kartı (480×480) | Bütün özellikler |
-| SUB3 ekran kartı (800×480) | Yalnızca derlendi, kartta hiç denenmedi |
+| SUB2 ekran (480×480) | Bütün özellikler |
+| SUB3 ekran (800×480) | Yalnızca derlendi, kartta hiç denenmedi |
 | Hoparlör | İsteğe bağlı; DMR sesi, uyarılar, Mors ve DTMF için |
 | GPS modülü (NEO-6M / NEO-7M / NEO-M8N) | İsteğe bağlı; J5 bağlantısı, modülün TX ucu IO19'a |
 
-Telsizle konuşma için ayrıca bir ESP32-C6 yardımcı kart gerekir: [bağlantı şeması](docs/KULLANIM.md#telsizin-bağlantı-şeması).
+Telsizle konuşma için ayrıca bir ESP32-C6 yardımcı kart gerekir: [bağlantı şeması](docs/KULLANIM.md#telsizin-baglanti-semasi).
 
 ## Kurulum
 

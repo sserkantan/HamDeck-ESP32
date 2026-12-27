@@ -72,7 +72,7 @@ Arduino IDE derleme hatası düzeltildi; işlevlerde değişiklik yok.
 Telsizle konuşma: HamDeck'ten kanal seçilir, düğme basılı tutulurken kartın mikrofonundan gönderilir (C6 yazılımı 0.6.0).
 - **RADIO sayfası** (SETTINGS > C6 BOARD > RADIO): kanal (1-16), mikrofon düzeyi (1-10) ve büyük **HOLD TO TALK** düğmesi. Sayfa açıkken telsiz kendiliğinden dinlenir; gönderirken susar, bırakınca sürer.
 - **TEST TONE:** açıkken düğme konuşma yerine 1000 Hz ton gönderir; düzey ayarı için.
-- **Güvenlik (C6 uygular):** tek gönderim en çok 10 saniye; düğme bırakılınca, parmak düğmeden kayınca, sayfa değişince, ses yarım saniye kesilince, ekran kartı 2 saniye susunca ya da güncelleme başlayınca verici bırakılır. Kanal yalnızca göndermezken değişir. Gönderirken C6'nın döngüsü takılırsa C6 yeniden başlar; 74HC595'in OE ucundaki 10 kΩ direnç o sırada vericiyi kapalı tutar.
+- **Güvenlik (C6 uygular):** tek gönderim en çok 10 saniye; düğme bırakılınca, parmak düğmeden kayınca, sayfa değişince, ses yarım saniye kesilince, HamDeck 2 saniye susunca ya da güncelleme başlayınca verici bırakılır. Kanal yalnızca göndermezken değişir. Gönderirken C6'nın döngüsü takılırsa C6 yeniden başlar; 74HC595'in OE ucundaki 10 kΩ direnç o sırada vericiyi kapalı tutar.
 - Web panelinden gönderme yoktur. Kanallar yalnızca numarayla görünür; telsize programlanmış frekansları cihaz bilmez.
 - **C6 0.6.0 gerekir:** C6 BOARD sayfasında UPDATE C6. Bağlantı: 74HC595 GPIO19 / 20 / 21 / 11, mikrofon sesi GPIO18 (`docs/BAGLANTI_PROTOKOLU.md`, bölüm 5.3).
 - Simülasyon: 2335 denetim geçti (47'si yeni), iki koşu birebir aynı.
@@ -129,7 +129,7 @@ Geçici ölçüm kodu kaldırıldı; ekranda görünen davranış değişmedi.
 
 ## 5.61.0
 Telsizin sesi HamDeck'in hoparlöründe: C6'nın ses girişi canlı dinlenir (C6 yazılımı 0.5.0).
-- **LISTEN düğmesi** (SETTINGS > C6 BOARD > TEST): C6'nın IO0 girişindeki ses 16 kHz'te sayısala çevrilip ekran kartına akar ve hoparlörden çalınır. STOP, BACK, sayfadan çıkmak ya da bağlantının kopması durdurur. Yalnızca alımdır; verici istenmez.
+- **LISTEN düğmesi** (SETTINGS > C6 BOARD > TEST): C6'nın IO0 girişindeki ses 16 kHz'te sayısala çevrilip HamDeck'e akar ve hoparlörden çalınır. STOP, BACK, sayfadan çıkmak ya da bağlantının kopması durdurur. Yalnızca alımdır; verici istenmez.
 - **LEVEL satırı:** girişteki ses gerilimi (mV) ve `quiet` / `good level` / `TOO LOUD`.
 - C6'nın konsol yazıları döngüsünü bekletmiyor (GPS hızında, 9600'de yazıldığı için bir döküm ~0,2 s sürebiliyordu).
 - **C6 0.5.0 gerekir:** C6 BOARD sayfasında UPDATE C6, ya da `HamDeckC6` klasörünü USB'den yükleyin. Eski C6 yazılımında LISTEN bunu söyler.
@@ -267,8 +267,8 @@ C6 bağlantısında ses yolu: kesinti ve kayıp parçaların nedenlerine karşı
 ## 5.57.0
 İki kart arasında ses: hat sınaması (C6 yazılımı 0.4.0).
 - **Yeni sayfa: SETTINGS > C6 BOARD > TEST.** Telsiz daha bağlı değilken ses yolunu ölçer. Ses 16 kHz, 16 bit, 5 ms'lik parçalarla gider.
-- **C6 > S3:** C6 on saniye 1000 Hz ton yollar, ekran kartı hoparlörden çalar ve ölçer.
-- **S3 > C6:** ekran kartı ton yollar, C6 ölçer ve sonucu geri bildirir. Verici hiçbir zaman istenmez.
+- **C6 > S3:** C6 on saniye 1000 Hz ton yollar, HamDeck hoparlörden çalar ve ölçer.
+- **S3 > C6:** HamDeck ton yollar, C6 ölçer ve sonucu geri bildirir. Verici hiçbir zaman istenmez.
 - Ölçülenler: parça sayısı, kayıp parça, kesinti, en uzun boşluk, tamponun en dar anı, ton frekansı.
 - C6 BOARD sayfasında dördüncü düğme: TEST.
 - C6'yı 0.4.0'a geçirmek için C6 BOARD sayfasında UPDATE C6.
@@ -283,30 +283,30 @@ Yeni sayfa: SETTINGS > ACCOUNTS.
 - Simülasyon: 2089 denetim geçti (22'si yeni), iki koşu birebir aynı. Gerçek derleyiciyle derlendi. Kartta denenmedi.
 
 ## 5.55.1
-- İçindeki C6 yazılımı 0.3.1 oldu: C6 açılışta ve tanışmada hangi Arduino çekirdeğiyle derlendiğini yazar. Ekran kartı tarafında davranış değişmedi.
+- İçindeki C6 yazılımı 0.3.1 oldu: C6 açılışta ve tanışmada hangi Arduino çekirdeğiyle derlendiğini yazar. HamDeck tarafında davranış değişmedi.
 - `HamDeckC6/platformio.ini` eklendi: C6 yazılımı `pio run -d HamDeckC6` ile de derlenir.
-- Bu sürümden başlayarak iki yazılım da paketlenmeden önce gerçek derleyiciden geçiyor (Arduino-ESP32 3.3.13): ekran kartı 2.297.735 bayt program, 88.320 bayt değişken; C6 309.796 bayt program.
-- Simülasyon: 2065 denetim geçti, iki koşu birebir aynı. Kartta denendi: burada derlenen C6 0.3.1 ekran kartı üzerinden yüklendi ve onaylandı; GPS 9600 baud ile çalışmayı sürdürdü. Güncellemeyi yarıda kesme de kartta denendi: eski yazılım yerinde kaldı.
+- Bu sürümden başlayarak iki yazılım da paketlenmeden önce gerçek derleyiciden geçiyor (Arduino-ESP32 3.3.13): HamDeck 2.297.735 bayt program, 88.320 bayt değişken; C6 309.796 bayt program.
+- Simülasyon: 2065 denetim geçti, iki koşu birebir aynı. Kartta denendi: burada derlenen C6 0.3.1 HamDeck üzerinden yüklendi ve onaylandı; GPS 9600 baud ile çalışmayı sürdürdü. Güncellemeyi yarıda kesme de kartta denendi: eski yazılım yerinde kaldı.
 
 ## 5.55.0
 GPS alıcısı C6'ya taşındı (C6 yazılımı 0.3.0).
 - **Bağlantı açıkken GPS alıcısı C6'ya bağlanır:** GPS TX → C6 GPIO10, besleme C6'nın 3V3 ve GND uçlarından.
-- C6 alıcının hızını kendisi bulur ve sağlama toplamı tutan NMEA cümlelerini ekran kartına aktarır. Konum, saat, uydular ve gökyüzü haritası STATION > GPS sayfasında eskisi gibi çalışır; RECEIVER satırı `ON  C6 IO10  ... baud` der.
+- C6 alıcının hızını kendisi bulur ve sağlama toplamı tutan NMEA cümlelerini HamDeck'e aktarır. Konum, saat, uydular ve gökyüzü haritası STATION > GPS sayfasında eskisi gibi çalışır; RECEIVER satırı `ON  C6 IO10  ... baud` der.
 - C6 BOARD sayfasında GPS satırı: C6'nın okuduğu hız ve cümle sayısı.
-- Bozuk cümle C6'da atılır, ekran kartına gitmez. Bağlantı koparsa konum 5 saniyede "yok" olur; eski konum gösterilmez.
-- Bağlantı kapatılırsa ekran kartı yeniden kendi IO19 girişini dinler.
+- Bozuk cümle C6'da atılır, HamDeck'e gitmez. Bağlantı koparsa konum 5 saniyede "yok" olur; eski konum gösterilmez.
+- Bağlantı kapatılırsa HamDeck yeniden kendi IO19 girişini dinler.
 - C6'nın USB konsolu artık GPS'in hızıyla (çoğu alıcıda 9600) yazar; nedeni kılavuzda.
 - Simülasyon: 2065 denetim geçti (16'sı yeni), iki koşu birebir aynı.
-- Kartta denendi: C6, ekran kartı üzerinden 0.2.0'dan 0.3.0'a güncellendi ve GPS C6 üzerinden geldi.
+- Kartta denendi: C6, HamDeck üzerinden 0.2.0'dan 0.3.0'a güncellendi ve GPS C6 üzerinden geldi.
 
 ## 5.54.0
-C6 artık ekran kartı üzerinden güncelleniyor (C6 yazılımı 0.2.0).
-- **C6 yazılımı ekran kartının yazılımının içinde taşınır.** C6'daki sürüm içeridekinden farklıysa SETTINGS > C6 BOARD sayfasında UPDATE C6 düğmesi parlar. İki dokunuşla onaylanır (UPDATE C6, sonra CONFIRM?); kendiliğinden başlamaz.
+C6 artık HamDeck üzerinden güncelleniyor (C6 yazılımı 0.2.0).
+- **C6 yazılımı HamDeck'in yazılımının içinde taşınır.** C6'daki sürüm içeridekinden farklıysa SETTINGS > C6 BOARD sayfasında UPDATE C6 düğmesi parlar. İki dokunuşla onaylanır (UPDATE C6, sonra CONFIRM?); kendiliğinden başlamaz.
 - **Aynı üç telden gider:** 1024 baytlık parçalar, her parça için yanıt beklenir; kaybolan ya da bozulan parça yinelenir. Sayfada yüzde ve ilerleme çubuğu, C6'da mor LED.
 - **C6 dosyanın SHA-256 özetini doğrular;** tutmazsa dosyayı atar ve eski yazılımla sürer.
 - **Yarıda kesilirse eski yazılım yerinde kalır.** C6 15 saniye veri gelmezse yarım dosyayı kendisi atar.
-- **Geri dönüş:** yeni yazılım 90 saniye içinde ekran kartıyla tanışamazsa ya da üç açılışta tanışamazsa C6 önceki yazılıma döner.
-- **C6'da 0.1.0 varsa** sayfa NEEDS USB der: 0.2.0 bir kez C6'nın kendi USB'sinden yüklenir, sonrakiler ekran kartından gider.
+- **Geri dönüş:** yeni yazılım 90 saniye içinde HamDeck'le tanışamazsa ya da üç açılışta tanışamazsa C6 önceki yazılıma döner.
+- **C6'da 0.1.0 varsa** sayfa NEEDS USB der: 0.2.0 bir kez C6'nın kendi USB'sinden yüklenir, sonrakiler HamDeck'ten gider.
 - C6 BOARD sayfasında düğmeler üç oldu: BACK, güncelleme düğmesi, LINK ON / LINK OFF.
 - Yeni betik `scripts/c6_embed.py`: derlenmiş C6 dosyasını `EVBoard_AirRadar/src/c6_fw.h` içine gömer. Bu sürümde C6 0.2.0 gömülüdür (387.152 bayt; kullanıcının Arduino IDE derlemesi).
 - Simülasyon: 2049 denetim geçti (48'i yeni: tam güncelleme, kayıp ve bozuk parçalar, yanlış özet, yazma hatası, yarıda kopma, iptal, C6'nın eski sürümle dönmesi, hiç dönmemesi), iki koşu birebir aynı.
@@ -314,15 +314,15 @@ C6 artık ekran kartı üzerinden güncelleniyor (C6 yazılımı 0.2.0).
 
 ## 5.53.0
 Yardımcı kart (ESP32-C6) bağlantısının ilk aşaması.
-- **Yeni sayfa: SETTINGS > C6 BOARD.** Ekran kartı ile ESP32-C6-DevKitC-1 arasındaki bağlantıyı açar ve izler: C6'nın kartı, yazılım ve protokol sürümü, çalışma süresi, çerçeve sayaçları, C6'nın son günlük satırı. SETTINGS sekiz kutu oldu.
-- **Bağlantı üç tel:** S3 GPIO19 (RX) ← C6 GPIO22 (TX), S3 GPIO20 (TX) → C6 GPIO23 (RX), GND. 921600 baud. Uçlar iki kartın Espressif belgelerindeki dağılıma göre seçildi: ekran kartında boşta kalan tek çift bu.
-- **C6 için temel yazılım** depoda `HamDeckC6/` klasöründe (sürüm 0.1.0): tanışır, saniyede bir nabız yollar, günlük satırı aktarır. LED mavi yanıp sönerse arıyor, yeşilse bağlı. Bir kez C6'nın kendi USB'sinden yüklenir; sonraki sürümlerde ekran kartı üzerinden güncellenecek.
+- **Yeni sayfa: SETTINGS > C6 BOARD.** HamDeck ile ESP32-C6-DevKitC-1 arasındaki bağlantıyı açar ve izler: C6'nın kartı, yazılım ve protokol sürümü, çalışma süresi, çerçeve sayaçları, C6'nın son günlük satırı. SETTINGS sekiz kutu oldu.
+- **Bağlantı üç tel:** S3 GPIO19 (RX) ← C6 GPIO22 (TX), S3 GPIO20 (TX) → C6 GPIO23 (RX), GND. 921600 baud. Uçlar iki kartın Espressif belgelerindeki dağılıma göre seçildi: HamDeck'te boşta kalan tek çift bu.
+- **C6 için temel yazılım** depoda `HamDeckC6/` klasöründe (sürüm 0.1.0): tanışır, saniyede bir nabız yollar, günlük satırı aktarır. LED mavi yanıp sönerse arıyor, yeşilse bağlı. Bir kez C6'nın kendi USB'sinden yüklenir; sonraki sürümlerde HamDeck üzerinden güncellenecek.
 - **Protokol kodu** (`src/link_proto.h`): COBS çerçeve, CRC16, etiket-uzunluk-değer alanları. Tasarım belgesindeki iki hesaplanmış örnek çerçeveyle bayt bayt aynı.
 - **Bu sürümde modül yok:** GPS, telsiz ve ölçüm sonraki aşamalarda.
-- **GPS girişi:** GPIO19 GPS girişiyle ortak. Bağlantı açıkken ekran kartındaki GPS girişi kapanır, kapatınca geri gelir. GPS sonraki aşamada C6'ya taşınacak.
+- **GPS girişi:** GPIO19 GPS girişiyle ortak. Bağlantı açıkken HamDeck'teki GPS girişi kapanır, kapatınca geri gelir. GPS sonraki aşamada C6'ya taşınacak.
 - Bağlantı varsayılan olarak kapalıdır; kapalıyken hiçbir uç ve hiçbir davranış değişmez.
 - Otomatik derlemeye C6 yazılımı ve iki klasördeki protokol dosyasının aynılığı eklendi.
-- Simülasyon: 2001 denetim geçti (30'u yeni), iki koşu birebir aynı. Simülatördeki "sahte C6" gerçek C6 mantığıyla çalışır. Kartta denendi: C6 yazılımı yüklendi, C6 ekran kartından 5 V ile beslendi, bağlantı kuruldu (C6 LED yeşil).
+- Simülasyon: 2001 denetim geçti (30'u yeni), iki koşu birebir aynı. Simülatördeki "sahte C6" gerçek C6 mantığıyla çalışır. Kartta denendi: C6 yazılımı yüklendi, C6 HamDeck'ten 5 V ile beslendi, bağlantı kuruldu (C6 LED yeşil).
 - C6 yüklenirken "No serial data received" hatası alırsanız karttaki J5 atlamasına bakın: takılı değilse port görünür ama modül beslenmez.
 
 ## 5.52.1

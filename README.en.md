@@ -54,8 +54,8 @@ Details: [All features](docs/FEATURES.md) · [User manual](docs/MANUAL.md)
 | Part | Status |
 |---|---|
 | ESP32-S3-LCD-EV-Board, main board v1.4 or v1.5 | Required |
-| SUB2 display board (480×480) | All features |
-| SUB3 display board (800×480) | Compiled only, never tried on a board |
+| SUB2 display (480×480) | All features |
+| SUB3 display (800×480) | Compiled only, never tried on a board |
 | Speaker | Optional; for DMR audio, alerts, Morse and DTMF |
 | GPS module (NEO-6M / NEO-7M / NEO-M8N) | Optional; header J5, the module's TX to IO19 |
 
