@@ -98,7 +98,7 @@ static float vhfTropoIndex(float grad) {
 }
 
 static const char* vhfTropoWord(float idx) {
-  return idx < 2.0f ? "NORMAL" : idx < 4.0f ? "SLIGHT LIFT" : idx < 7.0f ? "ENHANCED" : "DUCTING";
+  return idx < 2.0f ? tr("NORMAL") : idx < 4.0f ? tr("SLIGHT LIFT") : idx < 7.0f ? tr("ENHANCED") : tr("DUCTING");
 }
 
 static uint16_t vhfTropoColor(float idx) {
@@ -543,7 +543,7 @@ static void drawVhfBody() {
     const int x = b == 0 ? 20 : 245;
     const int lvl = vhfLevel[b];
     const uint16_t col = lvl == 2 ? uiRgb(255, 90, 90) : lvl == 1 ? (uint16_t)TFT_YELLOW : greenDim;
-    lcd.drawRect(x, 48, 215, 84, lvl ? col : greenDim);
+    uiKutu(x, 48, 215, 84, 0, lvl ? col : greenDim);
     lcd.setTextDatum(top_left);
     lcd.setTextSize(2);
     lcd.setTextColor(greenBright, TFT_BLACK);
@@ -554,9 +554,9 @@ static void drawVhfBody() {
     lcd.setTextSize(1);
     lcd.setTextDatum(top_left);
     lcd.setTextColor(green, TFT_BLACK);
-    snprintf(buf, sizeof(buf), "far (> %u km) in 15 min: %d", (unsigned)VHF_FAR_KM[b], vhfFarN[b]);
+    snprintf(buf, sizeof(buf), tr("far (> %u km) in 15 min: %d"), (unsigned)VHF_FAR_KM[b], vhfFarN[b]);
     lcd.drawString(buf, x + 10, 84);
-    if (vhfFarN[b]) snprintf(buf, sizeof(buf), "longest %u km  %s", (unsigned)vhfFarMax[b], vhfPathGuess(b, vhfFarMax[b], false));
+    if (vhfFarN[b]) snprintf(buf, sizeof(buf), tr("longest %u km  %s"), (unsigned)vhfFarMax[b], vhfPathGuess(b, vhfFarMax[b], false));
     else snprintf(buf, sizeof(buf), tr("no long paths heard near you"));
     lcd.setTextColor(vhfFarN[b] ? (uint16_t)TFT_WHITE : greenDim, TFT_BLACK);
     lcd.drawString(buf, x + 10, 100);
@@ -601,17 +601,17 @@ static void drawVhfBody() {
     lcd.setTextColor(greenDim, TFT_BLACK);
     lcd.drawString(tr("3 h steps, 72 h"), 460, 142);
     const uint32_t slot = unix >= vhfWxT0 ? (unix - vhfWxT0) / 10800UL : 0;
-    if (slot < (uint32_t)VHF_WX_N && vhfWxIdx[slot] != 255 && now >= 2.0f) { snprintf(buf, sizeof(buf), "layer from %d m above ground", (int)vhfWxBase[slot]); lcd.drawString(buf, 460, 160); }
+    if (slot < (uint32_t)VHF_WX_N && vhfWxIdx[slot] != 255 && now >= 2.0f) { snprintf(buf, sizeof(buf), tr("layer from %d m above ground"), (int)vhfWxBase[slot]); lcd.drawString(buf, 460, 160); }
   }
   // APRS doğrudan duyum
   lcd.setTextDatum(top_left);
   const int an = vhfAprsRecent();
   if (an > 0) {
     vhfAge(vhfAprs[0].unix, age, sizeof(age));
-    snprintf(buf, sizeof(buf), "APRS direct > %u km (60 min): %d   last %s > %s %u km, %s ago", (unsigned)VHF_APRS_KM, an, vhfAprs[0].from, vhfAprs[0].igate, (unsigned)vhfAprs[0].km, age);
+    snprintf(buf, sizeof(buf), tr("APRS direct > %u km (60 min): %d   last %s > %s %u km, %s ago"), (unsigned)VHF_APRS_KM, an, vhfAprs[0].from, vhfAprs[0].igate, (unsigned)vhfAprs[0].km, age);
     lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
   } else {
-    snprintf(buf, sizeof(buf), "APRS direct > %u km (60 min): none%s", (unsigned)VHF_APRS_KM, (aprsState == APRS_ONLINE) ? "" : "  (APRS not connected)");
+    snprintf(buf, sizeof(buf), tr("APRS direct > %u km (60 min): none%s"), (unsigned)VHF_APRS_KM, (aprsState == APRS_ONLINE) ? "" : tr("  (APRS not connected)"));
     lcd.setTextColor(greenDim, TFT_BLACK);
   }
   lcd.drawString(buf, 20, 250);
@@ -625,7 +625,7 @@ static void drawVhfBody() {
     const bool far = !s.ms && s.km >= VHF_FAR_KM[s.band] && s.km <= VHF_MAX_KM[s.band];
     snprintf(buf, sizeof(buf), "%-3s %-6.6s %-9.9s %-4.4s > %-9.9s %-4.4s %+3d %5ukm %-6s %s", s.band == VHF_B6 ? "6m" : "2m", s.mode, s.tx, s.txLoc, s.rx, s.rxLoc, (int)s.snr, (unsigned)s.km, vhfPathGuess(s.band, s.km, s.ms), age);
     lcd.setTextColor(far ? (uint16_t)TFT_WHITE : green, TFT_BLACK);
-    lcd.drawString(buf, 20, 270 + row * 15);
+    lcd.drawTablo(buf, 20, 270 + row * 15);
     row++;
   }
   if (row == 0) {
@@ -636,7 +636,7 @@ static void drawVhfBody() {
   lcd.setTextDatum(top_center);
   uint16_t color = green;
   if (WiFi.status() != WL_CONNECTED)      { snprintf(buf, sizeof(buf), tr("PSK Reporter: needs WiFi")); color = greenDim; }
-  else if (vhfState == VHF_ONLINE)        snprintf(buf, sizeof(buf), "PSK Reporter: live, %d squares around %s, %lu reports", vhfGridN, vhfGridN ? vhfGrids[vhfGridN / 2] : "?", (unsigned long)vhfMsgs);
+  else if (vhfState == VHF_ONLINE)        snprintf(buf, sizeof(buf), tr("PSK Reporter: live, %d squares around %s, %lu reports"), vhfGridN, vhfGridN ? vhfGrids[vhfGridN / 2] : "?", (unsigned long)vhfMsgs);
   else if (vhfState == VHF_FAILED)        { snprintf(buf, sizeof(buf), tr("PSK Reporter: no connection, retrying")); color = TFT_YELLOW; }
   else                                    snprintf(buf, sizeof(buf), tr("PSK Reporter: connecting..."));
   lcd.setTextColor(color, TFT_BLACK);

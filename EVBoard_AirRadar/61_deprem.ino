@@ -11,16 +11,22 @@
 // UYARI (ses + ekran uyanır; HOME'da ve saat ekranındayken sayfa açılır): son 30 dakikada olmuş, daha önce
 // bildirilmemiş ve (M >= 4.0) ya da (M >= 3.0 ve QK_NEAR_KM içinde) olan deprem. Ses sessiz saatlere uyar.
 // BU BİR ERKEN UYARI DEĞİLDİR: veri depremden dakikalar sonra yayımlanır.
-// Kandilli (KOERI) ikinci kaynak olarak istenmişti; sayfası 2026-12-15'te okunamadı (robots.txt cevap vermedi),
-// koşulu ve biçimi görülmeden eklenmedi.
+// KANDİLLİ (5.77, isteğe bağlı ikinci kaynak; sağ üstteki düğme, NVS "quakesrc"): Boğaziçi Üniversitesi KRDAE'nin son 500
+// deprem sayfası (scripts/lst0.asp). Düz metin satırları: tarih saat (TÜRKİYE SAATİ) enlem boylam derinlik MD ML Mw yer,
+// "-.-" yok demek. Koşulu (KRDAE telif sayfası, 2026-12-27'de arama sonucundan okundu): kaynak gösterilerek kullanılır,
+// ticari kullanım yazılı izin ister; kaynak adı sayfada yazar. Sayfanın kendisi buluttan açılamadı: BİÇİM KARTTA DOĞRULANACAK.
+// Beklenen satır hiç yoksa liste "okunamadı" sayılır, boş sayılmaz.
 
 #define QK_URL_A "https://deprem.afad.gov.tr/apiv2/event/filter"
+#define QK_KAN_A "http://www.koeri.boun.edu.tr/scripts/lst0.asp"
+#define QK_KAN_B "https://koeri.boun.edu.tr/scripts/lst0.asp"      // (ilki yönlendirir ya da açılmazsa)
 #define QK_URL_B "https://servisnet.afad.gov.tr/apigateway/deprem/apiv2/event/filter"
 const int      QK_MAX = 24, QK_ROWS = 8;
 const uint32_t QK_BG_S = 300, QK_MANUAL_S = 60, QK_NEW_S = 1800, QK_HOME_S = 3600;
 const float    QK_MIN_MAG = 3.0f, QK_ALERT_MAG = 4.0f, QK_NEAR_KM = 100.0f;
 const int      QKR_Y0 = 60, QKR_DY = 41;
 const int      QKB_BACK_X = 16, QKB_BACK_W = 92, QKB_ALERT_X = 114, QKB_ALERT_W = 118, QKB_EMG_X = 238, QKB_EMG_W = 124, QKB_UPD_X = 368, QKB_UPD_W = 96;
+const int      QKB_SRC_X = 356, QKB_SRC_Y = 14, QKB_SRC_W = 108, QKB_SRC_H = 28;
 
 struct QkEvt { uint32_t id, unix; float mag, lat, lon, depth, km; char place[30], type[4]; };
 // (tablolar PSRAM'de: iç RAM'deki sabit diziler şifreli bağlantılara kalan belleği bitiriyordu, bkz. 63_yarismalar.ino)
@@ -33,6 +39,7 @@ static bool     qkBusy = false, qkUseB = false;
 static int      qkHttp = 0;
 static uint32_t qkFetchedUnix = 0, qkTriedUnix = 0, qkAlertedUnix = 0;
 static uint8_t  qkOn = 1;                               // ALERT (NVS "quake"): arka planda izle ve uyar
+static uint8_t  qkSrc = 0, qkJobSrc = 0;                // 0 AFAD, 1 Kandilli; qkJobSrc: süren isteğin kaynağı
 static bool     qkLoaded = false;
 static QkEvt    qkLast;                                 // son uyarılan deprem (HOME satırı için)
 static uint32_t qkLastAlertUnix = 0, qkAlerts = 0;
@@ -57,6 +64,7 @@ static void qkLoad() {
   Preferences p;
   if (p.begin("airradar", true)) {
     qkOn = p.getUChar("quake", 1) ? 1 : 0;
+    qkSrc = p.getUChar("quakesrc", 0) == 1 ? 1 : 0;
     p.end();
   }
 }
@@ -65,6 +73,7 @@ static void qkSave() {
   Preferences p;
   if (p.begin("airradar", false)) {
     p.putUChar("quake", qkOn);
+    p.putUChar("quakesrc", qkSrc);
     p.end();
   }
 }
@@ -84,6 +93,22 @@ static float qkNum(JsonVariantConst v) {
     return s && *s ? (float)atof(s) : NAN;
   }
   return v.is<float>() ? v.as<float>() : NAN;
+}
+
+// qkPend'i zamana göre sıralı tutar (yeni üstte); dolunca en eski düşer
+// (evt: QkEvt; başta üretilen bildirimler türü henüz görmez)
+static void qkPut(const void* evt) {
+  const QkEvt& e = *(const QkEvt*)evt;
+  int at;
+  if (qkPendN == QK_MAX) {
+    if (qkPend[QK_MAX - 1].unix >= e.unix) return;
+    at = QK_MAX - 1;
+  } else at = qkPendN++;
+  while (at > 0 && qkPend[at - 1].unix < e.unix) {
+    qkPend[at] = qkPend[at - 1];
+    at--;
+  }
+  qkPend[at] = e;
 }
 
 // Cevabı qkPend'e işler (yeniden eskiye). <0: beklenen cevap değil
@@ -106,24 +131,101 @@ static int qkParse(const char* text, size_t n) {
     rptFold(e.place, sizeof(e.place), o["location"] | "");
     snprintf(e.type, sizeof(e.type), "%.3s", o["type"] | "");
     e.km = distanceKm(homeLat, homeLon, e.lat, e.lon);
-    int at;                                             // zamana göre sıralı tut (yeni üstte); dolunca en eski düşer
-    if (qkPendN == QK_MAX) {
-      if (qkPend[QK_MAX - 1].unix >= e.unix) continue;
-      at = QK_MAX - 1;
-    } else at = qkPendN++;
-    while (at > 0 && qkPend[at - 1].unix < e.unix) {
-      qkPend[at] = qkPend[at - 1];
-      at--;
-    }
-    qkPend[at] = e;
+    qkPut(&e);
   }
   return qkPendN;
+}
+
+// Kandilli sayfası windows-1254'tür; Türkçe harfler ASCII'ye (UTF-8 gelirse rptFold çevirir)
+static void qkPlace(char* out, size_t cap, const char* in, size_t n) {
+  static const char FROM[] = "\xDD\xDE\xD0\xC7\xD6\xDC\xFD\xFE\xF0\xE7\xF6\xFC", TO[] = "ISGCOUisgcou";
+  char t[64];
+  size_t k = 0;
+  for (size_t i = 0; i < n && k < sizeof(t) - 1; i++) {
+    const char c = in[i];
+    const bool utf = (uint8_t)c >= 0x80 && i > 0 && ((uint8_t)in[i - 1] == 0xC3 || (uint8_t)in[i - 1] == 0xC4 || (uint8_t)in[i - 1] == 0xC5);
+    const char* f = (uint8_t)c >= 0x80 && !utf ? strchr(FROM, c) : nullptr;
+    t[k++] = f != nullptr ? TO[f - FROM] : c;
+  }
+  t[k] = 0;
+  rptFold(out, cap, t);
+}
+
+// Kandilli listesi: son 24 saatin M3+ depremleri qkPend'e. Metin sıfırla bitmeli. <0: hiç deprem satırı yok
+static int qkParseKan(const char* text) {
+  qkPendN = 0;
+  if (!qkMem()) return -1;
+  const uint32_t unix = (uint32_t)time(nullptr);
+  int rows = 0;
+  for (const char* p = text; p != nullptr && *p;) {
+    const char* const end = strchr(p, '\n');
+    const size_t len = end != nullptr ? (size_t)(end - p) : strlen(p);
+    char line[176];
+    snprintf(line, sizeof(line), "%.*s", (int)(len < sizeof(line) - 1 ? len : sizeof(line) - 1), p);
+    p = end != nullptr ? end + 1 : nullptr;
+    const char* s = line;
+    while (*s == ' ' || *s == '\r') s++;
+    int y, mo, d, h, mi, se, used = 0;
+    float la, lo, dep;
+    char md[8], ml[8], mw[8];
+    if (sscanf(s, "%4d.%2d.%2d %2d:%2d:%2d %f %f %f %7s %7s %7s %n", &y, &mo, &d, &h, &mi, &se, &la, &lo, &dep, md, ml, mw, &used) != 12 || used == 0) continue;
+    if (y < 2020 || mo < 1 || mo > 12 || d < 1 || d > 31 || h > 23 || mi > 59 || se > 60 || fabsf(la) > 90.0f || fabsf(lo) > 180.0f) continue;
+    rows++;
+    QkEvt e;
+    memset(&e, 0, sizeof(e));
+    const char* const mag[3] = {mw, ml, md};
+    static const char* const NAME[3] = {"Mw", "ML", "MD"};
+    for (int k = 0; k < 3 && e.mag == 0.0f; k++) if (isdigit((unsigned char)mag[k][0])) { e.mag = (float)atof(mag[k]); snprintf(e.type, sizeof(e.type), "%s", NAME[k]); }
+    e.unix = (uint32_t)(ctDays(y, mo, d) * 86400L + h * 3600L + mi * 60L + se) - 10800UL;      // Türkiye saati: UTC+3
+    if (e.mag < QK_MIN_MAG - 0.001f || e.mag > 10.0f || e.unix > unix + 3600UL || e.unix + 86400UL < unix) continue;
+    e.lat = la;
+    e.lon = lo;
+    e.depth = dep;
+    const char* const place = s + used;
+    size_t n = 0;                                       // yer, iki boşluğa kadar (sonrası çözüm niteliği)
+    while (place[n] && place[n] != '\r' && place[n] != '<' && !(place[n] == ' ' && place[n + 1] == ' ')) n++;
+    qkPlace(e.place, sizeof(e.place), place, n);
+    e.km = distanceKm(homeLat, homeLon, e.lat, e.lon);
+    qkPut(&e);
+  }
+  return rows == 0 ? -1 : qkPendN;
+}
+
+// Şifresiz adresten tileBuf'a (satDownload yalnızca https açar)
+static int qkGetPlain(const char* url, size_t& len) {
+  len = 0;
+  WiFiClient client;
+  HTTPClient http;
+  http.setTimeout(10000);
+  if (!http.begin(client, url)) return -1;
+  http.setUserAgent(USER_AGENT);
+  int code = http.GET();
+  if (code == HTTP_CODE_OK) {
+    MemStream ms;
+    ms.data = tileBuf;
+    ms.cap  = TILE_BUF_SIZE - 1;
+    if (http.writeToStream(&ms) < 0 || ms.overflow) code = -3;
+    else len = ms.len;
+  }
+  http.end();
+  return code;
+}
+
+static int qkRunKan() {
+  size_t len = 0;
+  int code = qkGetPlain(QK_KAN_A, len);
+  if (code != HTTP_CODE_OK) code = satDownload(QK_KAN_B, len);
+  if (code != HTTP_CODE_OK) return code != 0 ? code : -1;
+  if (len >= TILE_BUF_SIZE) len = TILE_BUF_SIZE - 1;
+  tileBuf[len] = 0;
+  return qkParseKan((const char*)tileBuf) < 0 ? -2 : 0;
 }
 
 // Arka plan görevinde (ortak tampon kilidi altında)
 static void qkRun() {
   int res = -1;
-  if (WiFi.status() == WL_CONNECTED && tileBuf != nullptr) {
+  if (WiFi.status() == WL_CONNECTED && tileBuf != nullptr && qkJobSrc == 1) res = qkRunKan();
+  else if (WiFi.status() == WL_CONNECTED && tileBuf != nullptr) {
     const time_t now = time(nullptr), from = now - 86400, to = now + 3600;
     struct tm a, b;
     gmtime_r(&from, &a);
@@ -149,7 +251,7 @@ static void qkRun() {
     }
   }
   qkPendHttp = res;
-  Serial.printf("Deprem listesi (AFAD): %d, %d deprem\n", res, res == 0 ? qkPendN : 0);
+  Serial.printf("Deprem listesi (%s): %d, %d deprem\n", qkJobSrc == 1 ? "Kandilli" : "AFAD", res, res == 0 ? qkPendN : 0);
   qkReady = true;
 }
 
@@ -157,6 +259,7 @@ static void qkRequest() {
   if (qkBusy || fetchTaskHandle == nullptr || appMode == MODE_DMR) return;
   qkTriedUnix = (uint32_t)time(nullptr);
   qkBusy = true;
+  qkJobSrc = qkSrc;
   qkJob = true;
   xTaskNotifyGive(fetchTaskHandle);
 }
@@ -183,7 +286,7 @@ static bool qkHomeLine(char* out, size_t n) {
   if (qkLastAlertUnix == 0 || unix < qkLast.unix || unix - qkLast.unix > QK_HOME_S) return false;
   char d[16];
   fmtDistance(d, sizeof(d), qkLast.km);
-  snprintf(out, n, "EARTHQUAKE M%.1f %.26s, %s %s, %lu min ago", qkLast.mag, qkLast.place, d, compass16(bearingDeg(homeLat, homeLon, qkLast.lat, qkLast.lon)), (unsigned long)((unix - qkLast.unix) / 60));
+  snprintf(out, n, tr("EARTHQUAKE M%.1f %.26s, %s %s, %lu min ago"), qkLast.mag, qkLast.place, d, compass16(bearingDeg(homeLat, homeLon, qkLast.lat, qkLast.lon)), (unsigned long)((unix - qkLast.unix) / 60));
   return true;
 }
 
@@ -215,13 +318,19 @@ static uint32_t qkKey(int i) {
   return qkEvt[i].id ? qkEvt[i].id : (qkEvt[i].unix ^ ((uint32_t)lroundf(qkEvt[i].mag * 10.0f) << 24) ^ 0x80000000UL);
 }
 
+// Son bildirilenle aynı deprem mi: Kandilli'de kimlik yoktur, düzeltilen kaydın saati ve büyüklüğü değişir; kaynak değişince de olur
+static bool qkSameAsLast(int i) {
+  const QkEvt& e = qkEvt[i];
+  return qkLastAlertUnix != 0 && (e.unix > qkLast.unix ? e.unix - qkLast.unix : qkLast.unix - e.unix) <= 60 && distanceKm(e.lat, e.lon, qkLast.lat, qkLast.lon) <= 50.0f;
+}
+
 // Yeni listeyi uyarı ölçütüne göre tarar
 static void qkCheckAlerts() {
   const uint32_t unix = (uint32_t)time(nullptr);
   int best = -1;
   for (int i = 0; i < qkN; i++) {
     const QkEvt& e = qkEvt[i];
-    if (e.unix > unix + 600 || unix - (e.unix > unix ? unix : e.unix) > QK_NEW_S || !qkWorthy(i) || qkSeenHas(qkKey(i))) continue;
+    if (e.unix > unix + 600 || unix - (e.unix > unix ? unix : e.unix) > QK_NEW_S || !qkWorthy(i) || qkSeenHas(qkKey(i)) || (qkSrc == 1 && qkSameAsLast(i))) continue;
     if (best < 0 || e.mag > qkEvt[best].mag) best = i;  // aynı listede birden çoksa en büyüğü bildirilir
   }
   if (best < 0) return;
@@ -250,7 +359,7 @@ static void qkCheckAlerts() {
 static void drawQuakeBody() {
   char buf[112], d[16];
   const uint32_t unix = (uint32_t)time(nullptr);
-  lcd.fillRect(15, 56, 450, 342, TFT_BLACK);
+  lcd.fillRect(15, 56, 450, 347, TFT_BLACK);
   for (int r = 0; r < QK_ROWS && r < qkN; r++) {
     const QkEvt& e = qkEvt[r];
     const int y = QKR_Y0 + r * QKR_DY;
@@ -265,7 +374,7 @@ static void drawQuakeBody() {
     struct tm g;
     gmtime_r(&tt, &g);
     fmtDistance(d, sizeof(d), e.km);
-    snprintf(buf, sizeof(buf), "%02d:%02d UTC  %s %s of you  depth %.0f km  %s", g.tm_hour, g.tm_min, d, compass16(bearingDeg(homeLat, homeLon, e.lat, e.lon)), e.depth, e.type);
+    snprintf(buf, sizeof(buf), tr("%02d:%02d UTC  %s %s of you  depth %.0f km  %s"), g.tm_hour, g.tm_min, d, compass16(bearingDeg(homeLat, homeLon, e.lat, e.lon)), e.depth, e.type);
     lcd.drawString(buf, 20, y + 20);
     const uint32_t ago = unix > e.unix ? unix - e.unix : 0;
     if (ago >= 3600) snprintf(buf, sizeof(buf), tr("%luh %02lum ago"), (unsigned long)(ago / 3600), (unsigned long)((ago % 3600) / 60));
@@ -287,7 +396,7 @@ static void drawQuakeBody() {
   uint16_t color = green;
   if (qkBusy) snprintf(buf, sizeof(buf), tr("downloading..."));
   else if (qkHttp != 0 && qkTriedUnix != 0) {
-    snprintf(buf, sizeof(buf), "download failed (%d)%s", qkHttp, qkFetchedUnix ? "; showing the last list" : "");
+    snprintf(buf, sizeof(buf), tr("download failed (%d)%s"), qkHttp, qkFetchedUnix ? tr("; showing the last list") : "");
     color = TFT_YELLOW;
   } else if (qkFetchedUnix != 0 && qkStale()) {         // 5.51.1: liste eski (çevrimdışı, DMR modu ya da uyarı kapalı)
     const uint32_t ageMin = (unix > qkFetchedUnix ? unix - qkFetchedUnix : 0) / 60;
@@ -298,18 +407,16 @@ static void drawQuakeBody() {
     snprintf(buf, sizeof(buf), tr("%d in 24 h (M3+), updated %lu min ago; not an early warning"), qkN, (unsigned long)((unix > qkFetchedUnix ? unix - qkFetchedUnix : 0) / 60));
   } else buf[0] = 0;
   lcd.setTextColor(color, TFT_BLACK);
-  lcd.drawString(buf, 240, 388);
+  lcd.drawString(buf, 240, 382);
+  lcd.setTextColor(greenDim, TFT_BLACK);                // kaynak adı (iki kurumun da koşulu)
+  lcd.drawString(qkSrc == 1 ? tr("source: Bogazici University Kandilli Observatory (KOERI)") : tr("source: AFAD, deprem.afad.gov.tr"), 240, 393);
 }
 
 static void drawQuakes() {
   qkLoad();
   uiTitle(tr("EARTHQUAKES"));
-  lcd.setTextDatum(top_right);
-  lcd.setTextSize(1);
-  lcd.setTextColor(green, TFT_BLACK);
-  lcd.drawString(tr("source: AFAD"), 460, 30);
-  lcd.drawString(tr("deprem.afad.gov.tr"), 460, 42);
   drawQuakeBody();
+  uiButton(QKB_SRC_X, QKB_SRC_Y, QKB_SRC_W, QKB_SRC_H, qkSrc == 1 ? "KANDILLI" : "AFAD", false);
   uiButton(QKB_BACK_X, MB_Y, QKB_BACK_W, MB_H, tr("BACK"), false);
   uiButton(QKB_ALERT_X, MB_Y, QKB_ALERT_W, MB_H, qkOn ? tr("ALERT ON") : tr("ALERT OFF"), qkOn != 0);
   uiButton(QKB_EMG_X, MB_Y, QKB_EMG_W, MB_H, tr("EMERGENCY"), false);
@@ -317,6 +424,17 @@ static void drawQuakes() {
 }
 
 static void quakeTap(int x, int y) {
+  if (inRect(x, y, QKB_SRC_X - 8, 0, QKB_SRC_W + 16, QKB_SRC_Y + QKB_SRC_H + 6)) {      // kaynak: AFAD / KANDILLI
+    if (qkBusy) return;
+    qkSrc = qkSrc == 1 ? 0 : 1;
+    qkSave();
+    qkN = 0;
+    qkFetchedUnix = 0;
+    qkHttp = 0;
+    qkRequest();
+    drawQuakes();
+    return;
+  }
   if (inRect(x, y, QKB_BACK_X, MB_Y, QKB_BACK_W, MB_H)) {
     showScreen(SCR_HAM);
     return;

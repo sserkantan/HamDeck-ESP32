@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// 85_kiwisdr.ino - KiwiSDR alıcılarından 0-30 MHz dinleme (SCR_KIWI_LIST, SCR_KIWI; DX & LOG > KIWISDR; 5.67)
+// 85_kiwisdr.ino - KiwiSDR alıcılarından 0-30 MHz dinleme (SCR_KIWI_LIST, SCR_KIWI; DX & LOG > KIWISDR; 5.67, 5.70)
 //
 // Dünyadaki gönüllülerin internete açtığı KiwiSDR alıcılarından biri seçilir, frekansı ve kipi buradan ayarlanır, sesi
 // hoparlörden çalınır. Demodülasyon karşı alıcıda yapılır; buraya 12 kHz ses ve S-metre değeri gelir.
 //
 // Alıcı listesi: rx.linkfanel.net/kiwisdr_com.js (açık dosya, ~880 kB). Yalnızca sayfa açılınca ve liste yoksa ya da 24 saatten
 // eskiyse istenir; UPDATE ile en çok saatte bir. Akış satır satır çözülür (ortak tampona sığmaz). Saklanan: FFat /kiwi.dat (CRC'li).
+//
+// Spottan açılınca (DX CLUSTER, POTA; 5.70) liste o istasyonu duyması beklenen sıraya dizilir (kwSort, kwWindow): kaba bir tahmindir,
+// alıcıyı yine kullanıcı seçer. ADD ile en çok KW_OWN kendi alıcısı eklenir; listenin başında durur (NVS kwown), web yedeğine girer.
 //
 // Uyulan kurallar:
 // - *.proxy*.kiwisdr.com alıcılarına HİÇ bağlanılmaz: oraya bağlanan izinsiz uygulamaların IP adresi 24 saat engelleniyor.
@@ -19,7 +22,7 @@
 //   "SND" + bayrak(1) + sıra(4, LE) + S-metre(2, BE; dBm = 0,1 * değer - 127) + ses (IMA-ADPCM, önce düşük yarım bayt; ya da int16 BE)
 //
 // Görevler: listeyi indirme (kwListRun) ve bağlanma (kwConnect) fetchTask'ta; okuma, çözme ve çizim ana döngüde (kwService).
-// Dışarıdan çağrılanlar: kwOpen (menü), kwOpenAt (DX spot sayfası), kwLive, kwSaveDue / kwSave (showScreen), kwKeyboardDone (KB_KIWI_FREQ),
+// Dışarıdan çağrılanlar: kwOpen (menü), kwSpotAt + kwOpenAt (DX ve POTA spot sayfaları), kwOwnText / kwOwnSet (80_web.ino), kwHostKeyboardDone, kwLive, kwSaveDue / kwSave (showScreen), kwKeyboardDone (KB_KIWI_FREQ),
 // drawKiwiList / kiwiListTap, drawKiwi / kiwiTap, kwService (ana döngü). kwJob ve kwListJob ana dosyadadır.
 
 struct KwRx {                                            // dosyadaki biçim: değişirse KW_VER artar
@@ -60,7 +63,15 @@ enum { KW_OFF = 0, KW_CONNECTING, KW_WAIT, KW_ON };       // WAIT: bağlandı, i
 static uint8_t* kwBlob = nullptr;                        // PSRAM, sayfa açıkken: KwHead + KwRx[KW_MAX]
 static uint8_t* kwPend = nullptr;                        // PSRAM, indirme sürerken (görev yazar)
 static uint16_t* kwOrder = nullptr;                      // PSRAM: uzaklığa göre sıra
-static uint16_t* kwKm = nullptr;                         // PSRAM: uzaklık, km (65535: bilinmiyor)
+static uint16_t* kwKm = nullptr;                         // PSRAM: uzaklık, km (65535: bilinmiyor); bana, spottan açıldıysa istasyona ya da spotu verene
+static uint32_t* kwCost = nullptr;                       // PSRAM: sıralama ölçütü, küçük olan önce
+static KwRx*    kwOwn = nullptr;                         // PSRAM: kendi eklediğin alıcılar
+static int      kwOwnN = 0, kwDelAsk = -1;               // kwDelAsk: silme onayı bekleyen satır
+static uint32_t kwDelMs = 0;
+enum { KWS_NONE = 0, KWS_SPOTTER, KWS_STATION };         // sıralama neye göre: bana uzaklık / spotu verene yakınlık / istasyona olası uzaklık
+static uint8_t  kwSpotKind = KWS_NONE;
+static float    kwSpotLat = 0, kwSpotLon = 0;
+static char     kwSpotCall[14] = "", kwSpotBy[14] = "";
 static volatile bool kwListReady = false;
 static volatile int  kwPendHttp = 0;
 static bool     kwListBusy = false, kwListDirty = false;
@@ -99,13 +110,16 @@ static uint32_t kwSeq = 0;
 static bool     kwSeqOk = false;
 static float    kwRate = 12000.0f, kwPos = 0, kwLevel = 0;
 static int16_t  kwH[4] = {0, 0, 0, 0};                   // ara değer için son dört örnek
+static bool     kwText = false;                          // CW'de bant düğmelerinin yerine çözülen mors yazısı (5.71)
+static int16_t  kwCwBuf[MIC_BLOCK];
+static int      kwCwN = 0;
 
 const int KWL_Y0 = 78, KWL_DY = 46, KWL_H = 43, KWL_PER = 7;
-const int KWL_BACK_X = 16, KWL_BACK_W = 108, KWL_PREV_X = 132, KWL_NEXT_X = 218, KWL_PN_W = 78, KWL_UPD_X = 304, KWL_UPD_W = 160;
+const int KWL_BACK_X = 16, KWL_BACK_W = 100, KWL_PREV_X = 122, KWL_NEXT_X = 192, KWL_PN_W = 64, KWL_UPD_X = 262, KWL_UPD_W = 116, KWL_ADD_X = 384, KWL_ADD_W = 80, KWL_DEL_X = 392, KWL_DEL_W = 72;
 const int KW_FREQ_Y = 84, KW_FREQ_H = 58, KW_SM_Y = 148, KW_SM_H = 30, KW_MODE_Y = 184, KW_ROW_H = 44, KW_STEP_Y = 234, KW_BAND_Y = 284, KW_BAND_DY = 42, KW_BAND_H = 38, KW_ST_Y = 370;
 
 static bool kwPageOpen() {
-  return screen == SCR_KIWI || screen == SCR_KIWI_LIST || (screen == SCR_KEYBOARD && kbPurpose == KB_KIWI_FREQ);
+  return screen == SCR_KIWI || screen == SCR_KIWI_LIST || (screen == SCR_KEYBOARD && (kbPurpose == KB_KIWI_FREQ || kbPurpose == KB_KIWI_HOST));
 }
 
 // Bir alıcıya bağlı mıyız? (ekran uykusu, flaş yazmayı erteleme, dokunma tıkı)
@@ -117,12 +131,18 @@ static int kwCount() {
   return kwBlob != nullptr ? ((KwHead*)kwBlob)->n : 0;
 }
 
+// Kendi eklediğin alıcılar listenin başında durur
+static int kwRows() {
+  return kwOwnN + kwCount();
+}
+
 static bool kwListMem() {
   static_assert(sizeof(KwRx) == 120, "KwRx dosya bicimi degisti: KW_VER artmali");
   if (kwBlob == nullptr) { kwBlob = (uint8_t*)ps_malloc(KW_FILE_BYTES); if (kwBlob != nullptr) memset(kwBlob, 0, KW_FILE_BYTES); }
   if (kwOrder == nullptr) kwOrder = (uint16_t*)ps_malloc(sizeof(uint16_t) * KW_MAX);
   if (kwKm == nullptr) kwKm = (uint16_t*)ps_malloc(sizeof(uint16_t) * KW_MAX);
-  return kwBlob != nullptr && kwOrder != nullptr && kwKm != nullptr;
+  if (kwCost == nullptr) kwCost = (uint32_t*)ps_malloc(sizeof(uint32_t) * KW_MAX);
+  return kwBlob != nullptr && kwOrder != nullptr && kwKm != nullptr && kwCost != nullptr;
 }
 
 static bool kwRadioMem() {
@@ -139,23 +159,48 @@ static void kwFree() {
   free(kwStage); kwStage = nullptr;
   free(kwOrder); kwOrder = nullptr;
   free(kwKm); kwKm = nullptr;
+  free(kwCost); kwCost = nullptr;
   free(kwBlob); kwBlob = nullptr;
 }
 
-static int kwCmpKm(const void* a, const void* b) {
+static int kwCmpCost(const void* a, const void* b) {
   const uint16_t x = *(const uint16_t*)a, y = *(const uint16_t*)b;
-  if (kwKm[x] != kwKm[y]) return kwKm[x] < kwKm[y] ? -1 : 1;
+  if (kwCost[x] != kwCost[y]) return kwCost[x] < kwCost[y] ? -1 : 1;
   return x < y ? -1 : x > y ? 1 : 0;
+}
+
+// İstasyonun tek sıçramada duyulması beklenen uzaklıklar (km). Alışılmış yayılımdan kaba bir kural; o günkü koşulları bilmez.
+static void kwWindow(uint32_t hz, bool day, int& lo, int& hi) {
+  if (hz < 4500000)       { lo = 0;                 hi = day ? 400 : 2000; }        // 160, 80 m
+  else if (hz < 8000000)  { lo = day ? 0 : 200;     hi = day ? 1000 : 3000; }       // 60, 40 m
+  else if (hz < 12000000) { lo = day ? 300 : 800;   hi = day ? 2000 : 3500; }       // 30 m
+  else if (hz < 16000000) { lo = day ? 700 : 1500;  hi = day ? 3500 : 4000; }       // 20 m
+  else                    { lo = 1200;              hi = 4000; }                    // 17 - 10 m
 }
 
 static void kwSort() {
   const KwRx* r = (const KwRx*)(kwBlob + sizeof(KwHead));
   const int n = kwCount();
+  int lo = 0, hi = 0;
+  if (kwSpotKind == KWS_STATION) {
+    double az = 0, el = 0;
+    sunAzEl((double)time(nullptr), kwSpotLat, kwSpotLon, az, el);
+    kwWindow(kwHz, el > 0, lo, hi);
+  }
   for (int i = 0; i < n; i++) {
     kwOrder[i] = (uint16_t)i;
-    kwKm[i] = r[i].lat > 90.0f ? 65535 : (uint16_t)distanceKm(homeLat, homeLon, r[i].lat, r[i].lon);
+    const bool pos = r[i].lat <= 90.0f;
+    kwKm[i] = !pos ? 65535 : (uint16_t)(kwSpotKind == KWS_NONE ? distanceKm(homeLat, homeLon, r[i].lat, r[i].lon) : distanceKm(kwSpotLat, kwSpotLon, r[i].lat, r[i].lon));
+    kwCost[i] = kwKm[i];
+    if (kwSpotKind == KWS_NONE || !pos) continue;
+    const int km = kwKm[i], snr = r[i].snr == 0 ? 10 : r[i].snr > 30 ? 30 : r[i].snr;           // SNR'ı yazılmayan alıcı: ortanın altı say
+    uint32_t c = kwSpotKind == KWS_SPOTTER ? km : km < lo ? (lo - km) * 2 : km > hi ? km - hi : 0;
+    c += (uint32_t)(30 - snr) * 40;                                                             // 10 dB daha iyi alıcı = 400 km
+    if (r[i].usersMax > 0 && r[i].users >= r[i].usersMax) c += 1500;                             // (liste alındığında doluydu)
+    if (kwHz / 1000 < r[i].loKhz || kwHz / 1000 > r[i].hiKhz) c += 30000;
+    kwCost[i] = c < 65000 ? c : 65000;
   }
-  qsort(kwOrder, n, sizeof(uint16_t), kwCmpKm);
+  qsort(kwOrder, n, sizeof(uint16_t), kwCmpCost);
 }
 
 // Vekil sunucu adresi mi? Bu adreslere hiçbir yoldan bağlanılmaz.
@@ -343,6 +388,11 @@ static void kwLoad() {
 }
 
 // ---------- ayarlar (NVS kwf, kwm, kws) ----------
+static void kwOwnLoad(char* s) {
+  char* save = nullptr;
+  for (char* t = strtok_r(s, "\n", &save); t != nullptr; t = strtok_r(nullptr, "\n", &save)) kwOwnPut(t);
+}
+
 static void kwPrefs() {
   if (kwPrefsLoaded) return;
   kwPrefsLoaded = true;
@@ -350,10 +400,74 @@ static void kwPrefs() {
   p.begin("airradar", true);
   const uint32_t f = p.getULong("kwf", kwHz);
   const uint8_t m = p.getUChar("kwm", kwMode), s = p.getUChar("kws", kwStep);
+  char own[KW_OWN * 64] = "";
+  if (p.isKey("kwown")) p.getString("kwown", own, sizeof(own));
   p.end();
+  if (own[0]) kwOwnLoad(own);
   if (f >= KW_MIN_HZ && f <= KW_MAX_HZ) kwHz = f;
   if (m < KW_MODES) kwMode = m;
   if (s < KW_STEPS) kwStep = s;
+}
+
+// ---------- kendi alıcıların (NVS kwown: "ad:kapı" satırları) ----------
+// "ad", "ad:kapı" ya da "http://ad:kapı/". Dönüş: 0 tamam, 1 geçersiz, 2 vekil adresi, 3 yer yok, 4 zaten var
+static int kwOwnPut(const char* text) {
+  char u[80];
+  KwRx r;
+  memset(&r, 0, sizeof(r));
+  while (*text == ' ') text++;
+  snprintf(u, sizeof(u), "%s%.70s", strncasecmp(text, "http://", 7) == 0 ? "" : "http://", text);
+  for (size_t k = strlen(u); k > 0 && u[k - 1] == ' '; k--) u[k - 1] = 0;
+  if (!kwParseUrl(u, r.host, sizeof(r.host), r.port)) return kwIsProxy(u) ? 2 : 1;
+  const char* c = strchr(u + 7, ':');
+  for (c = c ? c + 1 : c; c && *c && *c != '/'; c++) if (!isdigit((unsigned char)*c)) return 1;
+  for (int i = 0; i < kwOwnN; i++) if (strcasecmp(kwOwn[i].host, r.host) == 0 && kwOwn[i].port == r.port) return 4;
+  if (kwOwn == nullptr || kwOwnN >= KW_OWN) return 3;
+  snprintf(r.name, sizeof(r.name), "%.43s", r.host);
+  r.lat = 99.0f;
+  r.hiKhz = 30000;
+  memcpy(&kwOwn[kwOwnN++], &r, sizeof(r));
+  return 0;
+}
+
+static void kwOwnText(int i, char* out, size_t cap) {
+  kwPrefs();
+  out[0] = 0;
+  if (i < kwOwnN) snprintf(out, cap, "%s:%u", kwOwn[i].host, (unsigned)kwOwn[i].port);
+}
+
+static void kwOwnSave() {
+  char s[KW_OWN * 64] = "";
+  size_t n = 0;
+  for (int i = 0; i < kwOwnN; i++) n += (size_t)snprintf(s + n, sizeof(s) - n, "%s:%u\n", kwOwn[i].host, (unsigned)kwOwn[i].port);
+  Preferences p;
+  p.begin("airradar", false);
+  if (n > 0) p.putString("kwown", s); else p.remove("kwown");
+  p.end();
+}
+
+// '\n' ile ayrılmış adresler listenin yerine geçer. apply false: yalnızca denetler. Dönüş: hatalı satır (1..), 0: hepsi iyi
+static int kwOwnSet(const char* lines, bool apply) {
+  kwPrefs();
+  if (kwOwn == nullptr) return 1;
+  KwRx old[KW_OWN];
+  const int oldN = kwOwnN;
+  memcpy(old, kwOwn, sizeof(old));
+  kwOwnN = 0;
+  int bad = 0, k = 0;
+  while (*lines && bad == 0) {
+    char one[80];
+    size_t n = 0;
+    k++;
+    while (*lines && *lines != '\n') { if (n < sizeof(one) - 1) one[n++] = *lines; lines++; }
+    one[n] = 0;
+    if (*lines) lines++;
+    if (n > 0 && kwOwnPut(one) % 4 != 0) bad = k;
+  }
+  if (bad == 0 && apply) { kwOwnSave(); return 0; }
+  memcpy(kwOwn, old, sizeof(old));
+  kwOwnN = oldN;
+  return bad;
 }
 
 // showScreen'den: dinleme sayfasından çıkılıyor ya da yeni liste geldi (flaşa yazarken ekran siyah olmalı)
@@ -407,6 +521,16 @@ static void kwSendTune() {
 }
 
 // ---------- ses ----------
+static bool kwReading() {
+  return kwText && kwMode == KWM_CW;
+}
+
+// Mors çözücü 55_mors_dtmf.ino'dakidir: alıcının sesi mikrofon yerine onun süzgeçlerine verilir. Bu sayfada mikrofon kapalıdır.
+static void kwCwReset() {
+  kwCwN = 0;
+  cwReset();
+}
+
 static void kwAudioReset() {
   kwStHead = kwStTail = 0;
   kwFilling = true;
@@ -414,6 +538,7 @@ static void kwAudioReset() {
   kwPos = 0;
   memset(kwH, 0, sizeof(kwH));
   rlFlushSpeaker();
+  if (kwText) kwCwReset();
 }
 
 // 12 kHz -> 16 kHz: dört noktalı ara değer (Catmull-Rom). Hız, bekleyen sesin miktarına göre en çok binde 4 oynatılır:
@@ -422,19 +547,23 @@ static void kwResample(const int16_t* s, int n) {
   float adj = (kwLevel - (float)(kwFillAt + 1400)) / 2000000.0f;
   adj = kwFilling ? 0 : constrain(adj, -0.004f, 0.004f);
   const float step = kwRate / 16000.0f * (1.0f + adj);
+  const bool rd = kwReading();
   for (int i = 0; i < n; i++) {
     kwH[0] = kwH[1]; kwH[1] = kwH[2]; kwH[2] = kwH[3]; kwH[3] = s[i];
     while (kwPos < 1.0f) {
       const float t = kwPos, a = kwH[0], b = kwH[1], c = kwH[2], d = kwH[3];
       const float v = b + 0.5f * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
       if (kwStHead - kwStTail < KW_STAGE) {
-        kwStage[kwStHead & (KW_STAGE - 1)] = (int16_t)constrain((int)lroundf(v), -32768, 32767);
+        const int16_t o = (int16_t)constrain((int)lroundf(v), -32768, 32767);
+        kwStage[kwStHead & (KW_STAGE - 1)] = o;
         kwStHead++;
+        if (rd) { kwCwBuf[kwCwN++] = o; if (kwCwN == MIC_BLOCK) { micProcess(kwCwBuf, kwCwN); kwCwN = 0; } }
       }
       kwPos += step;
     }
     kwPos -= 1.0f;
   }
+  if (rd) cwDrain();
 }
 
 static int kwAdpcm(uint8_t nib) {
@@ -737,6 +866,7 @@ static void kwService(uint32_t now) {
     kwPend = nullptr;
     if (screen == SCR_KIWI_LIST) showScreen(SCR_KIWI_LIST);
   }
+  if (kwDelAsk >= 0 && (int32_t)(now - kwDelMs) > 3000) { kwDelAsk = -1; if (screen == SCR_KIWI_LIST) drawKiwiList(); }
   static int was = KW_OFF;
   const int st = kwState;
   if (was == KW_CONNECTING && st == KW_OFF && !kwAbort) {
@@ -774,12 +904,12 @@ static void kwService(uint32_t now) {
   if ((int32_t)(now - kwTouchMs) > (int32_t)KW_IDLE_MS) { kwEnd("stopped after 30 minutes without a touch"); return; }
   if (kwTuneDirty && kwReadyTune && (int32_t)(now - kwTuneMs) >= 80) { kwTuneDirty = false; kwTuneMs = now; kwSendTune(); }
   if (kwReadyTune && (int32_t)(now - kwKeepMs) >= 1000) { kwKeepMs = now; kwSend("SET keepalive"); }   // (ayar komutlarından önce sayılmasın)
-  if (screen == SCR_KIWI && (int32_t)(now - kwDrawMs) >= 250) { kwDrawMs = now; drawKiwiMeter(); drawKiwiStatus(); }
+  if (screen == SCR_KIWI && (int32_t)(now - kwDrawMs) >= 250) { kwDrawMs = now; drawKiwiMeter(); drawKiwiStatus(); if (kwReading() && cwDirty) { cwDirty = false; drawKiwiBands(); } }
 }
 
 // ---------- liste sayfası ----------
 static int kwPages() {
-  const int n = kwCount();
+  const int n = kwRows();
   return n <= KWL_PER ? 1 : (n + KWL_PER - 1) / KWL_PER;
 }
 
@@ -801,6 +931,8 @@ static void drawKiwiList() {
   const int n = kwCount();
   if (kwListBusy)          { snprintf(s, sizeof(s), "%s", tr("downloading the list...")); col = TFT_YELLOW; }
   else if (kwListHttp != 0) { snprintf(s, sizeof(s), tr("list could not be downloaded (%d)"), kwListHttp); col = TFT_YELLOW; }
+  else if (kwSpotKind == KWS_SPOTTER) snprintf(s, sizeof(s), tr("for %s: receivers near %s, who heard it, come first (estimate)"), kwSpotCall, kwSpotBy);
+  else if (kwSpotKind == KWS_STATION) snprintf(s, sizeof(s), tr("for %s: receivers at a likely distance come first (estimate)"), kwSpotCall);
   else {
     const uint32_t t = (uint32_t)time(nullptr), u = n > 0 ? ((KwHead*)kwBlob)->unix : 0;
     const uint32_t h = u != 0 && t > u ? (t - u) / 3600 : 0;
@@ -812,38 +944,56 @@ static void drawKiwiList() {
   const KwRx* rx = n > 0 ? (const KwRx*)(kwBlob + sizeof(KwHead)) : nullptr;
   for (int i = 0; i < KWL_PER; i++) {
     const int k = kwPage * KWL_PER + i, y = KWL_Y0 + i * KWL_DY;
-    if (k >= n) break;
-    const KwRx& r = rx[kwOrder[k]];
+    if (k >= kwRows()) break;
+    const bool own = k < kwOwnN;
+    const int at = own ? 0 : kwOrder[k - kwOwnN];
+    const KwRx& r = own ? kwOwn[k] : rx[at];
     const bool full = r.usersMax > 0 && r.users >= r.usersMax, out = kwHz / 1000 < r.loKhz || kwHz / 1000 > r.hiKhz;
     const uint16_t c = out ? greenDim : full ? (uint16_t)TFT_YELLOW : greenBright;
-    lcd.drawRect(16, y, 448, KWL_H, out ? greenDark : greenDim);
+    uiKutu(16, y, own ? KWL_DEL_X - 20 : 448, KWL_H, 0, out ? greenDark : greenDim);
     lcd.setTextDatum(top_left);
     lcd.setTextSize(2);
     lcd.setTextColor(c, TFT_BLACK);
     snprintf(s, sizeof(s), "%.27s", r.name);
     lcd.drawString(s, 24, y + 6);
-    if (kwKm[kwOrder[k]] != 65535) fmtDistance(a, sizeof(a), kwKm[kwOrder[k]]);
-    else snprintf(a, sizeof(a), "?");
-    lcd.setTextDatum(top_right);
-    lcd.drawString(a, 456, y + 6);
     lcd.setTextSize(1);
     lcd.setTextColor(out ? greenDim : green, TFT_BLACK);
-    snprintf(s, sizeof(s), tr("%u / %u users"), (unsigned)r.users, (unsigned)r.usersMax);
-    lcd.drawString(s, 456, y + 29);
-    lcd.setTextDatum(top_left);
-    snprintf(s, sizeof(s), "%.40s   %u.%u-%u.%u MHz", r.host, r.loKhz / 1000u, r.loKhz / 100u % 10u, r.hiKhz / 1000u, r.hiKhz / 100u % 10u);
+    if (own) {
+      snprintf(s, sizeof(s), tr("your own receiver, port %u"), (unsigned)r.port);
+      lcd.drawString(s, 24, y + 29);
+      uiButton(KWL_DEL_X, y, KWL_DEL_W, KWL_H, tr(kwDelAsk == k ? "SURE" : "DEL"), kwDelAsk == k);
+      continue;
+    }
+    snprintf(s, sizeof(s), "%.34s   %u.%u-%u.%u MHz", r.host, r.loKhz / 1000u, r.loKhz / 100u % 10u, r.hiKhz / 1000u, r.hiKhz / 100u % 10u);
     lcd.drawString(s, 24, y + 29);
+    lcd.setTextDatum(top_right);
+    snprintf(s, sizeof(s), tr("%u / %u users"), (unsigned)r.users, (unsigned)r.usersMax);
+    if (r.snr > 0) snprintf(s + strlen(s), sizeof(s) - strlen(s), "  SNR %u", (unsigned)r.snr);
+    lcd.drawString(s, 456, y + 29);
+    lcd.setTextSize(2);
+    lcd.setTextColor(c, TFT_BLACK);
+    if (kwKm[at] != 65535) fmtDistance(a, sizeof(a), kwKm[at]);
+    else snprintf(a, sizeof(a), "?");
+    lcd.drawString(a, 456, y + 6);
   }
-  if (n == 0 && !kwListBusy) uiCenterText(tr("no list yet: touch UPDATE"), 220, green);
+  if (n == 0 && !kwListBusy) uiCenterText(tr("no list yet: touch UPDATE"), 290, green);
   uiButton(KWL_BACK_X, MB_Y, KWL_BACK_W, MB_H, tr("BACK"), false);
   uiButton(KWL_PREV_X, MB_Y, KWL_PN_W, MB_H, "<", false);
   snprintf(s, sizeof(s), "%d/%d>", kwPage + 1, kwPages());
   uiButton(KWL_NEXT_X, MB_Y, KWL_PN_W, MB_H, s, false);
   uiButton(KWL_UPD_X, MB_Y, KWL_UPD_W, MB_H, tr("UPDATE"), kwListBusy);
+  uiButton(KWL_ADD_X, MB_Y, KWL_ADD_W, MB_H, tr("ADD"), false);
 }
 
 static void kiwiListTap(int x, int y) {
+  const int ask = kwDelAsk;
+  kwDelAsk = -1;
   if (inRect(x, y, KWL_BACK_X, MB_Y, KWL_BACK_W, MB_H)) { showScreen(kwBack); return; }
+  if (inRect(x, y, KWL_ADD_X, MB_Y, KWL_ADD_W, MB_H)) {
+    if (kwOwnN >= KW_OWN) uiCenterText(tr("4 receivers at most: delete one first"), 62, TFT_YELLOW);
+    else openKeyboard(KB_KIWI_HOST, "RECEIVER ADDRESS", "e.g. kiwi.example.org:8073", "", 62, 0);
+    return;
+  }
   if (inRect(x, y, KWL_PREV_X, MB_Y, KWL_PN_W, MB_H)) { if (kwPage > 0) { kwPage--; drawKiwiList(); } return; }
   if (inRect(x, y, KWL_NEXT_X, MB_Y, KWL_PN_W, MB_H)) { if (kwPage < kwPages() - 1) { kwPage++; drawKiwiList(); } return; }
   if (inRect(x, y, KWL_UPD_X, MB_Y, KWL_UPD_W, MB_H)) {
@@ -852,8 +1002,19 @@ static void kiwiListTap(int x, int y) {
   }
   if (x < 16 || x >= 464 || y < KWL_Y0 || y >= KWL_Y0 + KWL_PER * KWL_DY) return;
   const int k = kwPage * KWL_PER + (y - KWL_Y0) / KWL_DY;
-  if (k >= kwCount() || kwState != KW_OFF) return;       // (önceki bağlantı kapanıyor olabilir)
-  memcpy(&kwCur, kwBlob + sizeof(KwHead) + sizeof(KwRx) * kwOrder[k], sizeof(KwRx));
+  if (k < kwOwnN && x >= KWL_DEL_X - 4) {                // ikinci dokunuşla siler
+    if (ask != k) { kwDelAsk = k; kwDelMs = millis(); drawKiwiList(); return; }
+    memmove(&kwOwn[k], &kwOwn[k + 1], sizeof(KwRx) * (kwOwnN - k - 1));
+    kwOwnN--;
+    lcd.fillScreen(TFT_BLACK);
+    kwOwnSave();
+    drawKiwiList();
+    return;
+  }
+  if (ask >= 0) drawKiwiList();
+  if (k >= kwRows() || kwState != KW_OFF) return;        // (önceki bağlantı kapanıyor olabilir)
+  if (k < kwOwnN) memcpy(&kwCur, &kwOwn[k], sizeof(KwRx));
+  else memcpy(&kwCur, kwBlob + sizeof(KwHead) + sizeof(KwRx) * kwOrder[k - kwOwnN], sizeof(KwRx));
   kwStart();
   showScreen(SCR_KIWI);
 }
@@ -862,6 +1023,7 @@ static void kwOpenList(int back) {
   kwBack = back;
   kwPage = 0;
   kwPrefs();
+  if (kwCount() > 0) kwSort();                           // (liste bellekte kalmışsa kwLoad yeniden dizmez)
   kwLoad();
   if (kwBlob != nullptr && kwListMay(millis(), false)) kwListRequest();
   showScreen(SCR_KIWI_LIST);
@@ -869,25 +1031,46 @@ static void kwOpenList(int back) {
 
 // DX & LOG menüsünden
 static void kwOpen() {
+  kwSpotKind = KWS_NONE;
   kwOpenList(SCR_DX_MENU);
 }
 
-// DX spot sayfasından: frekans ve kip hazır gelir (mode: QSO_MODE sırası), alıcıyı kullanıcı seçer
-static void kwOpenAt(uint32_t hz, int mode) {
+// Dinlenecek istasyon: liste onu duyması beklenen alıcılara göre dizilir (kwOpenAt'ten önce çağrılır).
+// Spotu başka biri verdiyse o duymuştur: ona yakın alıcılar en sağlam ipucudur. Yoksa istasyonun yeri (lat / lon, 0: çağrı işaretinden).
+static void kwSpotAt(const char* call, const char* by, float lat, float lon) {
+  char a[14];
+  snprintf(kwSpotCall, sizeof(kwSpotCall), "%.13s", call);
+  size_t k = 0;
+  for (; by[k] && by[k] != '-' && by[k] != '#' && k < sizeof(a) - 1; k++) a[k] = by[k];          // "DL8LAS-#" -> "DL8LAS"
+  a[k] = 0;
+  snprintf(kwSpotBy, sizeof(kwSpotBy), "%s", a);
+  if (a[0] && strcasecmp(a, call) != 0 && pfxPosition(a, kwSpotLat, kwSpotLon)) { kwSpotKind = KWS_SPOTTER; return; }
+  kwSpotKind = KWS_STATION;
+  if (spotHasPos(lat, lon)) { kwSpotLat = lat; kwSpotLon = lon; }
+  else if (!pfxPosition(call, kwSpotLat, kwSpotLon)) kwSpotKind = KWS_NONE;
+}
+
+// Spot sayfasından: frekans ve kip hazır gelir (mode: QSO_MODE sırası), alıcıyı kullanıcı seçer
+static void kwOpenAt(uint32_t hz, int mode, int back) {
   kwPrefs();
   if (hz >= KW_MIN_HZ && hz <= KW_MAX_HZ) {
     kwHz = hz;
     kwMode = mode == 2 ? KWM_CW : mode == 3 ? KWM_AM : mode == 1 && hz < 10000000UL && !(hz >= 5000000UL && hz < 5500000UL) ? KWM_LSB : KWM_USB;
     kwPrefsDirty = true;
   }
-  kwOpenList(SCR_DXC_SPOT);
+  kwOpenList(back);
+}
+
+// Ses düzeyi hızlı ayar panelinden değişti: ses akarken flaşa yazılmaz, sayfadan çıkarken saklanır
+static void kwVolLater() {
+  kwVolDirty = true;
 }
 
 // ---------- dinleme sayfası ----------
 static void drawKiwiFreq() {
   char s[24];
   lcd.fillRect(16, KW_FREQ_Y, 448, KW_FREQ_H, TFT_BLACK);
-  lcd.drawRect(16, KW_FREQ_Y, 448, KW_FREQ_H, greenBright);
+  uiKutu(16, KW_FREQ_Y, 448, KW_FREQ_H, 0, greenBright);
   kwFreqText(s, sizeof(s));
   lcd.setTextDatum(middle_right);
   lcd.setTextSize(5);
@@ -904,10 +1087,17 @@ static void drawKiwiMeter() {
   const bool on = kwState == KW_ON;
   const int v = on ? constrain(kwDbm, -127, -13) : -127;
   const int w = (v + 127) * 270 / 114, s9 = (127 - 73) * 270 / 114;
-  lcd.drawRect(16, KW_SM_Y, 274, KW_SM_H, greenDim);
-  lcd.fillRect(18, KW_SM_Y + 2, w < s9 ? w : s9, KW_SM_H - 4, green);
-  if (w > s9) lcd.fillRect(18 + s9, KW_SM_Y + 2, w - s9, KW_SM_H - 4, TFT_YELLOW);
-  lcd.fillRect(18 + w, KW_SM_Y + 2, 270 - w, KW_SM_H - 4, TFT_BLACK);
+  int h = KW_SM_H;
+  if (uiDolgulu()) {                                    // altında S ölçeği
+    static const int8_t DBM[7] = {-121, -109, -97, -85, -73, -53, -33};
+    static const char* const AD[7] = {"1", "3", "5", "7", "9", "+20", "+40"};
+    h = 16;
+    for (int i = 0; i < 7; i++) lcd.yaz(AD[i], 18 + (DBM[i] + 127) * 270 / 114, KW_SM_Y + 23, 1, YB_11, i > 4 ? (uint16_t)TFT_YELLOW : lcd.yaziRenk(green));
+  }
+  lcd.drawRect(16, KW_SM_Y, 274, h, greenDim);
+  lcd.fillRect(18, KW_SM_Y + 2, w < s9 ? w : s9, h - 4, green);
+  if (w > s9) lcd.fillRect(18 + s9, KW_SM_Y + 2, w - s9, h - 4, TFT_YELLOW);
+  lcd.fillRect(18 + w, KW_SM_Y + 2, 270 - w, h - 4, TFT_BLACK);
   lcd.fillRect(296, KW_SM_Y, 168, KW_SM_H, TFT_BLACK);
   if (!on) return;
   if (kwDbm >= -72) snprintf(s, sizeof(s), "S9+%d %ddBm", kwDbm + 73, kwDbm);      // S9 = -73 dBm, bir S = 6 dB
@@ -926,6 +1116,7 @@ static void drawKiwiStatus() {
   else if (kwState == KW_WAIT)        { snprintf(s, sizeof(s), "%s", tr("connected, waiting for sound...")); col = TFT_YELLOW; }
   else if (kwState == KW_ON && (khz < kwCur.loKhz || khz > kwCur.hiKhz)) { snprintf(s, sizeof(s), "%s", tr("outside the range of this receiver")); col = TFT_YELLOW; }
   else if (kwState == KW_ON && kwFilling) { snprintf(s, sizeof(s), "%s", tr("buffering...")); col = TFT_YELLOW; }
+  else if (kwState == KW_ON && kwReading() && cwLen > 0) snprintf(s, sizeof(s), tr("reading CW - %d WPM"), (int)lroundf(300.0f / cwDit));
   else if (kwState == KW_ON && kwLimitMin > 0) snprintf(s, sizeof(s), tr("listening - limit %d min"), kwLimitMin);
   else if (kwState == KW_ON)          snprintf(s, sizeof(s), "%s", tr("listening"));
   else if (kwNote[0])                 { snprintf(s, sizeof(s), "%s", kwNote); col = TFT_YELLOW; }
@@ -940,7 +1131,7 @@ static void drawKiwiStatus() {
 
 static void drawKiwiButtons() {
   char s[24];
-  for (int i = 0; i < KW_MODES; i++) uiButton(16 + i * 114, KW_MODE_Y, 106, KW_ROW_H, KW_MODE[i].label, kwMode == i);
+  for (int i = 0; i < KW_MODES; i++) uiButton(16 + i * 114, KW_MODE_Y, 106, KW_ROW_H, i == KWM_CW && kwMode == i ? tr(kwText ? "CW BANDS" : "CW TEXT") : KW_MODE[i].label, kwMode == i);
   uiButton(16, KW_STEP_Y, 140, KW_ROW_H, "-", false);
   snprintf(s, sizeof(s), tr("STEP %s"), KW_STEP[kwStep].label);
   uiButton(170, KW_STEP_Y, 140, KW_ROW_H, s, false);
@@ -950,6 +1141,43 @@ static void drawKiwiButtons() {
   if (sndVol == 0) snprintf(s, sizeof(s), "%s", tr("MUTED"));
   else snprintf(s, sizeof(s), tr("VOLUME %d"), (int)sndVol);
   uiButton(SP3_ALARM_X, MB_Y, SP3_W, MB_H, s, false);
+}
+
+// Frekansın içinde olduğu bandın düğmesi (yoksa -1)
+static int kwBandNow() {
+  static const uint16_t LO[KW_BANDS] = {1810, 3500, 5250, 7000, 10100, 14000, 18068, 21000, 24890, 28000}, HI[KW_BANDS] = {2000, 3800, 5450, 7200, 10150, 14350, 18168, 21450, 24990, 29700};
+  for (int i = 0; i < KW_BANDS; i++) if (kwHz / 1000 >= LO[i] && kwHz / 1000 <= HI[i]) return i;
+  return -1;
+}
+
+// Bant düğmeleri; CW'de istenirse yerlerinde çözülen yazının son üç satırı
+static void drawKiwiBands() {
+  const int h = KW_BAND_DY + KW_BAND_H;
+  if (!kwReading()) {
+    lcd.fillRect(16, KW_BAND_Y, 448, h, TFT_BLACK);
+    for (int i = 0; i < KW_BANDS; i++) uiButton(16 + (i % 5) * 91, KW_BAND_Y + (i / 5) * KW_BAND_DY, 84, KW_BAND_H, KW_BAND[i].label, kwBandNow() == i);
+    return;
+  }
+  lcd.fillRect(17, KW_BAND_Y + 1, 446, h - 2, TFT_BLACK);
+  uiKutu(16, KW_BAND_Y, 448, h, 0, greenDim);
+  lcd.setTextDatum(top_left);
+  if (cwLen == 0) {
+    lcd.setTextSize(1);
+    lcd.setTextColor(green, TFT_BLACK);
+    lcd.drawString(tr("Morse text appears here. Set STEP to 10 Hz, then tune with - and +"), 24, KW_BAND_Y + 14);
+    lcd.drawString(tr("until the tone is clear (500 Hz). The first letters may be wrong;"), 24, KW_BAND_Y + 32);
+    lcd.drawString(tr("a weak or fading signal cannot be read."), 24, KW_BAND_Y + 50);
+    return;
+  }
+  char line[CW_COLS + 1];
+  int row = (cwLen - 1) / CW_COLS - 2;
+  if (row < 0) row = 0;
+  lcd.setTextSize(2);
+  lcd.setTextColor(TFT_WHITE, TFT_BLACK);
+  for (int k = 0; k < 3 && (row + k) * CW_COLS < cwLen; k++) {
+    snprintf(line, sizeof(line), "%.*s", CW_COLS, cwText + (row + k) * CW_COLS);
+    lcd.drawString(line, 24, KW_BAND_Y + 6 + k * 25);
+  }
 }
 
 static void drawKiwi() {
@@ -968,7 +1196,7 @@ static void drawKiwi() {
   lcd.drawString(s, 240, 70);
   drawKiwiFreq();
   drawKiwiMeter();
-  for (int i = 0; i < KW_BANDS; i++) uiButton(16 + (i % 5) * 91, KW_BAND_Y + (i / 5) * KW_BAND_DY, 84, KW_BAND_H, KW_BAND[i].label, false);
+  drawKiwiBands();
   drawKiwiButtons();
   drawKiwiStatus();
 }
@@ -978,13 +1206,16 @@ static void kwTune(uint32_t hz, int mode) {
   if (hz > KW_MAX_HZ) hz = KW_MAX_HZ;
   const bool modeNew = mode != kwMode;
   if (hz == kwHz && !modeNew) return;
+  if (kwText && (modeNew || (hz > kwHz ? hz - kwHz : kwHz - hz) > 200)) kwCwReset();        // başka istasyon: yazı ve hız baştan
+  const int band = kwBandNow();
   kwHz = hz;
   kwMode = (uint8_t)mode;
   kwPrefsDirty = true;
   kwTuneDirty = true;
   if (screen != SCR_KIWI) return;
   drawKiwiFreq();
-  if (modeNew) drawKiwiButtons();
+  if (modeNew) { drawKiwiButtons(); if (kwText) drawKiwiBands(); }
+  if (!kwReading() && kwBandNow() != band) drawKiwiBands();
 }
 
 static void kiwiTap(int x, int y) {
@@ -1015,7 +1246,13 @@ static void kiwiTap(int x, int y) {
     return;
   }
   if (y >= KW_MODE_Y && y < KW_MODE_Y + KW_ROW_H) {
-    for (int i = 0; i < KW_MODES; i++) if (inRect(x, y, 16 + i * 114, KW_MODE_Y, 106, KW_ROW_H)) kwTune(kwHz, i);
+    for (int i = 0; i < KW_MODES; i++) if (inRect(x, y, 16 + i * 114, KW_MODE_Y, 106, KW_ROW_H)) {
+      if (i != KWM_CW || kwMode != i) { kwTune(kwHz, i); continue; }
+      kwText = !kwText;                                  // CW seçiliyken yeniden CW: yazı / bantlar
+      kwCwReset();
+      drawKiwiButtons();
+      drawKiwiBands();
+    }
     return;
   }
   if (inRect(x, y, 170, KW_STEP_Y, 140, KW_ROW_H)) { kwStep = (uint8_t)((kwStep + 1) % KW_STEPS); kwPrefsDirty = true; drawKiwiButtons(); return; }
@@ -1026,8 +1263,22 @@ static void kiwiTap(int x, int y) {
     else kwTune(kwHz > st ? (kwHz - 1) / st * st : KW_MIN_HZ, kwMode);
     return;
   }
+  if (kwReading()) return;
   for (int i = 0; i < KW_BANDS; i++)
     if (inRect(x, y, 16 + (i % 5) * 91, KW_BAND_Y + (i / 5) * KW_BAND_DY, 84, KW_BAND_H)) { kwTune(KW_BAND[i].hz, KW_BAND[i].mode); return; }
+}
+
+// Klavye: kendi alıcının adresi
+static void kwHostKeyboardDone(bool ok) {
+  if (ok && kbText[0]) {
+    const int e = kwOwnPut(kbText);
+    if (e == 1 || e == 3) { kbShowError("INVALID: name:port, no https"); return; }
+    if (e == 2) { kbShowError("kiwisdr.com PROXIES BLOCK APPS"); return; }
+    lcd.fillScreen(TFT_BLACK);                           // (NVS yazarken ekran titrer)
+    kwOwnSave();
+    kwPage = 0;
+  }
+  showScreen(SCR_KIWI_LIST);
 }
 
 // Klavye: 30'a kadar olan sayı MHz, büyüğü kHz sayılır
@@ -1042,4 +1293,8 @@ static void kwKeyboardDone(bool ok) {
     kwTune((uint32_t)llround(v * 1000.0), kwMode);
   }
   showScreen(SCR_KIWI);
+}
+
+static void memInit_85_kiwisdr() {
+  kwOwn = (KwRx*)memTab(sizeof(KwRx) * KW_OWN);
 }

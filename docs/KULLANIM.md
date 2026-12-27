@@ -1,6 +1,6 @@
 # Kullanım kılavuzu
 
-HamDeck ESP32 (eski adı EVBoard AirRadar) v5.68.0 için. Cihazdaki yazılar İngilizcedir; bu kılavuzda düğme ve satır adları ekranda göründüğü gibi yazılmıştır.
+HamDeck ESP32 (eski adı EVBoard AirRadar) v5.78.0 için. Cihazdaki yazılar İngilizcedir; bu kılavuzda düğme ve satır adları ekranda göründüğü gibi yazılmıştır.
 
 [Ana sayfa](../README.md) · [English manual](MANUAL.md) · [Sürüm geçmişi](../CHANGELOG.md)
 
@@ -15,6 +15,7 @@ HamDeck ESP32 (eski adı EVBoard AirRadar) v5.68.0 için. Cihazdaki yazılar İn
     - [WIFI](#wifi)
     - [WEB SETUP (web yönetim paneli)](#web-setup-web-yonetim-paneli)
     - [ACCOUNTS (hesaplar)](#accounts-hesaplar)
+    - [SITE (projenin sitesi)](#site-projenin-sitesi)
     - [C6 BOARD (yardımcı kart)](#c6-board-yardimci-kart)
         - [GPS alıcısı C6'da](#gps-alicisi-c6da)
         - [Hat üzerinden ses sınaması](#hat-uzerinden-ses-sinamasi)
@@ -26,9 +27,10 @@ HamDeck ESP32 (eski adı EVBoard AirRadar) v5.68.0 için. Cihazdaki yazılar İn
         - [C6'yı HamDeck üzerinden güncelleme](#c6yi-hamdeck-uzerinden-guncelleme)
     - [DISPLAY (SCREEN & LED)](#display-screen--led)
         - [THEME & CYCLE](#theme--cycle)
+        - [LOOK](#look-gorunum)
     - [SOUND](#sound)
 4. [Uçak radarı](#4-ucak-radari)
-    - [GLIDERS: planörler ve balonlar](#gliders-planorler-ve-balonlar)
+    - [GLIDERS ve BALLOONS: planörler ve balonlar](#gliders-ve-balloons-planorler-ve-balonlar)
 5. [APRS haritası](#5-aprs-haritasi)
     - [Acil durum alarmı](#acil-durum-alarmi)
     - [APRS ayarları](#aprs-ayarlari)
@@ -59,6 +61,7 @@ HamDeck ESP32 (eski adı EVBoard AirRadar) v5.68.0 için. Cihazdaki yazılar İn
     - [PREFIX LOOKUP](#prefix-lookup)
     - [DX CLUSTER](#dx-cluster)
     - [KIWISDR](#kiwisdr)
+    - [WEB RADIO: internet radyosu](#9a-web-radio-internet-radyosu)
     - [POTA](#9b-pota)
     - [GPS](#9c-gps)
 10. [BOOT tuşu](#10-boot-tusu)
@@ -86,13 +89,24 @@ Sonra şu iki ayarı yapın (ikisi de HOME > SETTINGS altında):
 
 Cihaz her açılışta HOME ekranıyla başlar. Bir kutuya dokunmak o bölümü açar. Bir moddan ötekine geçmek için önce o modun MENU > HOME düğmesiyle buraya dönün.
 
+### <a id="hizli-ayar-paneli"></a>Hızlı ayar paneli (sürüm 5.78)
+
+Parmağınızı ekranın **en üst kenarına** koyup aşağı çekin. Panel açık sayfanın üstüne gelir; sayfa değişmez, dinlediğiniz yayın sürer.
+
+- **- / +** ve aradaki altı basamak: ses düzeyi. **MUTE** susturur, bir daha dokununca önceki düzeye döner.
+- **SOUND** ve **LOOK** kendi ayar sayfalarını, **HOME** ana ekranı açar; **SCREEN OFF** ekranı kapatır.
+- Kapatmak için yukarı çekin ya da panelin altına dokunun. 15 saniye dokunulmazsa kendiliğinden kapanır.
+- Radar ve APRS haritası, panel açıkken yenilenmez. Klavyede, telsize ya da SSTV gönderirken ve Wi-Fi kurulumunda panel açılmaz.
+
+<img src="img/manual/quick-panel.png" width="240" alt="Hızlı ayar paneli">
+
 ### <a id="menu-agaci"></a>Menü ağacı (sürüm 5.49)
 
-HOME'da dokuz kutu vardır, öteki menülerin hiçbirinde sekizden fazla kutu yoktur; ilgili sayfalar aynı kutuda toplanmıştır. Köşeli parantezdekiler sayfa içindeki sekme ya da düğmelerdir.
+HOME'da dokuz kutu vardır, öteki menülerin hiçbirinde sekizden fazla kutu yoktur; ilgili sayfalar aynı kutuda toplanmıştır. Köşeli parantezdekiler sayfa içindeki sekme ya da düğmelerdir. Her modun MENU sayfasında altta üç düğme durur: BACK, HOME ve o modun SETTINGS'i (sürüm 5.72; önceden HOME ve SETTINGS kutuydu).
 
 ```
 HOME
-├─ RADAR ......... MENU: AIRPORT WX · GLIDERS (planörler ve balonlar)
+├─ RADAR ......... MENU: AIRPORT WX · GLIDERS · BALLOONS
 ├─ APRS .......... MENU: MESSAGES · RF DECODER · NETWORK
 │                  NETWORK: RF LINKS · DIGIPEATERS · MY PACKETS · FREQUENCIES ·
 │                           BULLETINS · TELEMETRY · ALERTS [FRIENDS | PROXIMITY]
@@ -107,7 +121,8 @@ HOME
 │   ├─ DX & LOG: DX CLUSTER · POTA · LOGBOOK · PREFIX · KIWISDR
 │   ├─ ON AIR: [NETS | CONTESTS | SWL]
 │   ├─ TOOLS: GRID · ANTENNA/RF · REFERENCE · MORSE · DTMF · SSTV · KEYER
-│   └─ EMERGENCY: [TR AFAD | IARU / INTL | QUAKES]
+│   ├─ EMERGENCY: [TR AFAD | IARU / INTL | QUAKES]
+│   └─ WEB RADIO: [FAVORITES | STATIONS] · SEARCH
 ├─ STATION ....... saat; altta [WEATHER] ve [GPS]
 ├─ RADIO ......... C6'ya bağlı telsiz; altta [KEYER] ve [LOG]; kanala dokununca kanal listesi
 └─ SETTINGS: WIFI · LOCATION · ACCOUNTS · UNITS · TIME ZONE · DISPLAY · SOUND · C6 BOARD
@@ -131,6 +146,8 @@ HOME
 | FRIENDS, PROXIMITY | NETWORK'te iki kutu | NETWORK > ALERTS (FRIENDS açılır; PROXIMITY düğmesi) |
 | THEME & CYCLE | SETTINGS kutusu | SETTINGS > DISPLAY > THEME & CYCLE |
 | SYS INFO | SETTINGS kutusu | SETTINGS'te alt düğme |
+| HOME ve SETTINGS (mod menülerinde, sürüm 5.72) | kutu | alt düğme |
+| Balonlar (sürüm 5.72) | RADAR MENU > GLIDERS | RADAR MENU > BALLOONS |
 
 HOME'un en alt satırında yıldırım, deprem ya da izlenen balon yazıyorsa satıra dokunmak ilgili sayfayı açar.
 
@@ -209,6 +226,7 @@ Uzun metinleri ekran klavyesi yerine telefondan ya da bilgisayardan girmek, ayar
 <table><tr>
 <td align="center"><img src="img/manual/web-setup.png" width="240" alt="WEB SETUP sayfası"><br>Cihazdaki sayfa</td>
 <td align="center"><img src="img/manual/web-panel.png" width="200" alt="Tarayıcıdaki panel"><br>Tarayıcıdaki panel</td>
+<td align="center"><img src="img/manual/web-panel-tr.png" width="200" alt="Türkçe panel"><br>Türkçe panel (sürüm 5.73)</td>
 </tr></table>
 
 1. Cihazda HOME > SETTINGS > WIFI > WEB'e dokunun. Ekranda bir adres ve 6 haneli bir PIN görünür.
@@ -217,9 +235,10 @@ Uzun metinleri ekran klavyesi yerine telefondan ya da bilgisayardan girmek, ayar
 
 - **Düzenlenebilenler:** konum, zaman dilimi/DST, çağrı işareti, yerel ADS-B adresi, APRS sunucu/port ve beacon metinleri, hızlı alıcılar ve hızlı metinler, DMR grupları, özel uydular ve Doppler adımı, kendi röleleriniz, MESH sunucu / port / TLS / kullanıcı adı / kök konu / kanal (kanal anahtarı PSK yalnızca cihazda girilir; panelde görünmez, yedeğe girmez), DX/POTA izleme listesi ve ses ayarları.
 - **LOGBOOK:** görüşme ekleme, son görüşmeler, **DOWNLOAD ADIF** (bütün görüşmeler `evboard-log.adi` dosyası olarak), **LAST SSTV PICTURE** (en son alınan SSTV resmi, BMP) ve **CLEAR LOGBOOK**. Bunlar SAVE gerektirmez, hemen uygulanır. [LOGBOOK bölümüne](#logbook) bakın.
+- **RADIO RECORDINGS** (sürüm 5.70): telsizden gelen konuşmaların günlüğü; sesi duranlar dinlenir ya da WAV olarak indirilir.
 - **CUSTOM REPEATER CSV:** Türkiye dışındaki ya da kendi derlediğiniz bir röle CSV dosyasını (en çok 256 KB, başlık `city,...` ve `,rx,` sütunu içermeli) cihaza yükler; **RESET DEFAULT** varsayılan listeye döner.
 - **FIRMWARE UPDATE (OTA):** derlenmiş `.bin` yazılım dosyasını tarayıcıdan cihaza yükler. Güvenlik gereği yüklemeden önce cihazın `WEB SETUP` ekranındaki fiziksel **ARM OTA** düğmesine dokunmanız gerekir; 120 saniye içinde yükleme başlamazsa kendiliğinden kapanır.
-- **DOWNLOAD BACKUP / RESTORE BACKUP (`schema: 2`):** ayarları `evboard-backup.json` dosyası olarak indirir ve geri yükler (eski `schema: 1` yedekleri de okunur).
+- **DOWNLOAD BACKUP / RESTORE BACKUP (`schema: 2`):** ayarları `evboard-backup.json` dosyası olarak indirir ve geri yükler (eski `schema: 1` yedekleri de okunur). Sürüm 5.70'ten beri keyer'in CW metinleri ve hızı ile kendi KiwiSDR alıcılarınız da içindedir; keyer ses kayıtları değildir.
 - **Şifreler** (WiFi, MQTT, DMR) panelde gösterilmez, oradan değiştirilemez ve yedeğe girmez; bunlar yalnızca cihazın klavyesinden girilir.
 - **Güvenlik:** panel yalnızca bu sayfa açıkken çalışır; sayfadan çıkınca kapanır. Her açılışta PIN değişir, beş yanlış denemede panel kilitlenir (sayfadan çıkıp yeniden girin) ve `Host`/`Origin` CSRF denetimi uygulanır. Bağlantı şifresiz HTTP'dir; yalnızca güvendiğiniz kendi ağınızda kullanın, ortak ağlarda açmayın.
 - Sayfa açıkken diğer modlar bekler ve ekran kendiliğinden kapanmaz.
@@ -235,6 +254,7 @@ SETTINGS > **ACCOUNTS**. Giriş bilgisi isteyen her şey tek sayfada; ayarlar si
 | DMR | DMR ID; eksikse hangisi (`DMR ID missing`, `password missing`) | DMR ACCOUNT sayfası |
 | MESH | MQTT kullanıcısı; eksikse hangisi | MESH ayarları (sunucu, kullanıcı, parola, kanal anahtarı) |
 | DX CLUSTER | Sunucu adresi | DX CLUSTER sayfası (HOST düğmesi orada) |
+| SITE | Günlük gönderme kapalıysa `OFF`, açıksa son durum (sürüm 5.74) | [SITE sayfası](#site-projenin-sitesi). İsteğe bağlıdır, eksik sayılmaz |
 
 - Sarı yazı ayarlanmamış demektir, yeşil ayarlı, parlak yeşil bağlı.
 - Açılan sayfanın BACK düğmesi yeniden ACCOUNTS'a döner. Aynı sayfalara eski yollarından da girilir; o zaman BACK eski yerine döner.
@@ -244,6 +264,41 @@ SETTINGS > **ACCOUNTS**. Giriş bilgisi isteyen her şey tek sayfada; ayarlar si
 <table><tr>
 <td align="center"><img src="img/manual/accounts.png" width="240" alt="Hesaplar"><br>ACCOUNTS</td>
 </tr></table>
+
+### <a id="site-projenin-sitesi"></a>SITE (projenin sitesi, sürüm 5.74)
+
+SETTINGS > ACCOUNTS > **SITE**. Cihazın projenin sitesiyle ilgili ayarları. Hiçbiri zorunlu değildir; cihaz bu sayfaya dokunulmadan da eskisi gibi çalışır.
+
+| Satır | Ne yapar |
+|---|---|
+| ADDRESS | Sitenin adresi (`https://` olmadan). Boş bırakılırsa projenin kendi sitesi. SITE DATA, WEB RADIO'nun hazır listeleri ve röle listesi de bu adresi kullanır |
+| USER / PASSWORD | Cihazın sitedeki hesabı. Sitenin yönetim sayfasında üretilir, yalnızca buradan girilir |
+| SEND LOGS | **OFF** (varsayılan), **ERRORS** (yalnızca hata satırları) ya da **ALL** (bütün satırlar) |
+| REPEATER LIST | Röle listesinin kaynağı: **GITHUB** (varsayılan) ya da **SITE**. Site cevap vermezse GitHub'dan alınır |
+
+- **TEST** hesabı dener: `account OK` doğru, `wrong user or password` yanlış demektir. Hesap yanlışsa cihaz yeniden denemez, siz ayarı değiştirince başlar.
+- Satırlar 5 dakikada bir, hatalar bir dakika içinde gider. Cihaz çökerse son satırlar yeniden açılınca gönderilir.
+- **Ne gider:** cihazın seri konsola yazdığı satırlar (bağlantı durumları, indirme sonuçları, bellek, hatalar). **Ne gitmez:** Wi-Fi adları, mesaj metinleri, parolalar, GPS cümleleri, planör verisi. Konumlar yaklaşık 10 km'ye kesilir. OFF iken satırların kopyası da tutulmaz.
+- Parola ağdan geçmez, gönderiler onunla imzalanır. Web yedeğine girmez.
+
+<table><tr>
+<td align="center"><img src="img/manual/site.png" width="240" alt="Site ayarları"><br>SITE</td>
+<td align="center"><img src="img/manual/site_more.png" width="240" alt="Site: yedek"><br>SITE > MORE</td>
+</tr></table>
+
+#### <a id="site--more"></a>SITE > MORE: sürüm haberi, yedek, favoriler (sürüm 5.75)
+
+Sitedeki cihaz hesabını (USER / PASSWORD) kullanır; SEND LOGS kapalıyken de çalışır.
+
+| Satır | Ne yapar |
+|---|---|
+| NEW VERSION NOTICE | **OFF** (varsayılan) / **ON**. Açıkken cihaz günde bir sorar; sitede daha yeni sürüm yazıyorsa HOME'un alt satırında sarı yazıyla gösterir. Kurulum elle yapılır |
+| SEND SETTINGS BACKUP | Ayarları siteye yollar. İçinde konum, çağrı işareti ve Wi-Fi adları vardır, parolalar yoktur. Sitede son 5 yedek durur |
+| RESTORE SETTINGS | Sitedeki son yedeği alır, iki kez dokunmak gerekir. Buradaki ayarların yerine geçer |
+| SEND RADIO FAVORITES | WEB RADIO favorilerini siteye yollar |
+| GET RADIO FAVORITES | Sitede sıralanan ya da eklenen listeyi alır, iki kez dokunmak gerekir. Buradaki favorilerin yerine geçer |
+
+Hepsi cihazdan başlar; site cihazda kendiliğinden bir şey değiştiremez. Gelen yedek ve liste yalnızca sitenin imzası tutuyorsa kullanılır. Parolalar yedekte olmadığı için başka bir cihaza yüklerken yeniden girilir.
 
 ### <a id="c6-board-yardimci-kart"></a>C6 BOARD (yardımcı kart, sürüm 5.53)
 
@@ -435,7 +490,8 @@ HOME > RADIO > **LOG**. Telsizden gelen her konuşma bir satırdır: başladığ
 - Kayıt çalarken gelen yeni konuşma duyulmaz ama kaydedilir.
 - Konuşma, 2,5 saniye ses gelmeyince bitmiş sayılır; daha kısa aralarla konuşanlar aynı satırda kalır. 0,3 saniyeden kısa sesler (tık, mandal) yazılmaz. 2 dakikayı aşan konuşma yeni satırla sürer.
 - **Ses cihaz kapanınca silinir.** Günlük satırları (son 200) kalır; telsiz sayfalarından çıkınca, sayfa hep açıksa 10 dakikada bir saklanır.
-- Kendi gönderdikleriniz kaydedilmez. Kayıtlar cihazdan dışarı gönderilmez.
+- **Bilgisayardan ya da telefondan dinleme** (sürüm 5.70): web panelinin **RADIO RECORDINGS** bölümünde aynı liste vardır. **PLAY** konuşmayı tarayıcıda çalar, **WAV** dosya olarak indirir; saklamak istediklerinizi böyle alın. Panel açıkken telsiz dinlenmez.
+- Kendi gönderdikleriniz kaydedilmez. Kayıtlar yalnızca siz web panelinden alırsanız cihazdan çıkar.
 
 #### <a id="c6yi-hamdeck-uzerinden-guncelleme"></a>C6'yı HamDeck üzerinden güncelleme (sürüm 5.54)
 
@@ -464,10 +520,11 @@ C6 yazılımı HamDeck'in yazılımının içinde taşınır. HamDeck'e yeni yaz
 
 SETTINGS > **DISPLAY** kutusu bu sayfayı açar; sayfanın başlığı SCREEN & LED'dir.
 
-**Arayüz dili (sürüm 5.60):** sayfanın sağ üst köşesindeki **ENGLISH / TÜRKÇE** düğmesi ekran dilini değiştirir; seçim kalıcıdır. Türkçe seçiliyken menüler, düğmeler, ayar satırları ve açıklamaların çoğu Türkçe yazar; web paneli, klavye, ağdan gelen veriler ve ayrıntı satırlarının bir bölümü İngilizce kalır. Bu kılavuz ekran adlarını İngilizce verir; Türkçe arayüzde aynı yerde Türkçe karşılığı durur (BACK = GERİ, SETTINGS = AYARLAR, UPDATE = YENİLE).
+**Arayüz dili (sürüm 5.60):** sayfanın sağ üst köşesindeki **ENGLISH / TÜRKÇE** düğmesi ekran dilini değiştirir; seçim kalıcıdır. Türkçe seçiliyken ekran yazıları ve web paneli Türkçedir (sürüm 5.73). Ülke adları, çağrı işaretleri, birimler, servis adları ve ağdan gelen veriler olduğu gibi kalır. MESH mesajı yazarken ve internet radyosu istasyonu ararken Türkçe Q klavye açılır; çağrı işareti, APRS mesajı, konum adı ve parola alanlarında İngilizce klavye kalır. Bu kılavuz ekran adlarını İngilizce verir; Türkçe arayüzde aynı yerde Türkçe karşılığı durur (BACK = GERİ, SETTINGS = AYARLAR, UPDATE = YENİLE).
 
 <table><tr>
 <td align="center"><img src="img/manual/screen-led.png" width="240" alt="Ekran ve LED ayarları"><br>SCREEN & LED</td>
+<td align="center"><img src="img/manual/keyboard-tr.png" width="240" alt="Türkçe Q klavye (sürüm 5.73)"><br>Türkçe Q klavye (sürüm 5.73)</td>
 </tr></table>
 
 | Satır | Açıklama |
@@ -500,6 +557,24 @@ SETTINGS > DISPLAY sayfasının altındaki **THEME & CYCLE** düğmesiyle açıl
 <td align="center"><img src="img/manual/theme-cycle.png" width="240" alt="Tema ve döngü"><br>THEME & CYCLE</td>
 <td align="center"><img src="img/manual/theme-red.png" width="240" alt="Kırmızı tema"><br>RED (NIGHT)</td>
 <td align="center"><img src="img/manual/theme-radar-red.png" width="240" alt="Kırmızı radar"><br>Radar, kırmızı tema</td>
+</tr></table>
+
+#### <a id="look-gorunum"></a>LOOK (görünüm, sürüm 5.78)
+
+THEME & CYCLE sayfasının sağ altındaki **LOOK** düğmesiyle ya da hızlı ayar panelinden açılır. Satıra her dokunuş bir sonraki seçeneğe geçer, sayfanın altındaki örnek hemen değişir. Seçim saklanır.
+
+| Satır | Seçenekler |
+|---|---|
+| STYLE | FILLED (dolgulu kutu ve düğmeler) / OUTLINE (yalnızca çerçeve) |
+| CORNERS | ROUND / SQUARE |
+| FONT | MODERN / MONO (eş aralıklı) / CLASSIC (eski piksel yazı) |
+| COLOUR THEME | THEME & CYCLE sayfasındaki seçimin aynısı |
+
+Eski görünüm için STYLE'ı OUTLINE, FONT'u CLASSIC yapın. Radar ekranının içindeki yazılar bu ayardan etkilenmez.
+
+<table><tr>
+<td align="center"><img src="img/manual/look.png" width="240" alt="Görünüm ayarları"><br>LOOK</td>
+<td align="center"><img src="img/manual/look-classic.png" width="240" alt="Eski görünüm"><br>OUTLINE ve CLASSIC</td>
 </tr></table>
 
 ### SOUND
@@ -559,13 +634,13 @@ Seçtiğiniz konumun çevresindeki uçakları gösterir. Veri iki gönüllü ADS
 | FILTER | Hızlı uçak süzgeci: ALL / MIL (askeri) / EMG (acil) / LOW<10k / HI>10k |
 | LOCAL ADS-B | Yerel ağınızdaki `dump1090` / `readsb` JSON adresi (ör. `http://192.168.1.50/data/aircraft.json`); boşsa yalnızca çevrimiçi ağlar kullanılır |
 
-### <a id="gliders-planorler-ve-balonlar"></a>GLIDERS: planörler ve balonlar (sürüm 5.39)
+### <a id="gliders-ve-balloons-planorler-ve-balonlar"></a>GLIDERS ve BALLOONS: planörler ve balonlar (sürüm 5.39)
 
-RADAR MENU > **GLIDERS**. Uçak radarına iki hedef türü daha ekler. İkisi de bu sayfada listelenir; radar menzilinin içindeyse uçak radarında kendi simgesiyle görünür (planör: baklava, balon: halka ve altında sepeti) ve dokununca uçaklarla aynı ayrıntı sayfası açılır.
+RADAR MENU > **GLIDERS** ve RADAR MENU > **BALLOONS** (sürüm 5.72'ye kadar tek sayfaydı). Uçak radarına iki hedef türü daha ekler. Her birinin kendi listesi vardır (en çok 12 satır) ve alttaki düğmeyle birinden ötekine geçilir; hedef radar menzilinin içindeyse uçak radarında da kendi simgesiyle görünür (planör: baklava, balon: halka ve altında sepeti) ve dokununca uçaklarla aynı ayrıntı sayfası açılır.
 
 **Planörler** [Open Glider Network](https://www.glidernet.org)'ten gelir (veri ODbL lisanslıdır): planör, çekici uçak, yamaç paraşütü, helikopter gibi FLARM ya da OGN cihazı taşıyan hava araçları. Satırda ad, yükseklik, tırmanma hızı (m/s), uzaklık ve yön yazar.
 
-- **Varsayılan kapalıdır.** Alttaki **OGN ON / OFF** düğmesiyle açılır. Yalnızca RADAR modunda ve bu sayfa açıkken bağlanır; alan radar menzilidir, en çok 150 km.
+- **Varsayılan kapalıdır.** Alttaki **OGN ON / OFF** düğmesiyle açılır. Yalnızca RADAR modunda ve GLIDERS sayfası açıkken bağlanır; alan radar menzilidir, en çok 150 km.
 - **Gizlilik:** bir hava aracı ancak OGN cihaz veritabanına sorulduktan sonra gösterilir. Sahibi izlenmek istemediğini bildirdiyse hiç gösterilmez. Kayıtlı değilse ya da tanınmak istemediğini bildirdiyse yalnızca türüyle (`GLIDER`, `PARA`, `TOW`...) gösterilir; tescili yazılmaz. Veritabanına ulaşılamazsa hepsi gizli kalır. Üstteki satır kaçının gösterildiğini, kaçının sahibinin seçimiyle gizlendiğini ve kaçına bakıldığını yazar.
 - ADS-B'nin zaten gösterdiği bir uçak ikinci kez çizilmez. Planör ayrıntı sayfasında güzergâh sorgusu yapılmaz.
 - OGN verisi yalnızca ekranda gösterilir; saklanmaz, başka yere aktarılmaz. İki dakikadır duyulmayan hedef silinir.
@@ -614,7 +689,9 @@ RADAR MENU > **GLIDERS**. Uçak radarına iki hedef türü daha ekler. İkisi de
 </tr></table>
 
 <table><tr>
-<td align="center"><img src="img/manual/air-xtra.png" width="240" alt="Planörler ve balonlar"><br>GLIDERS</td>
+<td align="center"><img src="img/manual/air-xtra.png" width="240" alt="Planörler"><br>GLIDERS</td>
+<td align="center"><img src="img/manual/balloons.png" width="240" alt="Balonlar"><br>BALLOONS</td>
+</tr><tr>
 <td align="center"><img src="img/manual/radar-gliders.png" width="240" alt="Radarda planörler"><br>radarda planörler</td>
 <td align="center"><img src="img/manual/glider-detail.png" width="240" alt="Planör ayrıntısı"><br>ayrıntı</td>
 </tr></table>
@@ -910,7 +987,7 @@ Meshtastic düğümlerinin MQTT sunucusuna aktardığı trafiği gösterir ve ay
 
 ## 9. HAM RADIO
 
-HOME > HAM RADIO. Yedi kutu (sürüm 5.49): BAND PLAN, REPEATERS, PROPAGATION, DX & LOG (DX CLUSTER, POTA, LOGBOOK, PREFIX, KIWISDR), ON AIR (çevrimler, yarışmalar, kısa dalga yayınları), TOOLS ve EMERGENCY (frekanslar ve depremler). Bir yarışma ya da çevrim sürerken ON AIR kutusu, son bir saatte deprem uyarısı olduysa EMERGENCY kutusu sarı yanar. İstasyon saati HOME ekranındaki STATION kutusundadır. Aşağıdaki başlıklar sayfaları anlatır; her sayfanın yeri [menü ağacındadır](#menu-agaci).
+HOME > HAM RADIO. Sekiz kutu: BAND PLAN, REPEATERS, PROPAGATION, DX & LOG (DX CLUSTER, POTA, LOGBOOK, PREFIX, KIWISDR), ON AIR (çevrimler, yarışmalar, kısa dalga yayınları), TOOLS, EMERGENCY (frekanslar ve depremler) ve WEB RADIO (internet radyosu, sürüm 5.69). Bir yarışma ya da çevrim sürerken ON AIR kutusu, son bir saatte deprem uyarısı olduysa EMERGENCY kutusu sarı yanar. İstasyon saati HOME ekranındaki STATION kutusundadır. Aşağıdaki başlıklar sayfaları anlatır; her sayfanın yeri [menü ağacındadır](#menu-agaci).
 
 <table><tr>
 <td align="center"><img src="img/manual/ham-menu.png" width="240" alt="HAM RADIO menüsü"><br>HAM RADIO</td>
@@ -966,7 +1043,7 @@ Kullanım:
 
 ### REPEATERS
 
-Röle listesi, konumunuza en yakından başlayarak. Varsayılan Türkiye listesi bu depodaki [`Code/repeaters.csv`](../Code/repeaters.csv) dosyasından indirilir (637 doğrulanmış kayıt), cihazda saklanır ve haftada bir kendiliğinden yenilenir. Türkiye dışındaki ya da kendi derlediğiniz bir röle listesini web panelindeki **CUSTOM REPEATER CSV** bölümünden yükleyebilirsiniz (en çok 256 KB; **RESET DEFAULT** varsayılana döner).
+Röle listesi, konumunuza en yakından başlayarak. Varsayılan Türkiye listesi bu depodaki [`Code/repeaters.csv`](../Code/repeaters.csv) dosyasından indirilir (637 doğrulanmış kayıt), cihazda saklanır ve haftada bir kendiliğinden yenilenir. Liste istenirse projenin sitesinden de alınabilir ([SITE](#site-projenin-sitesi) > REPEATER LIST, sürüm 5.74). Türkiye dışındaki ya da kendi derlediğiniz bir röle listesini web panelindeki **CUSTOM REPEATER CSV** bölümünden yükleyebilirsiniz (en çok 256 KB; **RESET DEFAULT** varsayılana döner).
 
 <table><tr>
 <td align="center"><img src="img/manual/rpt-list.png" width="240" alt="Röle listesi"><br>Liste</td>
@@ -1107,13 +1184,24 @@ PROPAGATION kutusu önce kutulu bir seçim sayfası açar: **ALL VIEW** (hepsini
 
 **Yıldırım uyarısı:** tahminde şimdi ya da önümüzdeki bir saat içinde gök gürültülü fırtına varsa (hava kodu 95, dolu ile 96 / 99) sayfanın üstünde sarı şerit çıkar (`THUNDERSTORM IN ~36 MIN`, dolu varsa `STORM + HAIL`), WEATHER kutusu sarı olur, HOME'un en alt satırında ve STATION sayfasında `THUNDERSTORM FORECAST - do not touch the antenna or its cables` yazar. (Sürüm 5.51.1'e kadar "disconnect antennas" yazıyordu; fırtına başladıktan sonra anten ya da kablo sökmek tehlikelidir, yıldırım kablodan gelebilir.)
 
-- **STORM ALERT** düğmesi: **OFF** (varsayılan), **SOUND** (ses + ekranı uyandırır, başlıklı sayfaların köşesinde `STORM`), **SILENT** (ses yok, köşede `STORM`). Ses düzeyi ve sessiz saatler SETTINGS > SOUND'daki gibidir.
+- **STORM** düğmesi: **OFF** (varsayılan), **SOUND** (ses + ekranı uyandırır, başlıklı sayfaların köşesinde `STORM`), **SILENT** (ses yok, köşede `STORM`). Ses düzeyi ve sessiz saatler SETTINGS > SOUND'daki gibidir.
 - Uyarı açıkken tahmin, sayfa kapalıyken de 30 dakikada bir alınır. Bir fırtına için bir kez çalar; tahminde fırtına kalmayınca yeniden kurulur. Üç saatten eski tahmin uyarı vermez.
 - Bu bir **tahmindir**, yıldırım ölçümü değildir: hava modelinin saatlik verisine dayanır, yerel bir fırtınayı geç ya da hiç göstermeyebilir. Anteni ayırma kararını yalnızca buna bırakmayın; anteni fırtına gelmeden önce ayırın, fırtına sırasında antene ve kablolarına dokunmayın.
+
+**Rüzgâr, yağış ve don uyarısı** (sürüm 5.77): **WARN** düğmesi **OFF** (varsayılan), **SOUND** ya da **SILENT**. Açıkken önümüzdeki 24 saatin tahmininde aşağıdakiler varsa bu sayfada ve HOME'un alt satırında, başlayacağı saatle yazar:
+
+| Uyarı | Ölçüt |
+|---|---|
+| WIND | rüzgâr hamlesi 60 km/h ve üstü |
+| RAIN / SNOW | bir saatte 10 mm ya da 24 saatte 30 mm ve üstü (kar için de su karşılığı mm) |
+| FROST | sıcaklık 0 °C'ye iniyor (şu an sıfırın üstündeyken) |
+
+Her tür için bir kez çalar, 12 saatten önce yinelenmez. **Resmî uyarı değildir:** ölçütler bu projenindir ve Open-Meteo tahmininden hesaplanır. Resmî uyarılar için [Meteoroloji Genel Müdürlüğü](https://www.mgm.gov.tr)'ne bakın.
 
 <table><tr>
 <td align="center"><img src="img/manual/weather.png" width="240" alt="Hava durumu"><br>WEATHER</td>
 <td align="center"><img src="img/manual/weather-storm.png" width="240" alt="Yıldırım uyarısı"><br>Yıldırım uyarısı</td>
+<td align="center"><img src="img/manual/weather-warn.png" width="240" alt="Tahminden hava uyarısı"><br>Hava uyarısı</td>
 <td align="center"><img src="img/manual/ham-clock.png" width="240" alt="İstasyon saati"><br>STATION CLOCK'ta hava satırı</td>
 </tr></table>
 
@@ -1164,6 +1252,8 @@ PROPAGATION kutusu önce kutulu bir seçim sayfası açar: **ALL VIEW** (hepsini
 - Mod, resmin başındaki VIS kodundan kendiliğinden anlaşılır (`AUTO`): Martin M1/M2, Scottie S1/S2/DX, Robot 36/72, PD 90/120/180. ISS'ten gelen resimler genellikle PD 120, PD 180 ya da Robot 36'dır.
 - **MODE** ve **FORCE START (sol şerit):** zayıf sinyalde ya da gürültüde VIS kodu kaçırılırsa istediğiniz modu elle seçip **FORCE START** ile çözümü hemen başlatabilirsiniz.
 - Resim geldikçe satır satır çizilir. Her satırdaki eşzaman darbesi izlenir ve satır içi zamanlama ölçeklenerek eğiklik kendiliğinden düzeltilir; gerekirse sağ şeritteki **SL+ / SL-** düğmeleriyle ±%0,2 adımlarla elle eğiklik ayarı yapabilir (değere dokunarak sıfırlayabilirsiniz).
+- **AUTO SLANT** (açık gelir; düğmeye dokununca kapanır, ayar saklanır): resim bitince ya da sinyal kesilince bütün satırların eşzamanından tek bir düzgün zaman eğrisi çıkarılır, resim buna göre yeniden çizilir ve galeriye düzeltilmiş hâli girer. Eğim (iki tarafın saat farkı), uydu geçişinde uzaklığın değişmesinden gelen hafif kıvrım ve gürültüde titreyen satırlar düzelir. Düğmede ölçülen fark milyonda bir (ppm) olarak yazar. **NO FIX**: eşzaman çok zayıftı ya da ses arada kesildi; resim geldiği gibi kalır. AUTO SLANT açıkken SL+ / SL- yalnızca canlı çizimi etkiler. Resmin ortasında açılırsa sonraki resimde başlar.
+- AUTO SLANT renkleri değiştirmez. FM'de (ISS gibi) Doppler ses tonunu kaydırmaz; SSB'de kaydırır, bunu telsizin frekansından düzeltin.
 - Alttaki gösterge o anki ses frekansıdır (1100–2300 Hz; 1200 eşzaman, 1500 siyah, 2300 beyaz).
 - Biten (ya da sinyal kesilip yarıda kalan) resim galeriye "alınan" olarak eklenir.
 - **GAIN** mikrofon kazancı (Mors ve DTMF ile ortak), **RESTART** yarıdaki resmi bırakıp yeni bir resim bekler.
@@ -1273,7 +1363,8 @@ HAM RADIO > EMERGENCY sayfasındaki **QUAKES** sekmesi son depremleri açar (sü
 - **Liste güncel değilse** (sürüm 5.51.1): 30 dakikadan eski liste için alt satırda sarı `NOT CURRENT: last updated ... ago` yazar; boş ve eski bir liste "deprem yok" demez, `the list is out of date` der. UPDATE ile yenileyin.
 - **ALERT ON** (varsayılan): cihaz listeyi arka planda 5 dakikada bir yeniler. Son 30 dakikada M4.0 ve üstü bir deprem ya da size 100 km'den yakın M3.0 ve üstü bir deprem olursa ses çalar, ekran uyanır ve (HOME ya da saat ekranındaysanız) bu sayfa açılır. Bir saat boyunca HOME'un alt satırında yazar. **ALERT OFF** arka plandaki isteği de durdurur.
 - **EMERGENCY** tek dokunuşla [acil durum frekansları](#emergency) sayfasına geçer. **UPDATE** listeyi yeniler (dakikada en çok bir).
-- **Bu bir erken uyarı değildir:** veri depremden dakikalar sonra gelir. Kaynak: [AFAD](https://deprem.afad.gov.tr).
+- **Bu bir erken uyarı değildir:** veri depremden dakikalar sonra gelir. Kaynak: [AFAD](https://deprem.afad.gov.tr) ya da [Boğaziçi Üniversitesi Kandilli Rasathanesi](http://www.koeri.boun.edu.tr/scripts/lst0.asp).
+- **AFAD / KANDILLI** (sağ üstte, sürüm 5.77): listenin kaynağı; dokununca öbürüne geçer, ilk hâli AFAD'dır. İki kurumun saat, yer ve büyüklüğü biraz farklı olabilir. Kandilli'nin yeni düzelttiği bir kayıt ikinci kez uyarı vermez.
 
 <img src="img/manual/ham-quakes.png" width="240" alt="Son depremler">
 
@@ -1344,17 +1435,45 @@ HOME > HAM RADIO > DX & LOG > **KIWISDR** (sürüm 5.67). Dünyadaki gönüllül
 3. **AM / LSB / USB / CW** modu, **-** ve **+** frekansı, **STEP** adımı değiştirir. Bant düğmeleri o bantta alışılmış bir konuşma ya da CW frekansına gider. Frekansın üstüne dokununca tuşlar açılır: `7100` (kHz) ya da `7.1` (MHz) yazılabilir.
 4. **STOP** bağlantıyı kapatır, **PLAY** yeniden açar. **VOLUME** ses düzeyini değiştirir.
 
-- **DX CLUSTER'dan:** 30 MHz'in altındaki bir spotun ayrıntısında **LISTEN**'a dokunun, sonra alıcıyı seçin; spotun frekansı ve modu hazır gelir. İstasyonu duymak için ona yakın bir alıcı seçmek gerekebilir.
+- **DX CLUSTER'dan:** 30 MHz'in altındaki bir spotun ayrıntısında **LISTEN**'a dokunun, sonra alıcıyı seçin; spotun frekansı ve modu hazır gelir. POTA spotunun sayfasında da aynı düğme vardır (sürüm 5.70).
+- **Hangi alıcı?** (sürüm 5.70) Spottan açılan liste size uzaklığa göre değil, o istasyonu duyması beklenen alıcılara göre dizilir. DX spotunda spotu veren istasyona yakın alıcılar önce gelir (o duymuştur); POTA'da o bantta ve günün o saatinde duyulabilecek uzaklıktakiler önce gelir. Uzaklıklar bu istasyona göredir; alıcının gürültüsü (SNR) ve doluluğu da hesaba katılır. **Kaba bir tahmindir:** ülke ortası konumlar kullanılır, o günkü yayılım bilinmez. Ses yoksa sıradaki alıcıyı deneyin.
+- **Kendi alıcınız** (sürüm 5.70): listede **ADD**'e dokunup adresi yazın: `ad:kapı`, kapı yazılmazsa 8073 (ör. `kiwi.example.org:8073` ya da evdeki `192.168.1.77`). En çok 4 alıcı; listenin başında dururlar, yedeğe girerler. **DEL** ikinci dokunuşla siler.
 - **Bağlantı gerekmedikçe açık kalmaz.** Alıcıların çoğunda 4 ya da 8 kişilik yer vardır. Sayfadan çıkınca ya da 30 dakika ekrana dokunulmayınca kapanır; alıcının kendi süre sınırı varsa sayfada yazar. Kopan bağlantı kendiliğinden yeniden kurulmaz.
 - Listede yalnızca doğrudan adresi olan ve uygulamalara yer ayıran alıcılar vardır. `*.proxy.kiwisdr.com` alıcıları gösterilmez: KiwiSDR'ın sahibi, izin vermediği uygulamaların adresini 24 saat engelliyor.
 - "the receiver is full": yer yok, başka bir alıcı seçin. "the receiver does not accept apps now": sahibi uygulamalara izin vermiyor. "needs a password": alıcı herkese açık değil.
 - Bağlandığınız alıcının sahibi IP adresinizi ve "HamDeck" adını görür; çağrı işaretiniz ve konumunuz gönderilmez.
 - DMR, telsiz dinleme (LISTEN), MORSE / DTMF / SSTV çözücüleri ile aynı anda çalışmaz; ses açıkken tuş sesi çıkmaz.
+- Satırdaki **SNR**, alıcının kısa dalgada ölçülen işaret / gürültü puanıdır; büyük olan daha iyi duyar.
+- **Mors okuma** (sürüm 5.71): CW'deyken **CW TEXT**'e (yani CW düğmesine yeniden) dokunun. Bant düğmelerinin yerinde çözülen yazı, altında hız (WPM) görünür; **CW BANDS** bant düğmelerini geri getirir. STEP'i 10 Hz yapıp istasyonu, sesi en net duyulan yere ayarlayın. İlk harfler yanlış olabilir; zayıf, dalgalanan ya da üst üste binen istasyonlar ve elle düzensiz verilen mors çözülemeyebilir. Tanınmayan harf `*` olur.
 - UPDATE saatte bir kez listeyi yeniden indirir (hata olursa 10 dakika sonra).
 
 <table><tr>
 <td align="center"><img src="img/manual/kiwi-list.png" width="240" alt="KIWISDR alıcı listesi"><br>Alıcı listesi (örnek adlar)</td>
 <td align="center"><img src="img/manual/kiwi-listen.png" width="240" alt="KIWISDR dinleme"><br>Dinleme</td>
+<td align="center"><img src="img/manual/kiwi-cw.png" width="240" alt="KIWISDR mors okuma"><br>Mors okuma</td>
+</tr></table>
+
+## 9a. WEB RADIO: internet radyosu
+
+HOME > HAM RADIO > **WEB RADIO** (Türkçe menüde **RADYO**, sürüm 5.69). İnternetten yayın yapan radyo istasyonlarını dinletir; WiFi gerekir.
+
+1. Sayfa favorilerinizle açılır; favori yoksa Türkiye'nin istasyonları iner (oy sırasıyla, en çok 100). **FAVORITES** ve **STATIONS** sekmeleri arasında geçilir, **<** ve **>** sayfa çevirir.
+2. Başka istasyon için **SEARCH**: ada dokunup yazın, ülke ve tür seçin, sonra **SEARCH**.
+3. Bir istasyona dokunun: birkaç saniye içinde çalar. Sayfada istasyonun adı, çalan parça (istasyon gönderiyorsa) ve ön belleğin doluluğu yazar.
+4. **FAVORITE** istasyonu favorilere ekler, yeniden dokununca çıkarır (en çok 24). **<** ve **>** listedeki önceki ve sonraki istasyona geçer. **STOP** durdurur, **PLAY** yeniden başlatır, **VOLUME** ses düzeyini değiştirir.
+
+- **Arkada çalar:** başka sayfaya geçince ya da ekran uyuyunca susmaz. HAM RADIO menüsünde WEB RADIO kutusu sarı yanar; dokununca çalma sayfası açılır, oradan durdurulur.
+- Uyarı sesi gelince radyo o an susar, sonra sürer. Radyo çalarken tuş sesi çıkmaz.
+- **Kendiliğinden durduğu yerler:** DMR dinleme, RADIO sayfaları, KIWISDR, SSTV, MORSE / DTMF çözücüleri, KEYER ve APRS RF. Hepsi aynı hoparlörü ya da mikrofonu kullanır. Oradan çıkınca kendiliğinden başlamaz.
+- Yayın kesilirse aralığı uzatarak beş kez yeniden bağlanır. Hiç bağlanamadığı istasyonu yeniden denemez.
+- MP3 ve AAC / AAC+ (sürüm 5.71) yayınları çalar; HLS, OGG ve Opus istasyonları listeye alınmaz. Ses 16 kHz mono'dur; düşük hızlı AAC+ yayınlarının en ince sesleri duyulmaz.
+- İstasyon listesi gönüllülerin tuttuğu [radio-browser.info](https://www.radio-browser.info)'dan gelir; bazı istasyonlar kapalı olabilir. Ülke ve tür listeleri önce projenin sitesindeki günlük kopyadan alınır, o yoksa doğrudan servisten; ada göre arama hep servise gider. Çalmaya başladığınız istasyon bu servise bir kez bildirilir (sıralama böyle yapılıyor). İstasyon, servis ve site IP adresinizi görür; çağrı işaretiniz ve konumunuz gönderilmez.
+- 128 kbit/s bir istasyon saatte yaklaşık 58 MB veri kullanır.
+
+<table><tr>
+<td align="center"><img src="img/manual/webradio-list.png" width="240" alt="İstasyon listesi"><br>İstasyonlar (örnek adlar)</td>
+<td align="center"><img src="img/manual/webradio-play.png" width="240" alt="Çalma sayfası"><br>Çalma sayfası</td>
+<td align="center"><img src="img/manual/webradio-search.png" width="240" alt="İstasyon arama"><br>SEARCH</td>
 </tr></table>
 
 ## 9b. POTA

@@ -144,11 +144,13 @@ static void drawTheme() {
   lcd.drawString(tr("RADAR / APRS / SAT / MESH switch the mode: its connection opens,"), 240, 348);
   lcd.drawString(tr("the previous mode's closes (unless its BACKGROUND setting is on)"), 240, 362);
   lcd.drawString(tr("pictures (SSTV) keep their own colours"), 240, 380);
-  uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, tr("BACK"), false);
+  uiButton(XSET_BACK_X, SET_BACK_Y, XSET_BTN_W, SET_BACK_H, tr("BACK"), false);
+  uiButton(XSET_THEME_X, SET_BACK_Y, XSET_BTN_W, SET_BACK_H, tr("LOOK"), false);      // biçim, köşe, yazı tipi (05_arayuz.ino)
 }
 
 static void themeTap(int x, int y) {
-  if (inRect(x, y, SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H)) { showScreen(SCR_SCREEN_LED); return; }
+  if (inRect(x, y, XSET_BACK_X, SET_BACK_Y, XSET_BTN_W, SET_BACK_H)) { showScreen(SCR_SCREEN_LED); return; }
+  if (inRect(x, y, XSET_THEME_X, SET_BACK_Y, XSET_BTN_W, SET_BACK_H)) { lookOpen(SCR_THEME); return; }
   bool changed = false;
   if (inRect(x, y, SET_X, SET_Y0, SET_W, SET_H)) { themeSel = (uint8_t)((themeSel + 1) % THEME_COUNT); changed = true; }
   else if (inRect(x, y, SET_X, SET_Y0 + SET_DY, SET_W, SET_H)) { cycIdx = (uint8_t)((cycIdx + 1) % 4); cycPos = -1; changed = true; }
@@ -159,4 +161,14 @@ static void themeTap(int x, int y) {
   themeSave();
   themeApply(themeEffective(), false);
   drawTheme();
+}
+
+// GÖRÜNÜM sayfası için (05_arayuz.ino bu dosyadan önce birleşir, themeSel'i göremez)
+static const char* themeName() {
+  return THEME_NAME[themeSel];
+}
+static void themeNext() {
+  themeSel = (uint8_t)((themeSel + 1) % THEME_COUNT);
+  themeSave();
+  themeApply(themeEffective(), false);
 }

@@ -62,7 +62,7 @@ static void tipText(uint32_t unix, char* out, size_t n, bool& reminder) {
     reminder = true;
     return;
   }
-  snprintf(out, n, "%.75s", TIPS[(unix / 3600UL) % (uint32_t)TIP_N]);
+  snprintf(out, n, "%s", tr(TIPS[(unix / 3600UL) % (uint32_t)TIP_N]));
 }
 
 static void tipDrawClock() {

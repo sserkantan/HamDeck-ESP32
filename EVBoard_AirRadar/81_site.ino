@@ -20,7 +20,6 @@
 // uçar, cevap ortak tampona (tileBuf) iner, çözülen kayıtlar PSRAM'de bekler, ana döngü alınca bırakılır.
 // =====================================================================================================
 
-static const char SITE_API[] = "https://hamdeck.serkantan.com.tr/hdapi/api.php";
 enum { SQ_NONE = 0, SQ_NEAR, SQ_TRACK, SQ_HEARD };
 const int      SITE_NEAR_MAX = 100, SITE_TRK_MAX = 300, SITE_HEARD_ROWS = 6, SITE_NAMES = 3;
 const uint32_t SITE_NEAR_WAIT_MS = 15000;                 // APRS-IS bağlanamıyorsa haritayı bu kadar sonra yine de iste
@@ -200,19 +199,20 @@ static void siteRunHeard(size_t len, const char* me) {
 }
 
 static void siteRun() {
-  char url[200], name[32];
+  char url[256], name[32], api[128];
+  siteUrl(api, sizeof(api), "api.php");                   // (adres: ACCOUNTS > SITE)
   size_t len = 0;
   sitePendN = 0;
   sitePendCode = -1;
   if (WiFi.status() != WL_CONNECTED || tileBuf == nullptr) { siteReady = true; return; }
   const uint32_t t0 = millis();
   if (siteKind == SQ_NEAR) {
-    snprintf(url, sizeof(url), "%s?q=yakin&lat=%.2f&lon=%.2f&km=%d&yas=%d&max=%d", SITE_API, siteReqLat, siteReqLon, siteReqKm, siteReqAgeS, SITE_NEAR_MAX);
+    snprintf(url, sizeof(url), "%s?q=yakin&lat=%.2f&lon=%.2f&km=%d&yas=%d&max=%d", api, siteReqLat, siteReqLon, siteReqKm, siteReqAgeS, SITE_NEAR_MAX);
     sitePendCode = siteGet(url, len);
     if (sitePendCode == HTTP_CODE_OK) siteRunNear(len);
   } else if (siteKind == SQ_TRACK) {
     siteEncode(siteReqName[0], name, sizeof(name));
-    snprintf(url, sizeof(url), "%s?q=iz&ad=%s&saat=24", SITE_API, name);
+    snprintf(url, sizeof(url), "%s?q=iz&ad=%s&saat=24", api, name);
     sitePendCode = siteGet(url, len);
     if (sitePendCode == 400) sitePendCode = HTTP_CODE_OK; // sitenin kabul etmediği nesne adı: izi yok
     else if (sitePendCode == HTTP_CODE_OK) siteRunTrack(len);
@@ -223,7 +223,7 @@ static void siteRun() {
       memset(sitePendHr, 0, sizeof(SiteHeard));
       for (int k = 0; k < siteReqNames; k++) {
         siteEncode(siteReqName[k], name, sizeof(name));
-        snprintf(url, sizeof(url), "%s?q=duyan&ad=%s&saat=168", SITE_API, name);
+        snprintf(url, sizeof(url), "%s?q=duyan&ad=%s&saat=168", api, name);
         sitePendCode = siteGet(url, len);
         if (sitePendCode == HTTP_CODE_OK) siteRunHeard(len, siteReqName[k]);
         if (sitePendCode != HTTP_CODE_OK) break;
@@ -377,7 +377,7 @@ static int siteDrawHeard() {
       axFmtAge(h.unix, a, sizeof(a));
       lcd.setTextColor(h.direct ? (uint16_t)TFT_WHITE : green, TFT_BLACK);
       snprintf(buf, sizeof(buf), "%-9s  %s  %7s  %5lux  %6s  %s", h.gate, h.direct ? tr("direct   ") : tr("via relay"), d, (unsigned long)h.n, a, h.me);
-      lcd.drawString(buf, 20, 86 + r * 15);
+      lcd.drawTablo(buf, 20, 86 + r * 15);
     }
   }
   lcd.drawFastHLine(15, 180, 450, greenDark);

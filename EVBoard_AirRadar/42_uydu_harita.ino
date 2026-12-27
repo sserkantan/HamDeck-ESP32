@@ -211,7 +211,7 @@ static void drawSatMapBody() {
   lcd.drawString(buf, 240, 276);
   lcd.setTextSize(1);
   lcd.setTextColor(green, TFT_BLACK);
-  snprintf(buf, sizeof(buf), "height %d km, footprint radius %d km (yellow line: where it is in view)", (int)lround(k.altKm), (int)lround(fpKm));
+  snprintf(buf, sizeof(buf), tr("height %d km, footprint radius %d km (yellow line: where it is in view)"), (int)lround(k.altKm), (int)lround(fpKm));
   lcd.drawString(buf, 240, 298);
 
   lcd.setTextSize(2);
@@ -226,7 +226,7 @@ static void drawSatMapBody() {
   const float dKm = distanceKm(homeLat, homeLon, satDxLat, satDxLon);
   lcd.setTextColor(dxUp ? (uint16_t)TFT_CYAN : (uint16_t)TFT_WHITE, TFT_BLACK);
   if (dxUp) snprintf(buf, sizeof(buf), "DX %s %d km  EL %d", satDxGrid, (int)lroundf(dKm), (int)lround(kd.elDeg));
-  else      snprintf(buf, sizeof(buf), "DX %s %d km  no view", satDxGrid, (int)lroundf(dKm));
+  else      snprintf(buf, sizeof(buf), tr("DX %s %d km  no view"), satDxGrid, (int)lroundf(dKm));
   lcd.drawString(buf, 240, 316);
   if (satMutTooFar) {
     lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
@@ -243,7 +243,7 @@ static void drawSatMapBody() {
       lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
       satMapClock(a, sizeof(a), satMutSelA, true);
       satMapClock(b, sizeof(b), satMutSelB, true);
-      snprintf(buf, sizeof(buf), "BOTH %s-%s %lu:%02lu", a, b, (unsigned long)((satMutSelB - satMutSelA) / 60), (unsigned long)((satMutSelB - satMutSelA) % 60));
+      snprintf(buf, sizeof(buf), tr("BOTH %s-%s %lu:%02lu"), a, b, (unsigned long)((satMutSelB - satMutSelA) / 60), (unsigned long)((satMutSelB - satMutSelA) % 60));
     } else {
       lcd.setTextColor(TFT_WHITE, TFT_BLACK);
       snprintf(buf, sizeof(buf), tr("NO COMMON TIME IN THIS PASS"));
@@ -255,7 +255,7 @@ static void drawSatMapBody() {
     lcd.setTextSize(1);
     lcd.setTextColor(green, TFT_BLACK);
     satMapClock(a, sizeof(a), satMutSelElUnix, false);
-    snprintf(buf, sizeof(buf), "the other station sees it up to %d deg high (at %s)", (int)lroundf(satMutSelEl), a);
+    snprintf(buf, sizeof(buf), tr("the other station sees it up to %d deg high (at %s)"), (int)lroundf(satMutSelEl), a);
     lcd.drawString(buf, 240, y + 2);
   } else if (satMutNextIdx >= 0) {
     const time_t ta = (time_t)satMutNextA;
@@ -264,7 +264,7 @@ static void drawSatMapBody() {
     satMapClock(a, sizeof(a), satMutNextA, false);
     satMapClock(b, sizeof(b), satMutNextB, false);
     lcd.setTextColor(greenBright, TFT_BLACK);
-    snprintf(buf, sizeof(buf), "NEXT %02d.%02d %s-%s %lu:%02lu >", tmv.tm_mday, tmv.tm_mon + 1, a, b, (unsigned long)((satMutNextB - satMutNextA) / 60), (unsigned long)((satMutNextB - satMutNextA) % 60));
+    snprintf(buf, sizeof(buf), tr("NEXT %02d.%02d %s-%s %lu:%02lu >"), tmv.tm_mday, tmv.tm_mon + 1, a, b, (unsigned long)((satMutNextB - satMutNextA) / 60), (unsigned long)((satMutNextB - satMutNextA) % 60));
     lcd.drawString(buf, 240, y);
   } else {
     lcd.setTextSize(1);

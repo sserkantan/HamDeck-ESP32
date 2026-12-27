@@ -9,7 +9,7 @@
   <sub><a href="https://www.e-komponent.com/esp32-s3-lcd-ev-board">Türkiye'de satış: e-komponent</a></sub>
 </p>
 
-**v5.68.0** · [English](README.en.md) · [Kullanım kılavuzu](docs/KULLANIM.md) · [Sürüm geçmişi](CHANGELOG.md) · [İndir](https://github.com/sserkantan/HamDeck-ESP32/releases)
+**v5.78.0** · [English](README.en.md) · [Kullanım kılavuzu](docs/KULLANIM.md) · [Sürüm geçmişi](CHANGELOG.md) · [İndir](https://github.com/sserkantan/HamDeck-ESP32/releases)
 
 **▶ [Kart olmadan tarayıcıda deneyin](https://hamdeck.serkantan.com.tr/)** (örnek verilerle, sessiz çalışır)
 
@@ -43,7 +43,7 @@ Görüntüler bilgisayardaki simülasyondan, örnek verilerle alındı. [Bütün
 - **Uydular:** 48 saatlik geçiş listesi, gökyüzündeki yol, Doppler'e göre frekans, geçiş uyarısı
 - **MESH:** Meshtastic ağını MQTT üzerinden izleme ve mesajlaşma, ek donanım olmadan
 - **HAM RADIO:** röleler, bant planı, yayılım, DX Cluster, POTA, görüşme defteri, SSTV, Mors, DTMF, hafızalı keyer
-- **HF dinleme:** dünyadaki açık KiwiSDR alıcılarından internet üzerinden
+- **HF dinleme ve internet radyosu:** dünyadaki açık KiwiSDR alıcıları, ülke ve türe göre radyo istasyonları
 - **Telsiz:** yardımcı karta (ESP32-C6) bağlı el telsiziyle ekrandan konuşma ve gelen konuşmaların kaydı
 - **Kullanım kolaylığı:** Türkçe ya da İngilizce arayüz, web paneli, tarayıcıdan yazılım güncelleme, GPS desteği
 

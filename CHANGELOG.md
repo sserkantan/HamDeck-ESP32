@@ -2,6 +2,126 @@
 
 Yeni sürümler üstte. Sürüm numarası cihazda HOME ekranının altında (ve HOME > SETTINGS > SYS INFO sayfasında) yazar.
 
+## 5.78.0
+Yeni görünüm, görünüm ayarları ve üst kenardan çekilen hızlı ayar paneli. C6 yazılımı değişmedi (0.7.0).
+- **Bütün sayfalar yeni görünümde:** yumuşak kenarlı yazı, dolgulu kutu ve düğmeler, ON / OFF anahtarları. Sayfaların düzeni, düğmelerin yeri ve menüler aynı.
+- **LOOK sayfası (SETTINGS > DISPLAY > THEME & CYCLE > LOOK):** biçim (FILLED / OUTLINE), köşe (ROUND / SQUARE), yazı tipi (MODERN / MONO / CLASSIC) ve renk teması seçilir, altta örneği görünür. OUTLINE ile CLASSIC birlikte eski görünüme döner. Seçim saklanır.
+- **Hızlı ayar paneli:** ekranın en üst kenarından aşağı çekince açılır; sayfadan çıkmadan ses düzeyi değişir. MUTE, saat, Wi-Fi gücü, SOUND, LOOK, SCREEN OFF ve HOME düğmeleri de oradadır. Yukarı çekince, altına dokununca ya da 15 saniye dokunulmayınca kapanır. Klavyede, telsize ya da SSTV gönderirken ve Wi-Fi kurulumunda açılmaz.
+- **KIWISDR:** S ölçeği yazıldı, çalınan frekansın bandı dolu düğmeyle gösteriliyor.
+- Görünüm tek yerden değişir: `src/arayuz/arayuz.h` ve `05_arayuz.ino`.
+- Radar ekranının yazıları eski yazı tipinde kaldı (radar 16 renkli ayrı bir tuvale çizilir); radar üstünde panel açıkken radar durur, kapanınca sürer.
+- Üst kenardaki (ilk 26 piksel) dokunuş artık parmak kalkınca işlenir.
+- Yazı tipleri: Inter (SIL OFL 1.1) ve DejaVu Sans Mono; flaşta yaklaşık 170 kB.
+- Simülasyon: 5.77.0 ile birlikte 2854 denetim geçti (48'i yeni).
+- Gerçek derleme: burada derlenmedi; Actions'ta denetlenecek.
+- **Kartta denenmedi.**
+
+## 5.77.0
+İkinci deprem kaynağı ve tahminden hava uyarısı. C6 yazılımı değişmedi (0.7.0).
+- **QUAKES > AFAD / KANDILLI (sağ üstte):** deprem listesi istenirse Boğaziçi Üniversitesi Kandilli Rasathanesi'nden gelir. İlk hâli AFAD.
+- **WEATHER > WARN (OFF / SOUND / SILENT; kapalı gelir):** önümüzdeki 24 saatin tahmininde kuvvetli rüzgâr (hamle 60 km/h), yoğun yağış (saatte 10 ya da günde 30 mm) ya da don varsa sayfada ve HOME'un alt satırında yazar. Resmî uyarı değildir, ölçütler bu projenindir.
+- WEATHER sayfasındaki STORM ALERT düğmesinin adı STORM oldu.
+- Simülasyon: 2806 denetim geçti (25'i yeni).
+- Kandilli sayfası geliştirme ortamından açılamadı: biçimi arama sonuçlarındaki kopyadan bilindi, gerçek sayfayla denenmedi.
+- Gerçek derleme: Actions'ta denetlenecek.
+- **Kartta denenmedi.**
+
+## 5.76.0
+SSTV alıcısında otomatik eğim düzeltme. C6 yazılımı değişmedi (0.7.0).
+- **AUTO SLANT (HAM RADIO > TOOLS > SSTV, sağ altta; açık gelir):** resim bitince bütün satırların eşzamanından tek bir zaman eğrisi çıkarılır ve resim yeniden çizilir. Saat farkından gelen eğim, uydu geçişindeki Doppler kıvrımı ve gürültüde titreyen satırlar düzelir. Galeriye düzeltilmiş resim girer; düğmede ölçülen fark (ppm) yazar.
+- Ses arada kesildiyse ya da eşzaman çok zayıfsa resme dokunulmaz (`NO FIX`).
+- Resim süresince PSRAM'de en çok 2,2 MB geçici yer kullanılır, resim bitince bırakılır; yer yoksa alıcı eskisi gibi çalışır.
+- Simülasyon: 2781 denetim geçti (10'u yeni). 10 modun hepsi saat farkı, ISS benzeri Doppler ve gürültü eklenmiş yapay sinyalle ayrıca denendi.
+- Gerçek derleme: Actions'ta denetlenecek.
+- **Kartta denenmedi.**
+
+## 5.75.0
+Sitedeki cihaz hesabıyla sürüm haberi, ayar yedeği ve radyo favorileri. Haber kapalı gelir, ötekiler yalnızca düğmeyle çalışır. C6 yazılımı değişmedi (0.7.0). Sitede hdapi 0.7 gerekir.
+- **SETTINGS > ACCOUNTS > SITE > MORE (yeni sayfa).**
+- **NEW VERSION NOTICE:** açıkken cihaz günde bir sorar; daha yeni sürüm varsa HOME'un alt satırında yazar. Kurulum elle yapılır.
+- **SEND SETTINGS BACKUP / RESTORE SETTINGS:** web panelindeki yedekle aynı içerik siteye gider ve geri alınır. Parolalar yedekte yoktur; konum, çağrı işareti ve Wi-Fi adları vardır.
+- **SEND / GET RADIO FAVORITES:** favoriler sitede sıralanır, elle eklenen istasyonlar listeye katılır ve cihaza geri alınır.
+- Yanıtlar da imzalıdır: imza tutmazsa ayar ya da liste kullanılmaz. Site cihazda kendiliğinden bir şey değiştiremez.
+- **SEND LOGS** gönderilerine boş bellek, Wi-Fi gücü ve çalışma süresi eklendi; yönetim sayfası bunları gösterir.
+- Sitede elle eklenen istasyonlar çalınınca radio-browser.info'ya bildirilmez.
+- Simülasyon: 2771 denetim geçti (28'i yeni). Site testi (yerel PHP): 153 geçti.
+- Gerçek derleme: Actions'ta derlendi (SUB2 ve SUB3).
+- **Kartta denenmedi.**
+
+## 5.74.0
+Cihazın günlüğü projenin sitesine gönderilebilir, röle listesi siteden alınabilir. İkisi de kapalı gelir. C6 yazılımı değişmedi (0.7.0).
+- **SETTINGS > ACCOUNTS > SITE (yeni sayfa):** sitenin adresi, cihazın sitedeki kullanıcı adı ve parolası, SEND LOGS ve REPEATER LIST. TEST düğmesi hesabı dener ve sonucu yazar. SITE DATA ve hazır radyo listeleri de aynı adresi kullanır.
+- **SEND LOGS (OFF / ERRORS / ALL):** seri konsola yazılan satırlar 5 dakikada bir, hata satırları bir dakika içinde siteye gider. Cihaz çökerse çökmeden önceki son satırlar yeniden açılınca gönderilir. Site cevap vermezse aralık uzar; radar ve APRS beklemez.
+- **Gönderilmeyenler:** Wi-Fi adları, mesaj metinleri, parolalar, GPS cümleleri, dokunma yerleri ve planör (OGN) verisi satırlardan çıkarılır; konumlar bir ondalığa (yaklaşık 10 km) kesilir.
+- **Parola ağdan geçmez:** her gönderi parolayla imzalanır.
+- **REPEATER LIST (GITHUB / SITE):** SITE seçiliyken liste siteden gelir, site cevap vermezse GitHub'dan alınır. Web panelinden yüklenen özel liste önceliğini korur.
+- Simülasyon: 2743 denetim geçti (56'sı yeni). İmza, sitedeki PHP kodunun hesabıyla karşılaştırıldı.
+- Gerçek derleme: burada derlenmedi; Actions'ta denetlenecek.
+- **Kartta denenmedi.**
+
+## 5.73.1
+WEB RADIO'da istasyon listesi indirilirken bildirilen sıfırlanma için. C6 yazılımı değişmedi (0.7.0).
+- **Liste parça parça işlenir:** 150 istasyonun cevabı (yaklaşık 175 kB) önce bütün olarak indirilip tek seferde çözülüyordu ve bu sırada işlemci çekirdeği hiç bırakılmıyordu; 5 saniyeyi bulursa kartın bekçisi yeniden başlatır. Artık istasyonlar inerken tek tek çözülür, her parçada çekirdek bırakılır.
+- **Hazır liste:** ülke ve tür listeleri önce projenin sitesinden, günde bir hazırlanan küçük dosyadan alınır (Türkiye listesi 173 kB yerine 21 kB). Dosya yoksa, bir haftadan eskiyse ya da site cevap vermezse eskisi gibi radio-browser.info'ya sorulur; ada göre arama hep oraya gider.
+- **Seri günlük:** kart çökme ya da bekçi yüzünden yeniden başladıysa açılışta `Son cokme kaydi` satırı hangi görevde ve nerede durduğunu yazar. `Radyo listesi` satırında boyut, süre, iç bellek ve yığın payı var.
+- Sıfırlanmanın nedeni günlükle doğrulanmadı: gelen günlükte sıfırlanma anı yoktu.
+- Simülasyon: 2687 denetim geçti (10'u yeni).
+- Gerçek derleme: Actions'ta derlendi (SUB2 ve SUB3).
+- **Kartta denendi (kullanıcı, 2026-12-27): sorun çözüldü.**
+
+## 5.73.0
+Arayüz dili tamamlandı (İngilizce / Türkçe). C6 yazılımı değişmedi (0.7.0).
+- **Cihaz ekranı:** çevrilmemiş ayrıntı satırları, tablo başlıkları, durum ve hata yazıları Türkçe (tablo 1593 satırdan 2377 satıra çıktı). Ülke ve DXCC adları, çağrı işaretleri, birimler, servis adları ve ağdan gelen metinler olduğu gibi kalır.
+- **Web paneli:** cihazın dilini izler; Türkçe seçiliyse başlıklar, açıklamalar, düğmeler, onay soruları ve hata iletileri Türkçedir.
+- **Web paneli, telefonda:** arkadaş uyarısının sekiz kutusu dar ekranda artık taşmıyor, alt satıra geçiyor.
+- **Türkçe Q klavye:** arayüz Türkçeyken MESH mesajında ve internet radyosu istasyonu aramasında açılır (ğ ü ş ı i ö ç). Çağrı işareti, APRS mesajı, konum adı ve parola alanları İngilizce klavyeyle kalır.
+- **800x480 ekran (SUB3):** yan paneldeki yazıların iki dilde de sığdığı simülatörde ölçüldü.
+- Simülasyon: 2677 denetim geçti (18'i yeni). Panel ayrıca tarayıcıda örnek veriyle denendi.
+- Gerçek derleme: burada derlenmedi; Actions'ta denetlenecek.
+- **Kartta denenmedi.**
+
+## 5.72.0
+Menü düzeninden kalanlar. C6 yazılımı değişmedi (0.7.0).
+- **Mod menüleri:** RADAR, APRS, DMR, SATELLITES ve MESH menülerinde HOME ve SETTINGS artık kutu değil, BACK'in yanında alt düğme. Kutular yalnızca o modun sayfaları.
+- **GLIDERS ve BALLOONS ayrıldı:** RADAR MENU'de iki ayrı kutu ve sayfa. Her listede en çok 12 satır görünür (önceden 5); alttaki düğme öteki listeye geçirir.
+- Simülasyon: 2659 denetim geçti (5'i yeni).
+- Gerçek derleme: burada derlenmedi; Actions'ta denetlenecek.
+- **Kartta denenmedi.**
+
+## 5.71.0
+İnternet radyosunda AAC, KiwiSDR'da mors okuma. C6 yazılımı değişmedi (0.7.0).
+- **WEB RADIO, AAC ve AAC+:** MP3'ün yanında bu yayınlar da çalar ve listeye girer; biçim yayının kendisinden tanınır. HLS, OGG ve Opus yine yok. Hoparlör yolu 16 kHz mono olduğu için AAC+'ın üst bandı çözülmez (işlemci ve bellek yarıdan aza iner).
+- **KIWISDR, mors okuma:** CW'deyken CW'ye yeniden dokununca bant düğmelerinin yerinde çözülen yazı, durum satırında hız görünür. TOOLS > MORSE DECODER'daki çözücü kullanılır; mikrofon gerekmez.
+- Yeni parça: OpenCORE aacdec (Android 2.3.7 kaynağından, Apache-2.0), yalnızca AAC-LC çekirdeği. Bozuk yayınlarla yapılan denemede bulunan bellek hataları düzeltildi (değişen yerlerde `HamDeck` notu var).
+- Simülasyon: 2654 denetim geçti (20'si yeni). AAC çözücü ayrıca bilgisayarda FFmpeg'in çıktısıyla karşılaştırıldı ve bozulmuş yayınlarla, bellek denetimi açıkken denendi.
+- Gerçek derleme: burada derlenmedi; Actions'ta denetlenecek.
+- **Kartta denenmedi.**
+
+## 5.70.0
+Yarım kalan özelliklerin ilk parçası: KiwiSDR, telsiz kayıtları ve yedek. C6 yazılımı değişmedi (0.7.0).
+- **POTA'dan dinleme:** 30 MHz'in altındaki POTA spotunun sayfasında LISTEN düğmesi; frekans ve mod hazır gelir.
+- **Alıcı önerisi:** DX CLUSTER ya da POTA spotundan açılan KIWISDR listesi, istasyonu duyması beklenen alıcıları üste dizer. DX spotunda spotu veren istasyona yakın alıcılar, POTA'da o bant ve saatte tek sıçramada duyulabilecek uzaklıktakiler önce gelir; alıcının SNR'ı ve doluluğu da hesaba katılır. Kaba bir tahmindir, alıcıyı siz seçersiniz. Menüden açılınca liste yine size uzaklığa göredir.
+- **Kendi alıcınız:** listede ADD ile en çok 4 KiwiSDR adresi eklenir (`ad:kapı`); listenin başında durur, DEL iki dokunuşla siler.
+- Listede alıcının SNR değeri de yazar.
+- **Telsiz kayıtları web panelinde:** RADIO RECORDINGS bölümünde günlük görünür; sesi duran son 10 konuşma tarayıcıda dinlenir (PLAY) ya da WAV olarak indirilir.
+- **Yedek:** keyer'in CW metinleri ve hızı ile kendi KiwiSDR alıcılarınız DOWNLOAD BACKUP dosyasına girer. Keyer ses kayıtları yedeğe girmez.
+- Simülasyon: 2634 denetim geçti (48'i yeni). Web panelindeki dinleme ayrıca masaüstü tarayıcısında (Chromium) denendi.
+- Gerçek derleme: burada derlenmedi; Actions'ta denetlenecek.
+- **Kartta denenmedi.**
+
+## 5.69.0
+İnternet radyosu. C6 yazılımı değişmedi (0.7.0).
+- **HAM RADIO > WEB RADIO (RADYO):** istasyonlar ülke, tür ve ada göre aranır (radio-browser.info); dokununca çalar. İstasyonun adı, çalan parça ve ön belleğin doluluğu yazar.
+- **Favoriler:** en çok 24 istasyon cihazda saklanır.
+- **Arkada çalar:** başka sayfaya geçince susmaz; menüde kutusu sarı yanar. Uyarı sesinde kısa süre susar. DMR dinleme, telsiz sayfaları, KIWISDR, SSTV ve mikrofon kullanan sayfalar açılınca durur.
+- Yayın kesilince kendiliğinden yeniden bağlanır (en çok beş kez).
+- Yalnızca MP3 yayınları (HTTP ve HTTPS). AAC ve HLS sonraki işlere kaldı. Ses 16 kHz mono.
+- MP3 çözücü: micro-mp3 0.6.2 (Apache-2.0), `src/micro_mp3/`.
+- HAM RADIO menüsü sekiz kutu oldu.
+- Simülasyon: 2588 denetim geçti (71'i yeni), iki koşu birebir aynı. İstasyon listesi radio-browser sunucusunun gerçek cevabıyla da denendi; gerçek bir istasyonun akışıyla denenmedi.
+- Gerçek derleme: burada derlenmedi; Actions'ta denetlenecek.
+- **Kartta denenmedi.**
+
 ## 5.68.0
 Telsiz sayfasına hafızalı keyer, hoparlör eşiği ve kanal listesi. C6 yazılımı 0.7.0: yükledikten sonra SETTINGS > C6 BOARD > UPDATE C6 gerekir.
 - **RADIO > KEYER:** beş CW metni ve beş ses kaydı doğrudan telsize gider, PTT'ye cihaz basar. Tek dokunuş gönderir, ikinci dokunuş durdurur, ileti bitince PTT bırakılır. En çok 30 saniye; sığmayan ileti hiç gönderilmez, süresi yazar. Bas-konuşta 10 saniye sınırı sürer.

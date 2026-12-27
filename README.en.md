@@ -9,7 +9,7 @@ A multi-mode ham radio and aviation display for the [ESP32-S3-LCD-EV-Board](http
   <sub><a href="https://www.e-komponent.com/esp32-s3-lcd-ev-board">Available in Turkey: e-komponent</a></sub>
 </p>
 
-**v5.68.0** · [Türkçe](README.md) · [User manual](docs/MANUAL.md) · [Changelog](CHANGELOG.md) · [Download](https://github.com/sserkantan/HamDeck-ESP32/releases)
+**v5.78.0** · [Türkçe](README.md) · [User manual](docs/MANUAL.md) · [Changelog](CHANGELOG.md) · [Download](https://github.com/sserkantan/HamDeck-ESP32/releases)
 
 **▶ [Try it in your browser, no board needed](https://hamdeck.serkantan.com.tr/)** (sample data, no sound; the EN button switches it to English)
 
@@ -43,7 +43,7 @@ The pictures come from a PC simulation with sample data. [All screenshots](docs/
 - **Satellites:** 48-hour pass list, track across the sky, Doppler-corrected frequencies, pass alarm
 - **MESH:** follow a Meshtastic network over MQTT and send messages, without extra hardware
 - **HAM RADIO:** repeaters, band plan, propagation, DX Cluster, POTA, logbook, SSTV, Morse, DTMF, memory keyer
-- **HF listening:** over the internet through public KiwiSDR receivers around the world
+- **HF listening and internet radio:** public KiwiSDR receivers around the world, radio stations by country and genre
 - **Radio:** talk from the screen through a handheld radio wired to a companion board (ESP32-C6), and record what it receives
 - **Ease of use:** English or Turkish interface, web panel, firmware updates from a browser, GPS support
 

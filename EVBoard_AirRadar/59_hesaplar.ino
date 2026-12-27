@@ -2,14 +2,14 @@
 // 59_hesaplar.ino - ACCOUNTS sayfası (SETTINGS > ACCOUNTS; 5.56)
 //
 // Giriş bilgisi isteyen her şey tek sayfada: çağrı işareti (APRS-IS girişi ondan hesaplanır), Wi-Fi, DMR hesabı,
-// MESH MQTT hesabı, DX CLUSTER sunucusu. Her satır durumunu gösterir (ayarlı mı, bağlı mı) ve dokununca o hesabın
+// MESH MQTT hesabı, DX CLUSTER sunucusu, projenin sitesi (5.74). Her satır durumunu gösterir (ayarlı mı, bağlı mı) ve dokununca o hesabın
 // KENDİ sayfasını açar; o sayfanın BACK düğmesi buraya döner (accReturn). Burada hiçbir parola gösterilmez ya da
 // saklanmaz: sayfa yalnızca bir yol göstericidir. Neden: ayarlar silindiğinde (yeniden kurulum, RESET) nerelere
 // yeniden giriş yapılacağını hatırlamak gerekmesin.
 //
 // Bu dosya ana dosyadan sonra geldiği için ana dosya buradaki DEĞİŞKENLERİ göremez; işlevleri çağırır.
 
-enum { ACR_CALL = 0, ACR_WIFI, ACR_DMR, ACR_MESH, ACR_DXC, ACR_ROWS };
+enum { ACR_CALL = 0, ACR_WIFI, ACR_DMR, ACR_MESH, ACR_DXC, ACR_SITE, ACR_ROWS };
 static bool     accFrom = false;                        // hesap sayfalarından birine buradan gidildi: BACK buraya döner
 static uint32_t accDrawMs = 0;
 
@@ -18,7 +18,7 @@ static int accRowState(int row, char* out, size_t n) {
   switch (row) {
     case ACR_CALL:
       if (!cfgCall[0]) { snprintf(out, n, tr("not set >")); return 0; }
-      if (aprsState == APRS_ONLINE && aprsVerified) { snprintf(out, n, "%s  APRS-IS ok >", cfgCall); return 2; }
+      if (aprsState == APRS_ONLINE && aprsVerified) { snprintf(out, n, tr("%s  APRS-IS ok >"), cfgCall); return 2; }
       snprintf(out, n, "%s >", cfgCall);
       return 1;
     case ACR_WIFI:
@@ -38,6 +38,7 @@ static int accRowState(int row, char* out, size_t n) {
       if (meshState == MESH_ONLINE) { snprintf(out, n, tr("%.14s  connected >"), meshUser); return 2; }
       snprintf(out, n, "%.20s >", meshUser);
       return 1;
+    case ACR_SITE: return slgRowState(out, n);            // projenin sitesi, günlük gönderme (5.74)
     default:
       if (dxcState == DXC_ONLINE) { snprintf(out, n, "%.20s  on >", dxcHost); return 2; }
       snprintf(out, n, "%.26s >", dxcHost);
@@ -63,19 +64,10 @@ static bool accTileHint(char* out, size_t n) {
 }
 
 static void drawAccountsRow(int row) {
-  static const char* const NAME[ACR_ROWS] = {"CALLSIGN", "WIFI", "DMR", "MESH", "DX CLUSTER"};
+  static const char* const NAME[ACR_ROWS] = {"CALLSIGN", "WIFI", "DMR", "MESH", "DX CLUSTER", "SITE"};
   char v[40];
   const int st = accRowState(row, v, sizeof(v));
-  const int y = SET_Y0 + row * SET_DY;
-  lcd.fillRect(SET_X, y, SET_W, SET_H, TFT_BLACK);
-  lcd.drawRect(SET_X, y, SET_W, SET_H, greenDim);
-  lcd.setTextSize(2);
-  lcd.setTextDatum(middle_left);
-  lcd.setTextColor(greenBright, TFT_BLACK);
-  lcd.drawString(tr(NAME[row]), SET_X + 12, y + SET_H / 2);
-  lcd.setTextDatum(middle_right);
-  lcd.setTextColor(st == 0 ? (uint16_t)TFT_YELLOW : st == 2 ? greenBright : green, TFT_BLACK);
-  lcd.drawString(v, SET_X + SET_W - 12, y + SET_H / 2);
+  uiSatir(SET_X, SET_Y0 + row * SET_DY, SET_W, SET_H, tr(NAME[row]), v, st == 0 ? (uint16_t)TFT_YELLOW : st == 2 ? greenBright : green);
 }
 
 static void drawAccounts() {
@@ -83,9 +75,8 @@ static void drawAccounts() {
   accDrawMs = millis();
   uiTitle(tr("ACCOUNTS"));
   for (int i = 0; i < ACR_ROWS; i++) drawAccountsRow(i);
-  uiCenterText(tr("Tap a row to open its own page."), 312, green);
-  uiCenterText(tr("Passwords are not in the web backup:"), 342, greenDim);
-  uiCenterText(tr("enter them again after a reset."), 364, greenDim);
+  uiCenterText(tr("Passwords are not in the web backup:"), 360, greenDim);
+  uiCenterText(tr("enter them again after a reset."), 381, greenDim);
   uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, tr("BACK"), false);
 }
 
@@ -108,6 +99,7 @@ static void accountsTap(int x, int y) {
       openKeyboard(KB_CALLSIGN, "YOUR CALLSIGN", now, "", 9, 1);
       return;
     }
+    if (row == ACR_SITE) { showScreen(SCR_SITE); return; }
     accFrom = true;
     if (row == ACR_WIFI) enterWifiSetup(false);
     else if (row == ACR_DMR) showScreen(SCR_DMR_ACCOUNT);

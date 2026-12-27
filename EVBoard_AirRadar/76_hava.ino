@@ -22,7 +22,7 @@ const int FC_H_N = 48;                                    // saklanan saatlik ta
 const int FC_D_N = 4;                                     // günlük tahmin
 const uint32_t FC_PAGE_S = 1800, FC_RETRY_S = 600, FC_STALE_S = 10800;
 enum { FCA_OFF = 0, FCA_SOUND, FCA_SILENT };
-const int FC_ALERT_X = 170, FC_ALERT_W = 290;
+const int FC_ALERT_X = 170, FC_ALERT_W = 140;           // sağında WARN düğmesi (76_hava_uyari.ino)
 const int FC_CLOCK_Y = 395, FC_CLOCK_H = 12;              // STATION CLOCK'taki hava satırı (dokununca sayfa)
 
 // İndirme görevinin yazdıkları (fcReady ile ana döngüye geçer)
@@ -66,6 +66,7 @@ static int      fcBackTo = -1;                            // sayfadan BACK ile d
 
 static void fcLoad() {
   fcLoaded = true;
+  fwLoad();
   Preferences pf;
   pf.begin("airradar", true);
   fcAlert = pf.getUChar("fcal", FCA_OFF);
@@ -127,7 +128,7 @@ static void fcRun() {
   char url[600];
   snprintf(url, sizeof(url),
            "https://api.open-meteo.com/v1/forecast?current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m"
-           "&hourly=temperature_2m,weather_code,precipitation_probability"
+           "&hourly=temperature_2m,weather_code,precipitation_probability,wind_gusts_10m,precipitation"
            "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max"
            "&latitude=%.3f&longitude=%.3f&timezone=auto&timeformat=unixtime&forecast_days=%d", fcLat, fcLon, FC_D_N);
   size_t len = 0;
@@ -155,6 +156,7 @@ static void fcRun() {
   fcPendHn = 0;
   JsonObject h = doc["hourly"].as<JsonObject>();
   JsonArray ht = h["time"].as<JsonArray>(), htm = h["temperature_2m"].as<JsonArray>(), hc = h["weather_code"].as<JsonArray>(), hp = h["precipitation_probability"].as<JsonArray>();
+  JsonArray hg = h["wind_gusts_10m"].as<JsonArray>(), hr = h["precipitation"].as<JsonArray>();
   const uint32_t unix = (uint32_t)time(nullptr);
   if (!ht.isNull() && !htm.isNull() && !hc.isNull()) {
     for (size_t i = 0; i < ht.size() && fcPendHn < FC_H_N; i++) {
@@ -164,6 +166,7 @@ static void fcRun() {
       fcPendHtemp[fcPendHn] = (int16_t)lroundf(htm[i].as<float>() * 10.0f);
       fcPendHcode[fcPendHn] = (uint8_t)(hc[i].as<int>());
       fcPendHpop[fcPendHn] = (uint8_t)(hp.isNull() || hp[i].isNull() ? 255 : hp[i].as<int>());
+      fwPend(fcPendHn, hg.isNull() || hg[i].isNull() ? NAN : hg[i].as<float>(), hr.isNull() || hr[i].isNull() ? NAN : hr[i].as<float>());
       fcPendHn++;
     }
   }
@@ -235,7 +238,7 @@ static void fcStormAlertNow(int minutes) {
 // Köşe etiketi
 static bool fcBadge(char* out, size_t cap) {
   if (fcAlert == FCA_OFF || !fcStormNow(nullptr)) return false;
-  snprintf(out, cap, "STORM");
+  snprintf(out, cap, tr("STORM"));
   return true;
 }
 
@@ -313,7 +316,7 @@ static bool fcClockTap(int x, int y) {
 
 // ---------- Ana döngü ----------
 static bool fcWanted() {
-  return screen == SCR_FORECAST || screen == SCR_HOME || screen == SCR_HAM_CLOCK || fcAlert != FCA_OFF;   // (PROPAGATION yalnızca eldekini gösterir)
+  return screen == SCR_FORECAST || screen == SCR_HOME || screen == SCR_HAM_CLOCK || fcAlert != FCA_OFF || fwOn();   // (PROPAGATION yalnızca eldekini gösterir)
 }
 
 static void fcService(uint32_t now) {
@@ -339,6 +342,7 @@ static void fcService(uint32_t now) {
       memcpy(fcDpop, fcPendDpop, sizeof(fcDpop));
       memcpy(fcDwind, fcPendDwind, sizeof(fcDwind));
       fcUtcOff = fcPendUtcOff;
+      fwAccept();
       fcFetchedUnix = (uint32_t)time(nullptr);
       uiBadgeKey = -1;
     }
@@ -356,6 +360,7 @@ static void fcService(uint32_t now) {
     } else if (!storm && fcFetchedUnix != 0 && !fcStormArmed) {
       fcStormArmed = true;
     }
+    fwService();
   }
   if (fcWanted() && !fcBusy) {
     const uint32_t unix = (uint32_t)time(nullptr);
@@ -432,20 +437,29 @@ static void drawForecastBody() {
     lcd.drawString(buf, 240, 200);
     lcd.setTextSize(1);
     lcd.setTextColor(greenDim, TFT_BLACK);
-    snprintf(buf, sizeof(buf), "for %.24s (SETTINGS > LOCATION)", homeName);
+    snprintf(buf, sizeof(buf), tr("for %.24s (SETTINGS > LOCATION)"), homeName);
     lcd.drawString(buf, 240, 230);
     return;
   }
   // Fırtına şeridi
   int y0 = 50, mins = 0;
+  char warn[96];
+  const bool warned = fwText(warn, sizeof(warn)) > 0;
   if (fcStormNow(&mins)) {
     lcd.fillRoundRect(12, 48, 456, 26, 5, TFT_YELLOW);
     lcd.setTextDatum(middle_center);
     lcd.setTextSize(2);
     lcd.setTextColor(TFT_BLACK, TFT_YELLOW);
-    if (mins <= 0) snprintf(buf, sizeof(buf), tr("%s NOW"), fcStormHail() ? "STORM + HAIL" : "THUNDERSTORM");
-    else snprintf(buf, sizeof(buf), "%s IN ~%d MIN", fcStormHail() ? "STORM + HAIL" : "THUNDERSTORM", mins);
+    if (mins <= 0) snprintf(buf, sizeof(buf), tr("%s NOW"), fcStormHail() ? tr("STORM + HAIL") : tr("THUNDERSTORM"));
+    else snprintf(buf, sizeof(buf), tr("%s IN ~%d MIN"), fcStormHail() ? tr("STORM + HAIL") : tr("THUNDERSTORM"), mins);
     lcd.drawString(buf, 240, 61);
+    y0 = 80;
+  } else if (warned) {                                    // tahminden uyarı (fırtına varken NEXT HOURS başlığının yerinde)
+    uiKutu(12, 48, 456, 26, 5, TFT_YELLOW);
+    lcd.setTextDatum(middle_center);
+    lcd.setTextSize(1);
+    lcd.setTextColor(TFT_YELLOW);
+    lcd.drawString(warn, 240, 61);
     y0 = 80;
   }
   // Şimdi
@@ -473,8 +487,9 @@ static void drawForecastBody() {
   // Önümüzdeki saatler: 3 saat arayla 8 sütun
   int y = y0 + 86;
   lcd.drawFastHLine(12, y - 6, 456, greenDark);
-  lcd.setTextColor(greenDim, TFT_BLACK);
-  lcd.drawString(tr("NEXT HOURS (local time, rain chance)"), 14, y);
+  const bool warnHere = warned && fcStormNow(nullptr);
+  lcd.setTextColor(warnHere ? (uint16_t)TFT_YELLOW : greenDim, TFT_BLACK);
+  lcd.drawString(warnHere ? warn : tr("NEXT HOURS (local time, rain chance)"), 14, y);
   y += 14;
   int col = 0;
   for (int i = 1; i < fcHn && col < 8; i += 3) {
@@ -505,7 +520,7 @@ static void drawForecastBody() {
   static const char* const WD[7] = {"SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"};
   static const char* const WD_TR[7] = {"PAZ", "PZT", "SAL", "ÇAR", "PER", "CUM", "CMT"};   // not through tr(): SUN and SAT mean other things elsewhere
   y += 14;
-  const int rowH = fcStormNow(nullptr) ? 28 : 32;
+  const int rowH = y0 > 50 ? 28 : 32;
   for (int i = 0; i < fcDn; i++) {
     const int ry = y + i * rowH;
     const time_t tt = (time_t)(fcDt[i] + 43200UL);      // günün ortası: saat dilimi farkında da doğru gün
@@ -537,8 +552,9 @@ static void drawForecastBody() {
   lcd.setTextColor(fcHttp != 0 ? (uint16_t)TFT_YELLOW : greenDim, TFT_BLACK);
   char age[12];
   axFmtAge(fcFetchedUnix, age, sizeof(age));
-  if (fcHttp != 0) snprintf(buf, sizeof(buf), "Open-Meteo.com  %s ago, last try failed (%d)  -  %.16s", age, fcHttp, homeName);
-  else snprintf(buf, sizeof(buf), "Weather data by Open-Meteo.com  %s ago  -  %.16s", age, homeName);
+  if (fcHttp != 0) snprintf(buf, sizeof(buf), tr("Open-Meteo.com  %s ago, last try failed (%d)  -  %.16s"), age, fcHttp, homeName);
+  else if (fwOn()) snprintf(buf, sizeof(buf), tr("Open-Meteo.com  %s ago  -  WARN is worked out here, not an official warning"), age);
+  else snprintf(buf, sizeof(buf), tr("Weather data by Open-Meteo.com  %s ago  -  %.16s"), age, homeName);
   lcd.drawString(buf, 240, SATB_Y - 4);
   (void)unix;
 }
@@ -547,9 +563,11 @@ static void drawForecast() {
   if (!fcLoaded) fcLoad();
   uiTitle(tr("WEATHER"));
   drawForecastBody();
-  static const char* const AL[3] = {"STORM ALERT: OFF", "STORM ALERT: SOUND", "STORM ALERT: SILENT"};
+  static const char* const AL[3] = {"STORM: OFF", "STORM: SOUND", "STORM: SILENT"};
+  static const char* const WL[3] = {"WARN: OFF", "WARN: SOUND", "WARN: SILENT"};
   uiButton(SP3_BACK_X, SATB_Y, SP3_W, SATB_H, tr("BACK"), false);
   uiButton(FC_ALERT_X, SATB_Y, FC_ALERT_W, SATB_H, tr(AL[fcAlert % 3]), fcAlert != FCA_OFF);
+  uiButton(SP3_ALARM_X, SATB_Y, SP3_W, SATB_H, tr(WL[fwMode()]), fwOn());
 }
 
 // Saniyede bir: dakikada bir yenile (yaş ve fırtınanın kalan süresi)
@@ -567,6 +585,11 @@ static void forecastTap(int x, int y) {
     const int to = fcBackTo >= 0 ? fcBackTo : SCR_HAM_CLOCK;      // 5.49: hava STATION sayfasında
     fcBackTo = -1;
     showScreen(to);
+    return;
+  }
+  if (inRect(x, y, SP3_ALARM_X, SATB_Y, SP3_W, SATB_H)) {
+    fwNext();
+    showScreen(SCR_FORECAST);
     return;
   }
   if (inRect(x, y, FC_ALERT_X, SATB_Y, FC_ALERT_W, SATB_H)) {

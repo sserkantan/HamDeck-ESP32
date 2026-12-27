@@ -9,16 +9,17 @@
 // Görüntünün başındaki VIS kodu modu söyler (1900 Hz öncü, 1200 Hz başlangıç biti, 7 veri biti + eşlik,
 // 30 ms'lik bitler: 1100 Hz = 1, 1300 Hz = 0). Desteklenen modlar: Martin M1/M2, Scottie S1/S2/DX,
 // Robot 36/72, PD 90/120/180. Her satırda eşzaman darbesi (1200 Hz) aranır ve satır başı / içi ölçeklenir;
-// ayrıca elle mod seçimi, FORCE başlatma ve SL-/SL+ eğiklik ayarı yapılabilir. Görüntüler FFat'ta
+// ayrıca elle mod seçimi, FORCE başlatma ve SL-/SL+ eğiklik ayarı yapılabilir. AUTO SLANT (5.76) açıksa resim
+// bitince bütün satırların eşzamanından tek bir zaman eğrisi çıkarılır ve resim yeniden çizilir. Görüntüler FFat'ta
 // /sstv/<id>.565 + /sstv/i.dat olarak saklanır; web panelinden BMP olarak indirilebilir.
 static const char* const SSTV_SHORT[SSTV_MODES] = {"M1", "M2", "S1", "S2", "SDX", "R36", "R72", "P90", "P120", "P180"};
-enum { SST_HUNT = 0, SST_VIS, SST_IMAGE, SST_DONE };
+enum { SST_HUNT = 0, SST_VIS, SST_IMAGE, SST_DONE, SST_FIX };
 const float  SSTV_FS = 16000.0f;
 const int    SRX_LX = 6, SRX_RX = 408, SRX_RW = 66;
 const int    SRX_MODE_Y = 92, SRX_MODE_H = 64, SRX_FORCE_Y = 170, SRX_FORCE_H = 64;
-const int    SRX_SLP_Y = 92, SRX_SLM_Y = 186, SRX_SL_H = 56;
+const int    SRX_SLP_Y = 92, SRX_SLM_Y = 186, SRX_SL_H = 56, SRX_AS_Y = 250, SRX_AS_H = 64;
 static uint16_t* sstvImg = nullptr;                     // PSRAM, 320 x 256 RGB565
-static uint8_t*  sstvRowBuf = nullptr;                  // satır ara belleği: 5 kanal x 320
+static uint8_t*  sstvRowBuf = nullptr;                  // satır ara belleği: 4 kanal, ardından Robot'un son R-Y ve B-Y satırı (6 x 320)
 static int      sstvState = SST_HUNT, sstvMode = -1, sstvLine = 0, sstvRows = 0, sstvDrawn = 0, sstvLastVis = -1;
 static int      sstvRxModeSel = -1;                     // -1: AUTO (VIS), 0..9: elle seçili mod
 static int      sstvSlantSteps = 0;                     // elle eğiklik ayarı: adım başına %0,2 (-15..+15 = +-3,0%)
@@ -31,9 +32,27 @@ static int      sstvSyncHit = 0, sstvSyncMiss = 0, sstvQuiet = 0, sstvMissRun = 
 static bool     sstvSaved = false, sstvDirty = false;
 static uint32_t sstvMeterMs = 0, sstvDoneMs = 0;
 static char     sstvNote[48] = "";
-static uint8_t  sstvCr[SSTV_W], sstvCb[SSTV_W];          // Robot: son R-Y ve B-Y satırı
+// AUTO SLANT: resmin frekans kaydı (PSRAM, örnek başına 1 bayt) resim başlarken ayrılır, bitince bırakılır
+static bool     sstvAuto = true;                        // NVS "ssas"
+static uint8_t* sstvRec = nullptr;                      // PSRAM; arkasında satır başına iki float (eşzaman yeri)
+static float*   sstvSyncAt = nullptr;                   // canlı ölçüm, sstvRecBase'e göre örnek; bulunamadıysa -1
+static float*   sstvFixY = nullptr;                     // kayıttan yeniden ölçüm
+static uint32_t sstvRecBase = 0, sstvRecN = 0, sstvRecCap = 0;
+static uint8_t  sstvRecShift = 0;                       // kayıtta 2^shift örnek bir bayttır
+static bool     sstvRecRead = false;                    // sstvAt halkadan değil kayıttan okur
+static float    sstvFixC[4], sstvFixLo = 0, sstvFixHi = 0;   // eğri: x = (satır - n/2) / (n/2), Lo..Hi dışında doğru
+static int      sstvFixN = 0, sstvFixPpm = 0;
+static int8_t   sstvFixRes = 0;                         // düğmedeki sonuç: 0 yok, 1 düzeltildi, -1 düzeltilemedi
+static bool     sstvFixFull = false;                    // resim tam mı (yarıda kaldıysa yeniden aramaya dönülür)
 
-static inline uint16_t sstvAt(uint32_t i) { return sstvFreq[i & (SSTV_RING - 1)]; }
+static inline uint16_t sstvAt(uint32_t i) {
+  if (sstvRecRead) {
+    const uint32_t k = (i - sstvRecBase) >> sstvRecShift;
+    const uint8_t v = k < sstvRecN ? sstvRec[k] : 0;
+    return v ? (uint16_t)(1035 + 5 * v) : 0;
+  }
+  return sstvFreq[i & (SSTV_RING - 1)];
+}
 static inline uint32_t sstvMs(float ms) { return (uint32_t)lroundf(ms * SSTV_FS / 1000.0f); }
 
 // Satır içi zaman ölçeği: sstvPeriod / nomPeriod, [0.97, 1.03] aralığına güvenli sınırlandırılır
@@ -118,7 +137,70 @@ static double sstvFindSync(double expect, float syncMs) {
   return expect + best;
 }
 
-// Bir satırın (PD'de satır çiftinin) çözülmesi — satır içi tarama ofsetleri ve Scottie syncOff ölçeklenir
+// Satırı çizer: t satır başı (örnek), scale satır içi zaman ölçeği. Örnekler sstvAt'tan gelir (halka ya da kayıt)
+static void sstvRenderLine(int line, double t, float scale) {
+  const SstvMode& m = SSTV_MODE[sstvMode];
+  const double ms = (SSTV_FS / 1000.0) * (double)scale;
+  uint8_t* c0 = sstvRowBuf;
+  uint8_t* c1 = sstvRowBuf + SSTV_W;
+  uint8_t* c2 = sstvRowBuf + 2 * SSTV_W;
+  uint8_t* c3 = sstvRowBuf + 3 * SSTV_W;
+  uint8_t* const lastCr = sstvRowBuf + 4 * SSTV_W;
+  uint8_t* const lastCb = sstvRowBuf + 5 * SSTV_W;
+  switch (m.fam) {
+    case SSTV_MARTIN: {                                 // eşzaman, ara, G, ara, B, ara, R, ara
+      const double g = t + (m.syncMs + m.porchMs) * ms;
+      sstvScan(g, m.scanMs, c1, scale);
+      sstvScan(g + (m.scanMs + m.sepMs) * ms, m.scanMs, c2, scale);
+      sstvScan(g + 2 * (m.scanMs + m.sepMs) * ms, m.scanMs, c0, scale);
+      sstvRgbRow(line, c0, c1, c2);
+      break;
+    }
+    case SSTV_SCOTTIE: {                                // ara, G, ara, B, eşzaman, ara, R
+      sstvScan(t + m.sepMs * ms, m.scanMs, c1, scale);
+      sstvScan(t + (2 * m.sepMs + m.scanMs) * ms, m.scanMs, c2, scale);
+      sstvScan(t + (2 * m.sepMs + 2 * m.scanMs + m.syncMs + m.porchMs) * ms, m.scanMs, c0, scale);
+      sstvRgbRow(line, c0, c1, c2);
+      break;
+    }
+    case SSTV_ROBOT36: {                                // eşzaman, ara, Y, ayraç (1500: R-Y, 2300: B-Y), ara, renk
+      const double y0 = t + (m.syncMs + m.porchMs) * ms, sep = y0 + m.scanMs * ms;
+      sstvScan(y0, m.scanMs, c0, scale);
+      const float sf = sstvAvg(sep + 0.5 * ms, sep + 4.0 * ms);
+      const bool isCb = sf > 1900.0f || (sf == 0 && (line & 1));
+      sstvScan(sep + (m.sepMs + 1.5) * ms, 44.0f, isCb ? lastCb : lastCr, scale);
+      sstvYuvRow(line, c0, lastCr, lastCb);
+      break;
+    }
+    case SSTV_ROBOT72: {                                // eşzaman, ara, Y, ayraç, ara, R-Y, ayraç, ara, B-Y
+      const double y0 = t + (m.syncMs + m.porchMs) * ms;
+      sstvScan(y0, m.scanMs, c0, scale);
+      const double cr = y0 + (m.scanMs + 6.0) * ms;
+      sstvScan(cr, 69.0f, c1, scale);
+      sstvScan(cr + 75.0 * ms, 69.0f, c2, scale);
+      sstvYuvRow(line, c0, c1, c2);
+      break;
+    }
+    default: {                                          // PD: eşzaman, ara, Y1, R-Y, B-Y, Y2 (iki satır)
+      const double y0 = t + (m.syncMs + m.porchMs) * ms, sc = m.scanMs * ms;
+      sstvScan(y0, m.scanMs, c0, scale);
+      sstvScan(y0 + sc, m.scanMs, c1, scale);
+      sstvScan(y0 + 2 * sc, m.scanMs, c2, scale);
+      sstvScan(y0 + 3 * sc, m.scanMs, c3, scale);
+      if (m.outH == 2 * m.lines) {                      // PD 90: 320 x 256, iki satır
+        sstvYuvRow(2 * line, c0, c1, c2);
+        sstvYuvRow(2 * line + 1, c3, c1, c2);
+      } else {                                          // PD 120/180: 640 x 496 -> 320 x 248 (iki satırın ortalaması)
+        for (int x = 0; x < SSTV_W; x++) c0[x] = (uint8_t)((c0[x] + c3[x] + 1) / 2);
+        sstvYuvRow(line, c0, c1, c2);
+      }
+      break;
+    }
+  }
+  sstvDirty = true;
+}
+
+// Bir satırın (PD'de satır çiftinin) canlı çözülmesi: eşzamanı izle, satırı çiz (Scottie syncOff ölçeklenir)
 static void sstvDecodeLine() {
   const SstvMode& m = SSTV_MODE[sstvMode];
   const double nom = m.lineMs * SSTV_FS / 1000.0;
@@ -135,77 +217,271 @@ static void sstvDecodeLine() {
     if (sstvPeriod < nom * 0.97) sstvPeriod = nom * 0.97;
     sstvSyncHit++;
     sstvMissRun = 0;
+    if (sstvRec) sstvSyncAt[sstvLine] = (float)(exp + err - (double)sstvRecBase);
   } else {
     sstvSyncMiss++;
     sstvMissRun++;
+    if (sstvRec) sstvSyncAt[sstvLine] = -1;
   }
-  const double t = sstvLineStart;
-  const float scale = sstvTimeScale(m);
-  const double ms = (SSTV_FS / 1000.0) * (double)scale;
-  uint8_t* c0 = sstvRowBuf;
-  uint8_t* c1 = sstvRowBuf + SSTV_W;
-  uint8_t* c2 = sstvRowBuf + 2 * SSTV_W;
-  uint8_t* c3 = sstvRowBuf + 3 * SSTV_W;
-  switch (m.fam) {
-    case SSTV_MARTIN: {                                 // eşzaman, ara, G, ara, B, ara, R, ara
-      const double g = t + (m.syncMs + m.porchMs) * ms;
-      sstvScan(g, m.scanMs, c1, scale);
-      sstvScan(g + (m.scanMs + m.sepMs) * ms, m.scanMs, c2, scale);
-      sstvScan(g + 2 * (m.scanMs + m.sepMs) * ms, m.scanMs, c0, scale);
-      sstvRgbRow(sstvLine, c0, c1, c2);
-      break;
-    }
-    case SSTV_SCOTTIE: {                                // ara, G, ara, B, eşzaman, ara, R
-      sstvScan(t + m.sepMs * ms, m.scanMs, c1, scale);
-      sstvScan(t + (2 * m.sepMs + m.scanMs) * ms, m.scanMs, c2, scale);
-      sstvScan(t + (2 * m.sepMs + 2 * m.scanMs + m.syncMs + m.porchMs) * ms, m.scanMs, c0, scale);
-      sstvRgbRow(sstvLine, c0, c1, c2);
-      break;
-    }
-    case SSTV_ROBOT36: {                                // eşzaman, ara, Y, ayraç (1500: R-Y, 2300: B-Y), ara, renk
-      const double y0 = t + (m.syncMs + m.porchMs) * ms, sep = y0 + m.scanMs * ms;
-      sstvScan(y0, m.scanMs, c0, scale);
-      const float sf = sstvAvg(sep + 0.5 * ms, sep + 4.0 * ms);
-      const bool isCb = sf > 1900.0f || (sf == 0 && (sstvLine & 1));
-      sstvScan(sep + (m.sepMs + 1.5) * ms, 44.0f, isCb ? sstvCb : sstvCr, scale);
-      sstvYuvRow(sstvLine, c0, sstvCr, sstvCb);
-      break;
-    }
-    case SSTV_ROBOT72: {                                // eşzaman, ara, Y, ayraç, ara, R-Y, ayraç, ara, B-Y
-      const double y0 = t + (m.syncMs + m.porchMs) * ms;
-      sstvScan(y0, m.scanMs, c0, scale);
-      const double cr = y0 + (m.scanMs + 6.0) * ms;
-      sstvScan(cr, 69.0f, c1, scale);
-      sstvScan(cr + 75.0 * ms, 69.0f, c2, scale);
-      sstvYuvRow(sstvLine, c0, c1, c2);
-      break;
-    }
-    default: {                                          // PD: eşzaman, ara, Y1, R-Y, B-Y, Y2 (iki satır)
-      const double y0 = t + (m.syncMs + m.porchMs) * ms, sc = m.scanMs * ms;
-      sstvScan(y0, m.scanMs, c0, scale);
-      sstvScan(y0 + sc, m.scanMs, c1, scale);
-      sstvScan(y0 + 2 * sc, m.scanMs, c2, scale);
-      sstvScan(y0 + 3 * sc, m.scanMs, c3, scale);
-      if (m.outH == 2 * m.lines) {                      // PD 90: 320 x 256, iki satır
-        sstvYuvRow(2 * sstvLine, c0, c1, c2);
-        sstvYuvRow(2 * sstvLine + 1, c3, c1, c2);
-      } else {                                          // PD 120/180: 640 x 496 -> 320 x 248 (iki satırın ortalaması)
-        for (int x = 0; x < SSTV_W; x++) c0[x] = (uint8_t)((c0[x] + c3[x] + 1) / 2);
-        sstvYuvRow(sstvLine, c0, c1, c2);
-      }
-      break;
-    }
-  }
+  sstvRenderLine(sstvLine, sstvLineStart, sstvTimeScale(m));
   sstvLineStart += sstvPeriod;
   sstvLine++;
-  sstvDirty = true;
 }
 
 static void sstvRxSave();
+static void sstvImageClose();
+static void drawSstvRows();
+static void drawSstvRxControls();
 static void drawSstvStatus();
+
+// ---------- AUTO SLANT (5.76) ----------
+// Canlı çözücü her satırı kendi eşzamanına göre yerleştirir: gürültüde satırlar birbirine göre titrer. Burada resim bitince
+// bütün eşzamanlardan tek bir düzgün eğri geçirilir. Eğrinin doğru kısmı iki tarafın saat farkı, kıvrımı ise uydunun değişen
+// uzaklığıdır (Doppler). Aykırı ölçümler atılır; eğri güvenilir değilse canlı çözülen resim olduğu gibi kalır.
+static void sstvRecFree() {
+  sstvRecRead = false;
+  if (sstvRec) free(sstvRec);
+  sstvRec = nullptr;
+  sstvSyncAt = nullptr;
+}
+
+// Resim başlarken (sstvMode, sstvLineStart, sstvPeriod dolu)
+static void sstvRecBegin() {
+  sstvRecFree();
+  sstvFixRes = 0;
+  if (!sstvAuto) return;
+  const SstvMode& m = SSTV_MODE[sstvMode];
+  const uint32_t len = (uint32_t)(m.lines * m.lineMs * (SSTV_FS / 1000.0f) * 1.03f) + 8000;
+  // Bellek yettiği kadar ince: 16 kHz, 8 kHz, 4 kHz. Geriye en az 1 MB PSRAM kalmalı
+  for (sstvRecShift = 0; sstvRecShift < 3; sstvRecShift++) {
+    sstvRecCap = ((len >> sstvRecShift) + 4) & ~3UL;
+    const size_t need = sstvRecCap + 2 * sizeof(float) * m.lines;
+    if (sstvRecCap > 2300000UL || heap_caps_get_free_size(MALLOC_CAP_SPIRAM) < need + 1024 * 1024) continue;
+    sstvRec = (uint8_t*)ps_malloc(need);
+    if (sstvRec) break;
+  }
+  if (sstvRec == nullptr) {
+    Serial.printf("SSTV: otomatik egim icin PSRAM yetmedi (bos %u kB)\n", (unsigned)(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024));
+    return;
+  }
+  sstvSyncAt = (float*)(sstvRec + sstvRecCap);
+  sstvFixY = sstvSyncAt + m.lines;
+  sstvRecN = 0;
+  sstvRecBase = (uint32_t)sstvLineStart - 2000;          // arama payı; bu örnekler halkada durur
+}
+
+// Halkadaki yeni örnekleri kayda ekler: 1040..2310 Hz -> 1..255, 0 ses yok
+static void sstvRecPut(uint32_t upto) {
+  if (sstvRec == nullptr) return;
+  const uint32_t step = 1UL << sstvRecShift;
+  uint32_t i = sstvRecBase + (sstvRecN << sstvRecShift);
+  while ((int32_t)(upto - i) >= (int32_t)step && sstvRecN < sstvRecCap) {
+    uint32_t sum = 0, cnt = 0;
+    for (uint32_t k = 0; k < step; k++) { const uint16_t f = sstvFreq[(i + k) & (SSTV_RING - 1)]; if (f) { sum += f; cnt++; } }
+    int v = 0;
+    if (cnt) { v = ((int)(sum / cnt) - 1033) / 5; v = v < 1 ? 1 : v > 255 ? 255 : v; }
+    sstvRec[sstvRecN++] = (uint8_t)v;
+    i += step;
+  }
+}
+
+static float sstvFixAt(float line) {
+  const float h = sstvFixN * 0.5f, x = (line - h) / h, c = x < sstvFixLo ? sstvFixLo : x > sstvFixHi ? sstvFixHi : x;
+  const float* a = sstvFixC;
+  return a[0] + c * (a[1] + c * (a[2] + c * a[3])) + (x - c) * (a[1] + c * (2 * a[2] + c * 3 * a[3]));
+}
+
+// Beklenen yerin (kayda göre) +-4 ms çevresinde eşzaman darbesini kayıttan ölçer; yoksa -1
+static float sstvFixMeasure(float expect, float syncMs) {
+  const int step = 1 << sstvRecShift, L = (int)sstvMs(syncMs) / step, G = L / 2, W = (int)sstvMs(4.0f) / step;
+  const int n = 2 * W + 1 + L + 2 * G;
+  int16_t* const g = (int16_t*)sstvRowBuf;               // 960 öğe; en uzunu PD 90: 449
+  if (n > 3 * SSTV_W || expect < (W + G + 1) * step) return -1;
+  const int i0 = (int)(expect / step) - W - G;
+  for (int k = 0; k < n; k++) {
+    const uint16_t f = sstvAt(sstvRecBase + (uint32_t)((i0 + k) * step));
+    const int d = f ? 1350 - (int)f : 0;
+    g[k] = (int16_t)(d > 25 ? 25 : d < -25 ? -25 : d);   // dar sınır: gürültüde ölçüm resmin parlaklığına göre kaymaz
+  }
+  int in = 0, out = 0, best = -1000000, bo = -1, pre = 0, post = 0, last = 0;
+  for (int k = 0; k < G; k++) out += g[k] + g[G + L + k];
+  for (int k = 0; k < L; k++) in += g[G + k];
+  for (int o = 0; o <= 2 * W; o++) {
+    const int s = in - out;
+    if (s > best) { best = s; bo = o; pre = last; post = s; }
+    else if (o == bo + 1) post = s;
+    last = s;
+    if (o == 2 * W) break;
+    in += g[o + G + L] - g[o + G];
+    out += g[o + G] - g[o] + g[o + 2 * G + L] - g[o + G + L];
+  }
+  if (bo <= 0 || bo >= 2 * W || best < 18 * L) return -1;
+  const int den = 2 * best - pre - post;
+  const float frac = den > 0 ? 0.5f * (post - pre) / den : 0.0f;
+  return (i0 + G + bo + frac) * step;
+}
+
+static int sstvFixCmp(const void* a, const void* b) {
+  const float d = *(const float*)a - *(const float*)b;
+  return d < 0 ? -1 : d > 0 ? 1 : 0;
+}
+
+// tol'dan yakın ölçümlere en küçük karelerle deg dereceli eğri; kullanılan satır sayısı, *rss: kalanların kareleri toplamı
+static int sstvFixFit(int deg, float tol, float* rss) {
+  double M[4][5] = {};
+  const float h = sstvFixN * 0.5f;
+  int used = 0;
+  float lo = 1, hi = -1;
+  for (int l = 0; l < sstvFixN; l++) {
+    const float y = sstvFixY[l];
+    if (y < 0 || fabsf(y - sstvFixAt(l)) > tol) continue;
+    const double x = (l - h) / h, p[4] = {1, x, x * x, x * x * x};
+    for (int r = 0; r <= deg; r++) { for (int c = 0; c <= deg; c++) M[r][c] += p[r] * p[c]; M[r][4] += p[r] * y; }
+    if (x < lo) lo = x;
+    if (x > hi) hi = x;
+    used++;
+  }
+  if (used < 12) return 0;
+  for (int c = 0; c <= deg; c++) {
+    int b = c;
+    for (int r = c + 1; r <= deg; r++) if (fabs(M[r][c]) > fabs(M[b][c])) b = r;
+    if (fabs(M[b][c]) < 1e-9) return 0;
+    for (int k = 0; k < 5; k++) { const double t = M[c][k]; M[c][k] = M[b][k]; M[b][k] = t; }
+    for (int r = 0; r <= deg; r++) {
+      if (r == c) continue;
+      const double q = M[r][c] / M[c][c];
+      for (int k = 0; k < 5; k++) M[r][k] -= q * M[c][k];
+    }
+  }
+  float next[4] = {};
+  for (int c = 0; c <= deg; c++) next[c] = (float)(M[c][4] / M[c][c]);
+  *rss = 0;
+  for (int l = 0; l < sstvFixN; l++) {                   // kalanlar, aynı satırlarla
+    const float y = sstvFixY[l];
+    if (y < 0 || fabsf(y - sstvFixAt(l)) > tol) continue;
+    const float x = (l - h) / h, e = y - (next[0] + x * (next[1] + x * (next[2] + x * next[3])));
+    *rss += e * e;
+  }
+  memcpy(sstvFixC, next, sizeof(next));
+  sstvFixLo = lo;
+  sstvFixHi = hi;
+  return used;
+}
+
+// Resim bitti: eğriyi çıkarır; olmazsa false
+static bool sstvFixPlan() {
+  const SstvMode& m = SSTV_MODE[sstvMode];
+  const float nom = m.lineMs * (SSTV_FS / 1000.0f);
+  const int n = sstvLine, half = n / 2;
+  if (n < 24) return false;
+  float* const v = (float*)sstvRowBuf;                   // 480 öğe
+  sstvFixN = n;
+  // Kaba doğru: yarım resim arayla satır çiftlerinin eğimlerinin ortancası, sonra başlangıçların ortancası
+  int k = 0;
+  for (int l = 0; l + half < n; l++) if (sstvSyncAt[l] >= 0 && sstvSyncAt[l + half] >= 0) v[k++] = (sstvSyncAt[l + half] - sstvSyncAt[l]) / half;
+  if (k < 8) return false;
+  qsort(v, k, sizeof(float), sstvFixCmp);
+  const float slope = v[k / 2];
+  k = 0;
+  for (int l = 0; l < n; l++) if (sstvSyncAt[l] >= 0) v[k++] = sstvSyncAt[l] - slope * l;
+  qsort(v, k, sizeof(float), sstvFixCmp);
+  const float h = n * 0.5f;
+  sstvFixC[0] = v[k / 2] + slope * h;
+  sstvFixC[1] = slope * h;
+  sstvFixC[2] = sstvFixC[3] = 0;
+  sstvFixLo = -1;
+  sstvFixHi = 1;
+  // Kayıttan yeniden ve daha ince ölçüm
+  sstvRecRead = true;
+  for (int l = 0; l < n; l++) sstvFixY[l] = sstvFixMeasure(sstvFixAt(l), m.syncMs);
+  sstvRecRead = false;
+  const float one = sstvMs(1.0f);
+  float rss = 0;
+  int used = 0;
+  for (int it = 0; it < 4; it++) used = sstvFixFit(1, it < 2 ? 2 * one : one, &rss);
+  if (used == 0) return false;
+  // Kıvrım: yalnızca ölçümler bunu açıkça gösteriyorsa (Bayes bilgi ölçütü)
+  if (used >= 48 && used * 10 >= n * 6) {
+    float keep[6] = {sstvFixC[0], sstvFixC[1], sstvFixC[2], sstvFixC[3], sstvFixLo, sstvFixHi};
+    float bic = used * logf(rss / used + 0.01f) + 2 * logf((float)used);
+    for (int deg = 2; deg <= 3; deg++) {
+      float r2 = 0;
+      int u2 = 0;
+      for (int it = 0; it < 3; it++) u2 = sstvFixFit(deg, one, &r2);
+      const float b2 = u2 ? u2 * logf(r2 / u2 + 0.01f) + (deg + 1) * logf((float)u2) : 1e9f;
+      if (u2 * 100 >= used * 97 && b2 < bic - 6) { bic = b2; used = u2; rss = r2; memcpy(keep, sstvFixC, sizeof(sstvFixC)); keep[4] = sstvFixLo; keep[5] = sstvFixHi; }
+      else { memcpy(sstvFixC, keep, sizeof(sstvFixC)); sstvFixLo = keep[4]; sstvFixHi = keep[5]; }
+    }
+  }
+  const float per = (sstvFixAt(n - 1) - sstvFixAt(0)) / (n - 1);
+  sstvFixPpm = (int)lroundf((per / nom - 1.0f) * 1e6f);
+  Serial.printf("SSTV: otomatik egim %+d ppm, %d / %d satir, sapma %.1f ornek, kivrim %.1f ornek\n", sstvFixPpm, used, n, sqrtf(rss / used), fabsf(sstvFixC[2]) + fabsf(sstvFixC[3]));
+  if (used * 100 < n * 45 || per < nom * 0.97f || per > nom * 1.03f) return false;
+  // Ses arada kesildiyse (örnek kaybı) resim iki ayrı doğrudur, tek eğri bir bölümünü kaydırır: canlı izleme bir bölümde
+  // eğriden hep aynı yana ayrılmışsa düzeltme yapılmaz
+  for (int s = 0; s < 8; s++) {
+    k = 0;
+    for (int l = n * s / 8; l < n * (s + 1) / 8; l++) if (sstvSyncAt[l] >= 0) v[k++] = sstvSyncAt[l] - sstvFixAt(l);
+    if (k * 16 < n) continue;                            // bölümün yarısından azı ölçülmüş
+    qsort(v, k, sizeof(float), sstvFixCmp);
+    if (fabsf(v[k / 2]) > 0.5f * one) { Serial.printf("SSTV: ses kesintisi olabilir (bolum %d, %.1f ornek), egim duzeltilmedi\n", s + 1, v[k / 2]); return false; }
+  }
+  return true;
+}
+
+// Düzeltilen resmi satır satır yeniden çizer; sstvFixN'e varınca bitirir
+static void sstvFixStep(int lines) {
+  const SstvMode& m = SSTV_MODE[sstvMode];
+  const float nom = m.lineMs * (SSTV_FS / 1000.0f);
+  sstvRecRead = true;
+  for (; lines > 0 && sstvLine < sstvFixN; lines--) {
+    const float at = sstvFixAt(sstvLine), sc = (sstvFixAt(sstvLine + 0.5f) - sstvFixAt(sstvLine - 0.5f)) / nom;
+    double t = (double)sstvRecBase + at;
+    if (m.fam == SSTV_SCOTTIE) t -= (3.0 + 2.0 * m.scanMs) * (SSTV_FS / 1000.0) * sc;
+    sstvRenderLine(sstvLine++, t, sc);
+  }
+  sstvRecRead = false;
+  if (sstvLine >= sstvFixN) sstvImageClose();
+}
+
+static void sstvImageClose() {
+  sstvRecFree();
+  sstvState = sstvFixFull ? SST_DONE : SST_HUNT;
+  sstvDoneMs = millis();
+  drawSstvRows();
+  sstvRxSave();
+  drawSstvRxControls();
+  drawSstvStatus();
+}
+
+// Resim bitti ya da yarıda kaldı
+static void sstvImageEnd(bool full) {
+  sstvFixFull = full;
+  if (sstvRec) {
+    if (sstvFixPlan()) {
+      sstvFixRes = 1;
+      sstvState = SST_FIX;
+      sstvLine = 0;
+      sstvDrawn = 0;
+      memset(sstvRowBuf + 4 * SSTV_W, 128, 2 * SSTV_W);
+      drawSstvRxControls();
+      drawSstvStatus();
+      return;
+    }
+    sstvFixRes = -1;
+  }
+  sstvImageClose();
+}
+
+// Sayfadan çıkılıyor ya da yeni resim başlıyor: düzeltme sürüyorsa kalanı hemen bitirilir (resim kaydedilir)
+static void sstvFixFinish() {
+  if (sstvState == SST_FIX) sstvFixStep(SSTV_H);
+  sstvRecFree();
+}
 
 static void sstvStartImage(int mode, uint32_t t0, bool forced) {
   if (mode < 0 || mode >= SSTV_MODES || sstvImg == nullptr) return;
+  sstvFixFinish();
   const SstvMode& m = SSTV_MODE[mode];
   sstvMode = mode;
   sstvLine = 0;
@@ -216,7 +492,8 @@ static void sstvStartImage(int mode, uint32_t t0, bool forced) {
   sstvSaved = false;
   sstvPeriod = (m.lineMs * SSTV_FS / 1000.0) * (1.0 + sstvSlantSteps * 0.002);
   sstvLineStart = (double)t0 + (!forced && m.fam == SSTV_SCOTTIE ? (double)sstvMs(9.0f) : 0.0);
-  for (int x = 0; x < SSTV_W; x++) sstvCr[x] = sstvCb[x] = 128;
+  memset(sstvRowBuf + 4 * SSTV_W, 128, 2 * SSTV_W);
+  sstvRecBegin();
   memset(sstvImg, 0, sizeof(uint16_t) * SSTV_W * SSTV_H);
   sstvState = SST_IMAGE;
   snprintf(sstvNote, sizeof(sstvNote), forced ? tr("%s (forced)") : "%s", m.name);
@@ -240,7 +517,7 @@ static void sstvReadVis(uint32_t s0) {
   if (!ok) { sstvState = SST_HUNT; return; }
   if (ones & 1) {
     if (sstvRxModeSel >= 0) { sstvStartImage(sstvRxModeSel, s0 + sstvMs(300)); drawSstvStatus(); return; }
-    snprintf(sstvNote, sizeof(sstvNote), "VIS parity error");
+    snprintf(sstvNote, sizeof(sstvNote), tr("VIS parity error"));
     sstvState = SST_HUNT;
     drawSstvStatus();
     return;
@@ -248,7 +525,7 @@ static void sstvReadVis(uint32_t s0) {
   sstvLastVis = code;
   if (sstvRxModeSel >= 0) { sstvStartImage(sstvRxModeSel, s0 + sstvMs(300)); drawSstvStatus(); return; }
   for (int i = 0; i < SSTV_MODES; i++) if (SSTV_MODE[i].vis == code) { sstvStartImage(i, s0 + sstvMs(300)); drawSstvStatus(); return; }
-  snprintf(sstvNote, sizeof(sstvNote), "VIS %d: mode not supported", code);
+  snprintf(sstvNote, sizeof(sstvNote), tr("VIS %d: mode not supported"), code);
   Serial.printf("SSTV: VIS %d desteklenmiyor\n", code);
   sstvState = SST_HUNT;
   drawSstvStatus();
@@ -290,51 +567,47 @@ static void sstvHunt(uint32_t upto) {
   }
 }
 
-static void drawSstvRows();
 static void drawSstvTabs(int active);
 
 // Ana döngüden: halkadaki yeni örnekleri işler, biten satırları çizer
 static void sstvService(uint32_t now) {
-  if (screen != SCR_HAM_SSTV) { sstvOn = false; return; }
+  if (screen != SCR_HAM_SSTV) { sstvOn = false; sstvFixFinish(); return; }
   if (sstvFreq == nullptr || sstvImg == nullptr || !micReady) return;
   const uint32_t head = sstvHead;
   const uint32_t ref = sstvState == SST_IMAGE ? (uint32_t)sstvLineStart : sstvState == SST_VIS ? sstvVisStart : sstvPos;
   if (head - ref > (uint32_t)(SSTV_RING - 32000) && (int32_t)(head - ref) > 0) {   // geride kaldı: baştan
     sstvPos = head;
     sstvBlockStart = head;
-    if (sstvState != SST_HUNT && sstvState != SST_DONE) { snprintf(sstvNote, sizeof(sstvNote), tr("too slow: picture lost")); sstvState = SST_HUNT; drawSstvStatus(); }
+    if (sstvState == SST_IMAGE || sstvState == SST_VIS) { snprintf(sstvNote, sizeof(sstvNote), tr("too slow: picture lost")); sstvRecFree(); sstvState = SST_HUNT; drawSstvStatus(); }
   }
   if (sstvState == SST_HUNT || sstvState == SST_DONE) {
     const uint32_t lim = head - sstvPos > 16000 ? sstvPos + 16000 : head;
     sstvHunt(lim);
   }
   if (sstvState == SST_VIS && head > sstvVisStart + sstvMs(310)) sstvReadVis(sstvVisStart);
+  if (sstvState == SST_IMAGE) sstvRecPut(head);
+  if (sstvState == SST_FIX) sstvFixStep(4);
   int budget = 3;
   while (sstvState == SST_IMAGE && budget-- > 0) {
     const SstvMode& m = SSTV_MODE[sstvMode];
     if (sstvLine >= m.lines) {                          // bitti
-      sstvState = SST_DONE;
-      sstvDoneMs = now;
       snprintf(sstvNote, sizeof(sstvNote), tr("%s done"), m.name);
       Serial.printf("SSTV: %s bitti, esz. %d / %d satir\n", m.name, sstvSyncHit, sstvSyncHit + sstvSyncMiss);
       sstvPos = (uint32_t)sstvLineStart;
       sstvBlockStart = sstvPos;
       drawSstvRows();
-      sstvRxSave();
-      drawSstvStatus();
+      sstvImageEnd(true);
       break;
     }
     if ((double)head < sstvLineStart + sstvPeriod * 1.05 + sstvMs(30)) break;
     const float q = sstvAvg(sstvLineStart, sstvLineStart + sstvPeriod);
     sstvQuiet = q == 0 ? sstvQuiet + 1 : 0;
     if (sstvQuiet * m.lineMs > 5000.0f || sstvMissRun * m.lineMs > 6000.0f) {   // 5 s ses yok ya da 6 s eşzaman yok: yarıda kaldı
-      sstvState = SST_HUNT;
-      snprintf(sstvNote, sizeof(sstvNote), "%s: signal lost at line %d", m.name, sstvLine);
+      snprintf(sstvNote, sizeof(sstvNote), tr("%s: signal lost at line %d"), m.name, sstvLine);
       sstvPos = (uint32_t)sstvLineStart;
       sstvBlockStart = sstvPos;
       drawSstvRows();
-      sstvRxSave();
-      drawSstvStatus();
+      sstvImageEnd(false);
       break;
     }
     sstvDecodeLine();
@@ -360,8 +633,8 @@ static void drawSstvRxControls() {
   if (screen != SCR_HAM_SSTV) return;
   char buf[16];
   // Sol şerit: MODE (AUTO + 10 mod) ve FORCE başlatma düğmesi
-  lcd.fillRect(SRX_LX, SRX_MODE_Y, SRX_RW, SRX_MODE_H, sstvRxModeSel >= 0 ? greenDark : (uint16_t)TFT_BLACK);
-  lcd.drawRect(SRX_LX, SRX_MODE_Y, SRX_RW, SRX_MODE_H, greenBright);
+  if (!uiDolgulu()) lcd.fillRect(SRX_LX, SRX_MODE_Y, SRX_RW, SRX_MODE_H, sstvRxModeSel >= 0 ? greenDark : (uint16_t)TFT_BLACK);
+  uiKutu(SRX_LX, SRX_MODE_Y, SRX_RW, SRX_MODE_H, 0, greenBright);
   lcd.setTextDatum(middle_center);
   lcd.setTextSize(1);
   lcd.setTextColor(green, sstvRxModeSel >= 0 ? greenDark : (uint16_t)TFT_BLACK);
@@ -371,8 +644,8 @@ static void drawSstvRxControls() {
   lcd.drawString(sstvRxModeSel >= 0 ? SSTV_SHORT[sstvRxModeSel] : tr("AUTO"), SRX_LX + SRX_RW / 2, SRX_MODE_Y + 44);
 
   const bool forcedNow = sstvState == SST_IMAGE;
-  lcd.fillRect(SRX_LX, SRX_FORCE_Y, SRX_RW, SRX_FORCE_H, forcedNow ? greenDark : (uint16_t)TFT_BLACK);
-  lcd.drawRect(SRX_LX, SRX_FORCE_Y, SRX_RW, SRX_FORCE_H, greenBright);
+  if (!uiDolgulu()) lcd.fillRect(SRX_LX, SRX_FORCE_Y, SRX_RW, SRX_FORCE_H, forcedNow ? greenDark : (uint16_t)TFT_BLACK);
+  uiKutu(SRX_LX, SRX_FORCE_Y, SRX_RW, SRX_FORCE_H, 0, greenBright);
   lcd.setTextSize(2);
   lcd.setTextColor(greenBright, forcedNow ? greenDark : (uint16_t)TFT_BLACK);
   lcd.drawString(tr("FORCE"), SRX_LX + SRX_RW / 2, SRX_FORCE_Y + 22);
@@ -391,6 +664,23 @@ static void drawSstvRxControls() {
   lcd.setTextColor(sstvSlantSteps != 0 ? (uint16_t)TFT_YELLOW : green, TFT_BLACK);
   lcd.drawString(buf, SRX_RX + SRX_RW / 2, SRX_SLP_Y + SRX_SL_H + 24);
   uiButton(SRX_RX, SRX_SLM_Y, SRX_RW, SRX_SL_H, tr("SL-"), false);
+  // AUTO SLANT: açık / kapalı ve son resmin sonucu (saat farkı, milyonda bir)
+  const uint16_t bg = sstvAuto ? greenDark : (uint16_t)TFT_BLACK;
+  if (!uiDolgulu()) lcd.fillRect(SRX_RX, SRX_AS_Y, SRX_RW, SRX_AS_H, bg);
+  uiKutu(SRX_RX, SRX_AS_Y, SRX_RW, SRX_AS_H, 0, greenBright);
+  lcd.setTextDatum(middle_center);
+  lcd.setTextSize(1);
+  lcd.setTextColor(green, bg);
+  lcd.drawString(tr("AUTO SLANT"), SRX_RX + SRX_RW / 2, SRX_AS_Y + 12);
+  if (sstvState == SST_FIX)  snprintf(buf, sizeof(buf), "...");
+  else if (sstvFixRes > 0)   snprintf(buf, sizeof(buf), "%+d ppm", sstvFixPpm);
+  else if (sstvFixRes < 0)   snprintf(buf, sizeof(buf), "%s", tr("NO FIX"));
+  else                       buf[0] = 0;
+  lcd.setTextColor(sstvFixRes < 0 && sstvState != SST_FIX ? (uint16_t)TFT_YELLOW : green, bg);
+  if (sstvAuto) lcd.drawString(buf, SRX_RX + SRX_RW / 2, SRX_AS_Y + 53);
+  lcd.setTextSize(strlen(tr(sstvAuto ? "ON" : "OFF")) > 5 ? 1 : 2);
+  lcd.setTextColor(greenBright, bg);
+  lcd.drawString(sstvAuto ? tr("ON") : tr("OFF"), SRX_RX + SRX_RW / 2, SRX_AS_Y + 33);
 }
 
 static void drawSstvStatus() {
@@ -401,9 +691,10 @@ static void drawSstvStatus() {
   lcd.setTextSize(2);
   if (!micReady)                    { lcd.setTextColor(uiRgb(255, 90, 90), TFT_BLACK); snprintf(buf, sizeof(buf), "%s", micStatus); }
   else if (sstvState == SST_IMAGE)  { lcd.setTextColor(TFT_YELLOW, TFT_BLACK); snprintf(buf, sizeof(buf), tr("%s  line %d / %d"), SSTV_MODE[sstvMode].name, sstvLine, SSTV_MODE[sstvMode].lines); }
-  else if (sstvState == SST_VIS)    { lcd.setTextColor(TFT_YELLOW, TFT_BLACK); snprintf(buf, sizeof(buf), "VIS CODE..."); }
+  else if (sstvState == SST_FIX)    { lcd.setTextColor(TFT_YELLOW, TFT_BLACK); snprintf(buf, sizeof(buf), tr("STRAIGHTENING THE PICTURE")); }
+  else if (sstvState == SST_VIS)    { lcd.setTextColor(TFT_YELLOW, TFT_BLACK); snprintf(buf, sizeof(buf), tr("VIS CODE...")); }
   else if (sstvNote[0])             { lcd.setTextColor(greenBright, TFT_BLACK); snprintf(buf, sizeof(buf), tr("%s - listening"), sstvNote); }
-  else if (sstvRxModeSel >= 0)      { lcd.setTextColor(greenBright, TFT_BLACK); snprintf(buf, sizeof(buf), "MODE: %s (VIS or FORCE)", SSTV_MODE[sstvRxModeSel].name); }
+  else if (sstvRxModeSel >= 0)      { lcd.setTextColor(greenBright, TFT_BLACK); snprintf(buf, sizeof(buf), tr("MODE: %s (VIS or FORCE)"), SSTV_MODE[sstvRxModeSel].name); }
   else                              { lcd.setTextColor(greenBright, TFT_BLACK); snprintf(buf, sizeof(buf), tr("LISTENING FOR A PICTURE")); }
   lcd.drawString(buf, 240, 350);
   // Frekans göstergesi: 1100 ... 2300 Hz; işaretler 1200 (eşzaman), 1500 (siyah), 1900 (öncü), 2300 (beyaz)
@@ -431,13 +722,14 @@ static void drawHamSstv() {
     loaded = true;
     prefs.begin("airradar", true);
     micGainIdx = prefs.getUChar("mgain", 2) % MIC_GAINS;
+    sstvAuto = prefs.getUChar("ssas", 1) != 0;
     prefs.end();
   }
   uiTitle(tr("SSTV"));
   drawSstvTabs(0);
   if (sstvFreq == nullptr) sstvFreq = (uint16_t*)ps_malloc(sizeof(uint16_t) * SSTV_RING);
   if (sstvImg == nullptr) { sstvImg = (uint16_t*)ps_malloc(sizeof(uint16_t) * SSTV_W * SSTV_H); if (sstvImg) memset(sstvImg, 0, sizeof(uint16_t) * SSTV_W * SSTV_H); }
-  if (sstvRowBuf == nullptr) sstvRowBuf = (uint8_t*)ps_malloc(4 * SSTV_W);
+  if (sstvRowBuf == nullptr) sstvRowBuf = (uint8_t*)ps_malloc(6 * SSTV_W);
   if (sstvFreq && sstvImg && sstvRowBuf && micInit() && !sstvOn) {
     sstvPos = sstvBlockStart = sstvHead;
     sstvBlkN = 0;
@@ -452,7 +744,7 @@ static void drawHamSstv() {
   drawSstvRxControls();
   drawSstvStatus();
   char b[16];
-  snprintf(b, sizeof(b), "GAIN %u dB", (unsigned)MIC_GAIN_DB[micGainIdx]);
+  snprintf(b, sizeof(b), tr("GAIN %u dB"), (unsigned)MIC_GAIN_DB[micGainIdx]);
   uiButton(SP3_BACK_X, SATB_Y, SP3_W, SATB_H, b, false);
   uiButton(SP3_DOP_X, SATB_Y, SP3_W, SATB_H, tr("RESTART"), false);
   uiButton(SP3_ALARM_X, SATB_Y, SP3_W, SATB_H, tr("BACK"), false);
@@ -512,7 +804,18 @@ static void sstvTap(int x, int y) {
     }
     return;
   }
+  if (inRect(x, y, SRX_RX, SRX_AS_Y, SRX_RW, SRX_AS_H)) {       // gelen resmin ortasında açılırsa sonraki resimde başlar
+    sstvAuto = !sstvAuto;
+    if (!sstvAuto && sstvState != SST_FIX) sstvRecFree();
+    Preferences prefs;
+    prefs.begin("airradar", false);
+    prefs.putUChar("ssas", sstvAuto ? 1 : 0);
+    prefs.end();
+    drawSstvRxControls();
+    return;
+  }
   if (inRect(x, y, SP3_DOP_X, SATB_Y, SP3_W, SATB_H)) {         // yarıdakini bırak, yeni görüntü bekle
+    sstvFixFinish();
     if (sstvState == SST_IMAGE) Serial.printf("SSTV: %s yarida birakildi (satir %d)\n", SSTV_MODE[sstvMode].name, sstvLine);
     sstvState = SST_HUNT;
     sstvNote[0] = 0;
@@ -1111,12 +1414,12 @@ static void drawSstvTabs(int active) {
     char buf[64];
     lcd.fillRect(15, SSTV_TAB_Y, 450, SSTV_TAB_H, TFT_BLACK);
     const int mode = SSTV_TX_MODE[sstvTxModeIdx];
-    if (sstvTxCountMs) snprintf(buf, sizeof(buf), "VOX / PTT: SENDING IN %d", (int)((sstvTxCountMs - millis() + 999) / 1000));
+    if (sstvTxCountMs) snprintf(buf, sizeof(buf), tr("VOX / PTT: SENDING IN %d"), (int)((sstvTxCountMs - millis() + 999) / 1000));
     else if (sstvTxStage == 3) snprintf(buf, sizeof(buf), tr("SENDING CW ID (%s)..."), cfgCall);
     else {
       const int pct = sstvTxLineNow * 100 / SSTV_MODE[mode].lines;
       const int left = (int)(sstvTxSeconds(mode) - (millis() - sstvTxStartMs) / 1000.0f);
-      snprintf(buf, sizeof(buf), "SENDING %s %d%%  %d:%02d", SSTV_MODE[mode].name, pct, left < 0 ? 0 : left / 60, left < 0 ? 0 : left % 60);
+      snprintf(buf, sizeof(buf), tr("SENDING %s %d%%  %d:%02d"), SSTV_MODE[mode].name, pct, left < 0 ? 0 : left / 60, left < 0 ? 0 : left % 60);
     }
     lcd.setTextDatum(middle_center);
     lcd.setTextSize(2);
@@ -1183,7 +1486,7 @@ static void drawSstvGal() {
     snprintf(buf, sizeof(buf), "%s %s", it.kind == SSTV_K_RX ? "RX" : "TX", p);
     lcd.drawString(buf, cx + 55, cy + SSTV_TH + 4);
     lcd.setTextColor(greenDim, TFT_BLACK);
-    if (it.sent) snprintf(buf, sizeof(buf), "%.10s sent %d", it.note, (int)it.sent); else snprintf(buf, sizeof(buf), "%.16s", it.note);
+    if (it.sent) snprintf(buf, sizeof(buf), tr("%.10s sent %d"), it.note, (int)it.sent); else snprintf(buf, sizeof(buf), "%.16s", it.note);
     lcd.drawString(buf, cx + 55, cy + SSTV_TH + 16);
   }
   if (th) free(th);
@@ -1217,7 +1520,7 @@ static void drawSstvView() {
   char buf[80], tm[20];
   if (sstvViewIdx < 0 || sstvViewIdx >= sstvItemN) { showScreen(SCR_SSTV_GAL); return; }
   const SstvItem& it = sstvItems[sstvViewIdx];
-  snprintf(buf, sizeof(buf), "%s PICTURE #%lu", it.kind == SSTV_K_RX ? "RECEIVED" : "TO SEND", (unsigned long)it.id);
+  snprintf(buf, sizeof(buf), tr("%s PICTURE #%lu"), it.kind == SSTV_K_RX ? tr("RECEIVED") : tr("TO SEND"), (unsigned long)it.id);
   uiTitle(buf);
   if (sstvTxImg == nullptr) sstvTxImg = (uint16_t*)ps_malloc(sizeof(uint16_t) * SSTV_W * SSTV_H);     // (gönderme belleği ara bellek olarak)
   uint16_t* const line = mt3_line;   // 5.52: PSRAM (memInit)
@@ -1236,8 +1539,8 @@ static void drawSstvView() {
   lcd.drawString(buf, 240, 314);
   lcd.setTextSize(1);
   lcd.setTextColor(green, TFT_BLACK);
-  if (it.sent) { sstvFmtTime(tm, sizeof(tm), it.lastSent); snprintf(buf, sizeof(buf), "%s - sent %d times, last %s UTC", it.note, (int)it.sent, tm); }
-  else snprintf(buf, sizeof(buf), "%s - %d lines - not sent yet", it.note, (int)it.rows);
+  if (it.sent) { sstvFmtTime(tm, sizeof(tm), it.lastSent); snprintf(buf, sizeof(buf), tr("%s - sent %d times, last %s UTC"), it.note, (int)it.sent, tm); }
+  else snprintf(buf, sizeof(buf), tr("%s - %d lines - not sent yet"), it.note, (int)it.rows);
   lcd.drawString(buf, 240, 338);
   lcd.setTextColor(greenDim, TFT_BLACK);
   lcd.drawString(sstvDelMs && millis() - sstvDelMs < 5000 ? tr("tap DELETE again to erase this picture") : tr("SEND: open it on the SEND page"), 240, 356);
@@ -1271,14 +1574,7 @@ static const int SS_X[SS_BTN_N] = {10, 125, 222, 303, 386};
 static const int SS_W[SS_BTN_N] = {110, 92, 76, 78, 84};
 
 static void sstvCompactBtn(int x, int y, int w, int h, const char* label, bool active) {
-  label = tr(label);   // v5.60: language
-  lcd.fillRect(x, y, w, h, active ? green : (uint16_t)TFT_BLACK);
-  lcd.drawRect(x, y, w, h, greenBright);
-  lcd.setTextDatum(middle_center);
-  const int sz = ((int)strlen(label) * 12 <= w - 6) ? 2 : 1;
-  lcd.setTextSize(sz);
-  lcd.setTextColor(active ? (uint16_t)TFT_BLACK : greenBright, active ? green : (uint16_t)TFT_BLACK);
-  lcd.drawString(label, x + w / 2, y + h / 2);
+  uiButton(x, y, w, h, tr(label), active);
 }
 
 static uint16_t* mt4_line = nullptr;   // 5.52: aşağıdaki işlevin line[SSTV_W] tamponu, PSRAM'de
@@ -1319,10 +1615,10 @@ static void drawSstvSendButtons() {
   const float sec = sstvTxSeconds(mode);
   if (sstvTxOut != 0) {
     lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
-    snprintf(t, sizeof(t), "CABLE: use isolator/attenuator (%s %d:%02d)", SSTV_MODE[mode].name, (int)sec / 60, (int)sec % 60);
+    snprintf(t, sizeof(t), tr("CABLE: use isolator/attenuator (%s %d:%02d)"), SSTV_MODE[mode].name, (int)sec / 60, (int)sec % 60);
   } else {
     lcd.setTextColor(greenDim, TFT_BLACK);
-    snprintf(t, sizeof(t), "%s takes %d:%02d - the radio sends on VOX (or hold PTT)", SSTV_MODE[mode].name, (int)sec / 60, (int)sec % 60);
+    snprintf(t, sizeof(t), tr("%s takes %d:%02d - the radio sends on VOX (or hold PTT)"), SSTV_MODE[mode].name, (int)sec / 60, (int)sec % 60);
   }
   lcd.drawString(t, 240, SS_ROW_Y + SS_ROW_H + 2);
 }
@@ -1397,7 +1693,6 @@ static void sstvTxService(uint32_t now) {
 }
 
 // Biten (ya da yarıda kalan, en az 8 satır) görüntü galeriye "alınan" olarak eklenir
-static bool webWriteAll(WiFiClient& c, const uint8_t* buf, size_t len);
 static void sstvRxSave() {
   if (sstvImg == nullptr || sstvRows < 8 || sstvMode < 0) return;
   const bool onSstv = (screen == SCR_HAM_SSTV);

@@ -82,6 +82,7 @@
 #include <LovyanGFX.hpp>
 #include <lgfx/v1/platforms/esp32s3/Panel_RGB.hpp>
 #include <lgfx/v1/platforms/esp32s3/Bus_RGB.hpp>
+#include "src/arayuz/arayuz.h"          // görünüm: renkler, yazı tipleri, kutular (parçalar: 05_arayuz.ino)
 #include <WiFi.h>
 // Ekran sürücüsü yalnızca ESP32-S3'te var; yanlış kart seçiliyse açıkça söyle
 #if defined(ARDUINO) && !defined(CONFIG_IDF_TARGET_ESP32S3)
@@ -104,6 +105,9 @@
 #include <esp_heap_caps.h>
 #include <esp_random.h>
 #include <esp_system.h>
+#if __has_include(<esp_core_dump.h>)
+#include <esp_core_dump.h>        // 5.73.1: son çökmenin özeti (memCrashReport)
+#endif
 #include <driver/i2s_std.h>
 #include <math.h>
 #include <time.h>
@@ -126,10 +130,13 @@
 #include "src/c6_fw.h"          // gömülü C6 yazılımı (scripts/c6_embed.py üretir; 58_yardimci_kart.ino kullanır)
 #include "src/ham_extras.h"               // NMEA checksum, CRC32 & ham helpers
 #include "src/audio_dsp.h"                // 11-tap half-band FIR upsampler & DMR call replay buffer
+#include "src/aac_radyo.h"                                    // 5.71: AAC (ADTS) çözücü (OpenCORE aacdec, Apache-2.0; 86_radyo.ino)
+#include "src/micro_mp3/include/micro_mp3/mp3_decoder.h"      // 5.69: MP3 çözücü (micro-mp3 0.6.2, Apache-2.0; 86_radyo.ino)
 #include "src/mesh_crypto.h"              // Meshtastic AES-128/256-CTR PSK crypto
+#include "src/konsol.h"                   // 5.74: seri satırların kopyası (siteye günlük); bundan sonra Serial = konsol, en sonda durmalı
 
 
-#define FW_VERSION "5.68.0"
+#define FW_VERSION "5.78.0"
 
 // ============================================================================
 // [1] KULLANICI AYARLARI
@@ -208,7 +215,7 @@ const char*  USER_AGENT = "HamDeck-ESP32/" FW_VERSION " (+https://github.com/sse
 int boardRev = 0;               // 14 veya 15
 int subBoard = 0;               // 2 (480x480) veya 3 (800x480)
 
-class LGFX_EVBoard : public lgfx::LGFX_Device {
+class LGFX_EVBoard : public Arayuz<lgfx::LGFX_Device> {
   lgfx::Bus_RGB   _bus;
   lgfx::Panel_RGB _panel;
 
@@ -443,11 +450,17 @@ struct SstvPart { uint16_t hz; uint8_t ch; uint16_t npx; float ms; };           
 struct SstvMode { const char* name; uint8_t vis, fam; uint16_t lines, outH; float syncMs, porchMs, sepMs, scanMs, lineMs; };   // SSTV
 struct GpsSat   { uint16_t az; uint8_t prn, el, snr, sys; };   // GSV'den bir uydu (sys: 0 GP, 1 GL, 2 GA, 3 GB/BD, 4 öteki)
 struct DxSpot   { uint64_t hz; char call[13]; char spotter[13]; char comment[34]; char hhmm[5]; uint8_t rbn, seen; };   // DX CLUSTER
+struct WrSt {                                            // WEB RADIO istasyonu (86_radyo.ino); /radyo.dat biçimi: değişirse WR_VER artar
+  char     uuid[37], cc[3], name[48], tags[40], url[216];
+  uint16_t kbps, rsv;
+};
+static volatile bool wrFindJob = false, wrClickJob = false;      // istasyon arama ve "dinlendi" bildirimi (86_radyo.ino)
 static volatile bool dxcJob = false, losJob = false;
 // Kutu menülerin simgeleri (78_kutu_menuler.ino çizer; 73_aprs_ag.ino da kullanır)
 enum { TI_WIFI = 0, TI_PIN, TI_CALL, TI_UNITS, TI_TZ, TI_SCREEN, TI_THEME, TI_SOUND, TI_INFO,
-       TI_HOME, TI_GEAR, TI_MAIL, TI_WAVE, TI_LIST, TI_CLOUD, TI_SUN, TI_OPEN, TI_VHF, TI_AURORA, TI_ALL, TI_MOON, TI_LINK };
+       TI_HOME, TI_GEAR, TI_MAIL, TI_WAVE, TI_LIST, TI_CLOUD, TI_SUN, TI_OPEN, TI_VHF, TI_AURORA, TI_ALL, TI_MOON, TI_LINK, TI_BALLOON };
 static volatile bool kwJob = false, kwListJob = false;   // KiwiSDR bağlantısı ve alıcı listesi (85_kiwisdr.ino)
+const int KW_OWN = 4;                                    // kendi eklediğin KiwiSDR alıcıları (80_web.ino da kullanır)
 static volatile bool altJob = false;                    // konum yüksekliği (48_konum.ino)
 static volatile bool vhfJob = false, vhfWxJob = false;   // VHF DX modülü (70_vhfdx.ino)
 static volatile bool siteJob = false;                   // site verisi (81_site.ino)
@@ -2070,7 +2083,7 @@ static bool aprsUpdateStations(uint32_t nowMs) {
   st.speedKmh = p.speedKmh;
   st.altM     = p.altM;
   st.isObject = p.isObject;
-  abFeed(st.name, st.lat, st.lon, st.altM, (int)st.course, st.speedKmh, st.symTable, st.symCode);   // balonsa GLIDERS listesine de (66_planor_balon.ino)
+  abFeed(st.name, st.lat, st.lon, st.altM, (int)st.course, st.speedKmh, st.symTable, st.symCode);   // balonsa BALLOONS listesine de (66_planor_balon.ino)
   snprintf(st.comment, sizeof(st.comment), "%.47s", p.text);
   if (p.hasWx) {                                        // gelmeyen ölçüm eskisini silmez
     st.hasWx = true;
@@ -4441,8 +4454,18 @@ static bool rptAlloc() {
 static void rptRun() {
   size_t len = 0;
   int code = -1;
-  if (WiFi.status() == WL_CONNECTED && tileBuf != nullptr) code = satDownload(RPT_URL, len);
-  Serial.printf("Role listesi: HTTP %d, %u bayt\n", code, (unsigned)len);
+  bool site = slgRptSite();                             // 5.74: ACCOUNTS > SITE > REPEATER LIST
+  if (WiFi.status() == WL_CONNECTED && tileBuf != nullptr) {
+    if (site) {
+      char url[128];
+      siteUrl(url, sizeof(url), "roleler.csv");
+      code = siteGet(url, len);
+      site = code == HTTP_CODE_OK && len > 100 && !strncmp((const char*)tileBuf, "city,", 5);
+      if (!site) Serial.printf("Role listesi: site listesi alinamadi (%d), GitHub deneniyor\n", code);
+    }
+    if (!site) code = satDownload(RPT_URL, len);
+  }
+  Serial.printf("Role listesi: %s, HTTP %d, %u bayt\n", site ? "site" : "GitHub", code, (unsigned)len);
   rptPendLen = code == HTTP_CODE_OK ? len : 0;
   rptPendHttp = code == HTTP_CODE_OK ? 0 : (code != 0 ? code : -1);
   rptReady = true;
@@ -4664,6 +4687,14 @@ static void fetchTask(void*) {
       kwListJob = false;
       kwListRun();
     }
+    if (wrFindJob && !rptReady && !tileInUse) {         // internet radyosu: istasyon arama (86_radyo.ino)
+      TileBufLock tbGuard;
+      if (tbGuard.locked) { wrFindJob = false; wrFindRun(); }
+    }
+    if (wrClickJob && !rptReady && !tileInUse) {        // çalınan istasyonun bildirimi
+      TileBufLock tbGuard;
+      if (tbGuard.locked) { wrClickJob = false; wrClickRun(); }
+    }
     if (vhfJob) {
       vhfJob = false;
       vhfConnect();
@@ -4687,6 +4718,8 @@ static void fetchTask(void*) {
       TileBufLock tbGuard;
       if (tbGuard.locked) { siteJob = false; siteRun(); }
     }
+    if (syWanted()) syRun();                            // sitedeki hesapla yapılan işler (kendi tamponu var)
+    if (slgWanted()) slgRun();                          // konsol günlüğü (kendi tamponu var)
     if (ctJob && !rptReady && !tileInUse) {             // yarışma takvimi (akış ortak tampona indirilir)
       TileBufLock tbGuard;
       if (tbGuard.locked) { ctJob = false; ctRun(); }
@@ -5058,7 +5091,7 @@ bool splitScreen = false;             // true: radar + liste aynı anda (800x480
 // 480x480'de o an gösterilen ekran
 enum { SCR_RADAR = 0, SCR_LIST, SCR_MENU, SCR_WIFI_LIST, SCR_KEYBOARD, SCR_WIFI_RESULT, SCR_TOUCH_TEST,
        SCR_SETTINGS, SCR_LOCATION, SCR_DETAIL, SCR_APRS, SCR_STATION, SCR_BEACON, SCR_MESSAGES, SCR_STATIONS, SCR_DMR, SCR_DMR_ACCOUNT, SCR_SAT,
-       SCR_HOME, SCR_COMMON, SCR_RESET, SCR_SYSINFO, SCR_SAT_INFO, SCR_SAT_PASS, SCR_SAT_PICK, SCR_HAM, SCR_HAM_CLOCK, SCR_HAM_BEACONS, SCR_HAM_BAND, SCR_HAM_SEG, SCR_HAM_RPT, SCR_HAM_RPTMAP, SCR_HAM_RPTINFO, SCR_HAM_PROP, SCR_MSG_VIEW, SCR_MSG_QUICK, SCR_MESH, SCR_MESH_MSG, SCR_MESH_NODES, SCR_MESH_NODE, SCR_MESH_MAP, SCR_MESH_FEED, SCR_SLEEP, SCR_SCREEN_LED, SCR_WIFI, SCR_WIFI_NET, SCR_HAM_TOOLS, SCR_HAM_GRID, SCR_HAM_CALC, SCR_HAM_REF, SCR_SAT_DOPPLER, SCR_WEB, SCR_SOUND, SCR_LOG, SCR_LOG_QSO, SCR_HAM_PREFIX, SCR_HAM_MORSE, SCR_HAM_CWRX, SCR_APRS_WX, SCR_SPOTS, SCR_SPOT, SCR_GPS, SCR_HAM_EMG, SCR_HAM_OPEN, SCR_HAM_DTMF, SCR_METAR, SCR_METAR_LIST, SCR_HAM_LOS, SCR_DXC, SCR_DXC_SPOT, SCR_GPS_SKY, SCR_HAM_AURORA, SCR_HAM_SSTV, SCR_SSTV_GAL, SCR_SSTV_VIEW, SCR_SSTV_SEND, SCR_HAM_VHFDX, SCR_APRS_RF, SCR_THEME, SCR_PROP_MENU, SCR_PROP_ALL, SCR_MOON, SCR_PROP_INFO, SCR_SAT_MAP, SCR_RF_LINKS, SCR_APRS_NET, SCR_APRS_FRIENDS, SCR_FORECAST, SCR_APRS_PROX, SCR_IONO, SCR_HAM_OPEN_DET, SCR_AIR_XTRA, SCR_SONDE_TRACK, SCR_HAM_CONTEST, SCR_QUAKE, SCR_DX_MENU, SCR_KEYER, SCR_HELPER, SCR_ACCOUNTS, SCR_HELPER_TEST, SCR_RADIO, SCR_RADIO_LOG, SCR_KIWI_LIST, SCR_KIWI, SCR_RADIO_KEYER, SCR_RADIO_CHANS };
+       SCR_HOME, SCR_COMMON, SCR_RESET, SCR_SYSINFO, SCR_SAT_INFO, SCR_SAT_PASS, SCR_SAT_PICK, SCR_HAM, SCR_HAM_CLOCK, SCR_HAM_BEACONS, SCR_HAM_BAND, SCR_HAM_SEG, SCR_HAM_RPT, SCR_HAM_RPTMAP, SCR_HAM_RPTINFO, SCR_HAM_PROP, SCR_MSG_VIEW, SCR_MSG_QUICK, SCR_MESH, SCR_MESH_MSG, SCR_MESH_NODES, SCR_MESH_NODE, SCR_MESH_MAP, SCR_MESH_FEED, SCR_SLEEP, SCR_SCREEN_LED, SCR_WIFI, SCR_WIFI_NET, SCR_HAM_TOOLS, SCR_HAM_GRID, SCR_HAM_CALC, SCR_HAM_REF, SCR_SAT_DOPPLER, SCR_WEB, SCR_SOUND, SCR_LOG, SCR_LOG_QSO, SCR_HAM_PREFIX, SCR_HAM_MORSE, SCR_HAM_CWRX, SCR_APRS_WX, SCR_SPOTS, SCR_SPOT, SCR_GPS, SCR_HAM_EMG, SCR_HAM_OPEN, SCR_HAM_DTMF, SCR_METAR, SCR_METAR_LIST, SCR_HAM_LOS, SCR_DXC, SCR_DXC_SPOT, SCR_GPS_SKY, SCR_HAM_AURORA, SCR_HAM_SSTV, SCR_SSTV_GAL, SCR_SSTV_VIEW, SCR_SSTV_SEND, SCR_HAM_VHFDX, SCR_APRS_RF, SCR_THEME, SCR_PROP_MENU, SCR_PROP_ALL, SCR_MOON, SCR_PROP_INFO, SCR_SAT_MAP, SCR_RF_LINKS, SCR_APRS_NET, SCR_APRS_FRIENDS, SCR_FORECAST, SCR_APRS_PROX, SCR_IONO, SCR_HAM_OPEN_DET, SCR_AIR_XTRA, SCR_SONDE_TRACK, SCR_HAM_CONTEST, SCR_QUAKE, SCR_DX_MENU, SCR_KEYER, SCR_HELPER, SCR_ACCOUNTS, SCR_HELPER_TEST, SCR_RADIO, SCR_RADIO_LOG, SCR_KIWI_LIST, SCR_KIWI, SCR_RADIO_KEYER, SCR_RADIO_CHANS, SCR_WEBRADIO_LIST, SCR_WEBRADIO, SCR_WEBRADIO_FIND, SCR_GLIDERS, SCR_SITE, SCR_SITE_MORE, SCR_LOOK };
 int screen = SCR_RADAR;
 static uint32_t touchHeldMs = 0;                          // ekrana en son ne zaman, nerede dokunulduğu (basılı tutma)
 static int      touchHeldX = 0, touchHeldY = 0;
@@ -5093,6 +5126,7 @@ static void setupColors() {                             // (tema değişince yen
   green       = uiRgb(0, 180, 25);
   greenDim    = uiRgb(0, 90, 18);
   greenDark   = uiRgb(0, 45, 10);
+  uiRenkler();                                          // 05_arayuz.ino
 }
 
 static int rxCorr(float radius) { return (int)lroundf(radius * X_CORR); }
@@ -5590,7 +5624,7 @@ static void drawStatus() {                              // sol üst köşe
       snprintf(buf, sizeof(buf), "AC: %d", planeCount);
       radarCanvas.setTextColor(C_BRIGHT, C_BLACK);
     } else {
-      snprintf(buf, sizeof(buf), "%s:%d", RFILT_LABEL[radarFilter], shown);
+      snprintf(buf, sizeof(buf), "%s:%d", tr(RFILT_LABEL[radarFilter]), shown);
       radarCanvas.setTextColor(C_YELLOW, C_BLACK);
     }
     radarCanvas.drawString(buf, 12, 32);
@@ -5913,6 +5947,7 @@ static void pushTarget(int x, int y, int state, bool emg) {
 
 // drawRadarFrame() ile çizilen tuvali ekrana yansıtır
 static void presentRadar() {
+  if (ary.perde > 0) return;                            // hızlı ayar paneli açık (kapanınca tam kare basılır)
   lcd.setRotation(0);                     // pushRect yönü kendisi uygular
   if (needFullPush) {
     pushRect(0, 0, 480, 480);
@@ -5957,16 +5992,6 @@ static bool inRect(int px, int py, int x, int y, int w, int h) {
   return px >= x && px < x + w && py >= y && py < y + h;
 }
 
-// Çerçeveli düğme; "active" ise içi dolu çizilir
-static void uiButton(int x, int y, int w, int h, const char* label, bool active) {
-  lcd.fillRect(x, y, w, h, active ? green : (uint16_t)TFT_BLACK);
-  lcd.drawRect(x, y, w, h, greenBright);
-  lcd.setTextDatum(middle_center);
-  lcd.setTextSize(2);
-  lcd.setTextColor(active ? (uint16_t)TFT_BLACK : greenBright, active ? green : (uint16_t)TFT_BLACK);
-  if (lcd.textWidth(label) > w - 4) lcd.setTextSize(1);                    // 5.60: sığmayan (çevrilmiş) yazı küçük boyda
-  lcd.drawString(label, x + w / 2, y + h / 2);
-}
 
 // ---------- Bilgi paneli: yalnızca 800x480'de, radarın sağında ----------
 static void drawAircraftList() {
@@ -5982,7 +6007,7 @@ static void drawAircraftList() {
   lcd.setTextSize(2);
   lcd.setTextColor(radarFilter == RFILT_ALL ? greenBright : (uint16_t)TFT_YELLOW, TFT_BLACK);
   if (radarFilter == RFILT_ALL) lcd.drawString(tr("DETECTED AIRCRAFT"), info.x + info.w / 2, topY + 2);
-  else { snprintf(buf, sizeof(buf), "AIRCRAFT (%s)", RFILT_LABEL[radarFilter]); lcd.drawString(buf, info.x + info.w / 2, topY + 2); }
+  else { snprintf(buf, sizeof(buf), tr("AIRCRAFT (%s)"), tr(RFILT_LABEL[radarFilter])); lcd.drawString(buf, info.x + info.w / 2, topY + 2); }
 
   // En yakın "rows" uçağı mesafeye göre sıralı seç (küçük ekleme sıralaması)
   int idx[16];
@@ -6013,7 +6038,8 @@ static void drawAircraftList() {
     const AircraftPoint& p = planes[idx[row]];
 
     lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
-    snprintf(buf, sizeof(buf), "%.8s", p.flight[0] ? p.flight : tr("UNKNOWN"));
+    snprintf(buf, sizeof(buf), "%s", p.flight[0] ? p.flight : tr("UNKNOWN"));
+    trCut(buf, 8);
     lcd.drawString(buf, boxX + info.colCall, y);
 
     lcd.setTextColor(TFT_WHITE, TFT_BLACK);
@@ -6133,7 +6159,7 @@ static void drawListRows() {
   const int midX = LB_PREV_X + LB_PREV_W + 2;
   lcd.fillRect(midX, LB_Y, LB_NEXT_X - midX - 2, LB_H, TFT_BLACK);
   if (listCount > 0) snprintf(buf, sizeof(buf), "%d-%d/%d", first + 1, last, listCount);
-  else               snprintf(buf, sizeof(buf), radarFilter == RFILT_ALL ? tr("NO AIRCRAFT") : RFILT_LABEL[radarFilter]);
+  else               snprintf(buf, sizeof(buf), radarFilter == RFILT_ALL ? tr("NO AIRCRAFT") : tr(RFILT_LABEL[radarFilter]));
   lcd.setTextDatum(middle_center);
   lcd.setTextSize(2);
   lcd.setTextColor(radarFilter == RFILT_ALL ? greenBright : (uint16_t)TFT_YELLOW, TFT_BLACK);
@@ -6146,7 +6172,8 @@ static void drawListRows() {
     const int y = LIST_ROW_Y0 + (k - first) * LIST_ROW_H + 7;
 
     lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
-    snprintf(buf, sizeof(buf), "%.8s", p.flight[0] ? p.flight : tr("UNKNOWN"));
+    snprintf(buf, sizeof(buf), "%s", p.flight[0] ? p.flight : tr("UNKNOWN"));
+    trCut(buf, 8);
     lcd.drawString(buf, 14, y);
 
     lcd.setTextColor(TFT_WHITE, TFT_BLACK);
@@ -6195,7 +6222,7 @@ static void drawListFooter() {
 
 static void drawListPage() {
   lcd.fillScreen(TFT_BLACK);
-  lcd.drawRect(MARGIN, MARGIN, 470, 470, green);
+  uiCerceve();
   uiButton(LB_RADAR_X, LB_Y, LB_RADAR_W, LB_H, tr("RADAR"), false);
   uiButton(LB_PREV_X,  LB_Y, LB_PREV_W,  LB_H, "<", false);
   uiButton(LB_NEXT_X,  LB_Y, LB_NEXT_W,  LB_H, ">", false);
@@ -6709,31 +6736,12 @@ static void showMessage(const char* line1, const char* line2) {
   if (line2) lcd.drawString(line2, lcd.width() / 2, lcd.height() / 2 + 14);
 }
 
-static void uiTitle(const char* title) {
-  uiTitledScreen = screen;                              // etiket yeniden çizilsin
-  uiBadgeKey = -1;
-  lcd.fillScreen(TFT_BLACK);
-  lcd.drawRect(MARGIN, MARGIN, 470, 470, green);
-  lcd.setTextDatum(top_center);
-  lcd.setTextSize(2);
-  lcd.setTextColor(greenBright, TFT_BLACK);
-  if (lcd.textWidth(title) > 450) lcd.setTextSize(1);
-  lcd.drawString(title, 240, 17);
-  lcd.drawFastHLine(15, 44, 450, greenDark);
-}
 
-static void uiCenterText(const char* text, int y, uint16_t color) {
-  lcd.setTextDatum(top_center);
-  lcd.setTextSize(2);
-  lcd.setTextColor(color, TFT_BLACK);
-  if (lcd.textWidth(text) > 456) lcd.setTextSize(1);
-  lcd.drawString(text, 240, y);
-}
 
 // ---------- Menü ----------
 const int MENU_X = 90, MENU_W = 300, MENU_H = 52, MENU_Y0 = 142, MENU_DY = 62;
 // Mod içi menü: HOME'a dönüş, o modun ayarları (varsa), APRS'te mesajlar, BACK
-enum { MI_HOME = 0, MI_SETTINGS, MI_MESSAGES, MI_BACK, MI_PACKETS, MI_METAR, MI_AFSK, MI_RFLINKS, MI_XTRA };
+enum { MI_HOME = 0, MI_SETTINGS, MI_MESSAGES, MI_BACK, MI_PACKETS, MI_METAR, MI_AFSK, MI_RFLINKS, MI_GLIDERS, MI_BALLOONS };
 
 static int msgUnread();                   // okunmamış mesaj sayısı (aşağıda, APRS bölümünde tanımlı)
 
@@ -6776,30 +6784,15 @@ static int menuItems(int* ids) {
   if (appMode == MODE_MESH) ids[n++] = MI_PACKETS;
   if (appMode == MODE_RADAR) ids[n++] = MI_METAR;
   ids[n++] = MI_BACK;
-  if (appMode == MODE_RADAR) ids[n++] = MI_XTRA;        // planörler ve balonlar (66_planor_balon.ino); BACK'ten sonra: BACK'in sırası değişmesin (kutu sırası aynı)
+  if (appMode == MODE_RADAR) ids[n++] = MI_GLIDERS;     // 66_planor_balon.ino; BACK'ten sonra: BACK'in sırası değişmesin (kutu sırası aynı)
+  if (appMode == MODE_RADAR) ids[n++] = MI_BALLOONS;    // (dizi dolu)
   return n;
 }
 
 static void drawMenu() {
   static const char* const TITLES[4] = {"RADAR MENU", "APRS MENU", "DMR MENU", "SATELLITE MENU"};
-  int ids[6];
-  char label[40];
   uiTitle(appMode <= MODE_SAT ? tr(TITLES[appMode]) : appMode == MODE_MESH ? tr("MESH MENU") : tr("MENU"));
   drawMenuStatus();
-  const int n = menuItems(ids);
-  for (int i = 0; i < n; i++) {
-    bool active = false;
-    if (ids[i] == MI_HOME)          snprintf(label, sizeof(label), tr("HOME"));
-    else if (ids[i] == MI_SETTINGS) snprintf(label, sizeof(label), tr("%s SETTINGS"), appMode == MODE_APRS ? "APRS" : appMode == MODE_DMR ? "DMR" : appMode == MODE_SAT ? tr("SATELLITE") : appMode == MODE_MESH ? "MESH" : "RADAR");
-    else if (ids[i] == MI_BACK)     snprintf(label, sizeof(label), tr("BACK"));
-    else if (ids[i] == MI_PACKETS)  snprintf(label, sizeof(label), tr("PACKET LOG"));
-    else if (ids[i] == MI_METAR)    snprintf(label, sizeof(label), tr("AIRPORT WEATHER"));
-    else if (ids[i] == MI_AFSK)     snprintf(label, sizeof(label), "RF DECODER (AFSK)");
-    else if (ids[i] == MI_RFLINKS)  snprintf(label, sizeof(label), tr("NETWORK"));
-    else if (msgUnread() > 0)       { snprintf(label, sizeof(label), tr("MESSAGES (%d NEW)"), msgUnread()); active = true; }
-    else                            snprintf(label, sizeof(label), tr("MESSAGES"));
-    (void)active;
-  }
   drawMenuTiles();                                      // (5.24: kutular; çizimi 78_kutu_menuler.ino'da)
 }
 
@@ -6835,19 +6828,6 @@ static int unitPreset() {
 }
 enum { LOC_NAME = 0, LOC_LAT, LOC_LON, LOC_ALT, LOC_ROWS };
 
-static void drawValueRow(int row, const char* label, const char* value) {
-  const int y = SET_Y0 + row * SET_DY;
-  lcd.fillRect(SET_X, y, SET_W, SET_H, TFT_BLACK);
-  lcd.drawRect(SET_X, y, SET_W, SET_H, greenDim);
-  lcd.setTextSize(2);
-  if (lcd.textWidth(label) + lcd.textWidth(value) > SET_W - 36) lcd.setTextSize(1);   // 5.60: sığmayan (çevrilmiş) satır küçük boyda
-  lcd.setTextDatum(middle_left);
-  lcd.setTextColor(greenBright, TFT_BLACK);
-  lcd.drawString(label, SET_X + 12, y + SET_H / 2);
-  lcd.setTextDatum(middle_right);
-  lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
-  lcd.drawString(value, SET_X + SET_W - 12, y + SET_H / 2);
-}
 
 static void drawSettingRow(int row) {
   const int slot = row - settingsPage * SET_ROWS;
@@ -6888,7 +6868,7 @@ static void drawSettingRow(int row) {
         avail++;
         on += (satEnabled >> k) & 1;
       }
-      snprintf(v, sizeof(v), "%d of %d >", on, avail);
+      snprintf(v, sizeof(v), tr("%d of %d >"), on, avail);
       drawValueRow(slot, tr("SATELLITES"), v);
     } else {
       const int c = row - SSET_CUST1;
@@ -6960,7 +6940,7 @@ static void drawSettingRow(int row) {
     case SET_LABELS:    drawValueRow(slot, tr("LABELS"), labelMode == LABELS_SHORT ? tr("SHORT") : labelMode == LABELS_LONG ? tr("LONG") : tr("ALWAYS")); break;
     case SET_TRAILS:    drawValueRow(slot, tr("TRAILS"), showTrails ? tr("ON") : tr("OFF"));            break;
     case SET_MOTION:    drawValueRow(slot, tr("MOTION"), smoothMotion ? tr("SMOOTH") : tr("STEPS"));    break;
-    case SET_FILTER:    drawValueRow(slot, tr("FILTER"), RFILT_LABEL[radarFilter]);             break;
+    case SET_FILTER:    drawValueRow(slot, tr("FILTER"), tr(RFILT_LABEL[radarFilter]));             break;
     default: {
       if (adsbLocalUrl[0]) snprintf(v, sizeof(v), "%.16s >", adsbLocalUrl + (!strncmp(adsbLocalUrl, "http://", 7) ? 7 : !strncmp(adsbLocalUrl, "https://", 8) ? 8 : 0));
       else                 snprintf(v, sizeof(v), tr("(off) >"));
@@ -7228,7 +7208,7 @@ static void drawDetailRows() {
   else if (p.altitudeFt == ALT_UNKNOWN) snprintf(v, sizeof(v), "---");
   else {
     fmtAltitude(a, sizeof(a), p.altitudeFt);
-    if (p.vertRateFpm == NO_VALUE || abs(p.vertRateFpm) < 100) snprintf(v, sizeof(v), "%.15s  level", a);
+    if (p.vertRateFpm == NO_VALUE || abs(p.vertRateFpm) < 100) snprintf(v, sizeof(v), tr("%.15s  level"), a);
     else if (unitAlt) snprintf(v, sizeof(v), "%.15s  %+.1fm/s", a, p.vertRateFpm * 0.00508f);
     else              snprintf(v, sizeof(v), "%.15s  %+dfpm", a, p.vertRateFpm);
   }
@@ -7307,7 +7287,7 @@ static void drawDetailButtons() {
 
 static void drawDetail() {
   lcd.fillScreen(TFT_BLACK);
-  lcd.drawRect(MARGIN, MARGIN, 470, 470, green);
+  uiCerceve();
   drawDetailHeader();
   drawDetailRows();
   drawDetailButtons();
@@ -7606,7 +7586,7 @@ static void drawWifiList() {
     const int i = scanPage * WL_ROWS + r;
     if (i > scanCount) break;
     const int y = WL_ROW_Y0 + r * WL_ROW_H;
-    lcd.drawRect(12, y, 456, WL_ROW_H - 6, greenDim);
+    uiKutu(12, y, 456, WL_ROW_H - 6, 0, greenDim);
     if (i == scanCount) {                               // listenin sonu: adı elle yazılan (gizli) ağ
       lcd.setTextDatum(top_left);
       lcd.setTextSize(2);
@@ -7652,9 +7632,9 @@ static void drawWifiList() {
 // ---------- Ekran klavyesi ----------
 // Tuş numaraları: 0-9 üst sıra, 10-18 orta sıra, 19 SHIFT, 20-26 alt sıra,
 // 27 DEL, 28 harf/rakam geçişi, 29 boşluk, 30 CANCEL, 31 OK
-const int KB_KEYS = 32;
+const int KB_KEYS = 38;                                 // 0-31 ortak; 32-37 yalnızca Türkçe Q harf sayfasında (ğ ü ş i ö ç)
 enum { KEY_NONE = 0, KEY_SHIFT = -1, KEY_DEL = -2, KEY_MODE = -3, KEY_CANCEL = -4, KEY_OK = -5 };
-enum { KB_WIFI_PASS = 1, KB_LOC_NAME, KB_LOC_LAT, KB_LOC_LON, KB_CALLSIGN, KB_BCN_COMMENT, KB_BCN_STATUS, KB_MSG_TO, KB_MSG_TEXT, KB_DMR_TG, KB_DMR_ID, KB_DMR_PASS, KB_DMR_MASTER, KB_RPT_NAME, KB_RPT_FREQ, KB_RPT_TONE, KB_QUICK_CALL, KB_QUICK_PREFIX, KB_QUICK_TEXT, KB_MESH_HOST, KB_MESH_USER, KB_MESH_PASS, KB_MESH_ROOT, KB_MESH_CHAN, KB_MESH_TEXT, KB_WIFI_SSID, KB_GRID, KB_CALC_FREQ, KB_CALC_PWR, KB_CALC_SWR, KB_LOG_CALL, KB_LOG_FREQ, KB_LOG_RSTS, KB_LOG_RSTR, KB_LOG_NOTE, KB_LOG_TIME, KB_LOG_FIND, KB_PREFIX, KB_MORSE_TEXT, KB_METAR, KB_DXC_HOST, KB_DXC_WATCH, KB_ADSB_URL, KB_SAT_CATNR, KB_MESH_PORT, KB_MESH_PSK, KB_APRS_SERVER, KB_APRS_PORT, KB_LOC_ALT, KB_SAT_DX, KB_FRIEND, KB_KEYER, KB_KIWI_FREQ, KB_RADIO_NAME, KB_RADIO_FREQ };   // klavyenin ne için açıldığı
+enum { KB_WIFI_PASS = 1, KB_LOC_NAME, KB_LOC_LAT, KB_LOC_LON, KB_CALLSIGN, KB_BCN_COMMENT, KB_BCN_STATUS, KB_MSG_TO, KB_MSG_TEXT, KB_DMR_TG, KB_DMR_ID, KB_DMR_PASS, KB_DMR_MASTER, KB_RPT_NAME, KB_RPT_FREQ, KB_RPT_TONE, KB_QUICK_CALL, KB_QUICK_PREFIX, KB_QUICK_TEXT, KB_MESH_HOST, KB_MESH_USER, KB_MESH_PASS, KB_MESH_ROOT, KB_MESH_CHAN, KB_MESH_TEXT, KB_WIFI_SSID, KB_GRID, KB_CALC_FREQ, KB_CALC_PWR, KB_CALC_SWR, KB_LOG_CALL, KB_LOG_FREQ, KB_LOG_RSTS, KB_LOG_RSTR, KB_LOG_NOTE, KB_LOG_TIME, KB_LOG_FIND, KB_PREFIX, KB_MORSE_TEXT, KB_METAR, KB_DXC_HOST, KB_DXC_WATCH, KB_ADSB_URL, KB_SAT_CATNR, KB_MESH_PORT, KB_MESH_PSK, KB_APRS_SERVER, KB_APRS_PORT, KB_LOC_ALT, KB_SAT_DX, KB_FRIEND, KB_KEYER, KB_KIWI_FREQ, KB_KIWI_HOST, KB_RADIO_NAME, KB_RADIO_FREQ, KB_RADIO_FIND, KB_SITE_HOST, KB_SITE_USER, KB_SITE_PASS };   // klavyenin ne için açıldığı
 
 // ---------- WIFI sayfası: kayıtlı ağlar ----------
 const int WN_ROW_Y0 = 128, WN_ROW_H = 64;
@@ -7691,10 +7671,10 @@ static void drawWifiPage() {
   lcd.drawString(buf, 240, 50);
   lcd.setTextSize(1);
   lcd.setTextColor(green, TFT_BLACK);
-  if (conn) snprintf(buf, sizeof(buf), "%d dBm - channel %d - IP %s%s", (int)WiFi.RSSI(), (int)WiFi.channel(), WiFi.localIP().toString().c_str(), wifiMetered ? " - DATA SAVER" : "");
+  if (conn) snprintf(buf, sizeof(buf), tr("%d dBm - channel %d - IP %s%s"), (int)WiFi.RSSI(), (int)WiFi.channel(), WiFi.localIP().toString().c_str(), wifiMetered ? tr(" - DATA SAVER") : "");
   else      snprintf(buf, sizeof(buf), tr("looking for a saved network every 30 s"));
   lcd.drawString(buf, 240, 76);
-  snprintf(buf, sizeof(buf), "MAC %s - drops since start: %lu", WiFi.macAddress().c_str(), (unsigned long)wifiDrops);
+  snprintf(buf, sizeof(buf), tr("MAC %s - drops since start: %lu"), WiFi.macAddress().c_str(), (unsigned long)wifiDrops);
   lcd.setTextColor(greenDim, TFT_BLACK);
   lcd.drawString(buf, 240, 90);
   lcd.setTextDatum(top_left);
@@ -7703,7 +7683,7 @@ static void drawWifiPage() {
 
   for (int i = 0; i < WIFI_NETS; i++) {
     const int y = WN_ROW_Y0 + i * WN_ROW_H;
-    lcd.drawRect(12, y, 456, WN_ROW_H - 8, i < wifiNetCount ? greenDim : greenDark);
+    uiKutu(12, y, 456, WN_ROW_H - 8, 0, i < wifiNetCount ? greenDim : greenDark);
     lcd.setTextDatum(top_left);
     if (i >= wifiNetCount) {
       lcd.setTextSize(1);
@@ -7722,7 +7702,7 @@ static void drawWifiPage() {
     else if (rssi != 0)  snprintf(buf, sizeof(buf), tr("in range, %d dBm"), rssi);
     else                 snprintf(buf, sizeof(buf), (nt.flags & WN_HIDDEN) ? tr("hidden network") : tr("not in range"));
     if (nt.flags & WN_FIRST)   snprintf(buf + strlen(buf), sizeof(buf) - strlen(buf), " - FIRST");
-    if (nt.flags & WN_METERED) snprintf(buf + strlen(buf), sizeof(buf) - strlen(buf), " - DATA SAVER");
+    if (nt.flags & WN_METERED) snprintf(buf + strlen(buf), sizeof(buf) - strlen(buf), tr(" - DATA SAVER"));
     if (nt.flags & WN_LOC)     snprintf(buf + strlen(buf), sizeof(buf) - strlen(buf), " - LOC: %.16s", nt.locName);
     lcd.setTextSize(1);
     lcd.setTextColor(here ? greenBright : green, TFT_BLACK);
@@ -7878,9 +7858,36 @@ static char kbTitle[80] = "";             // ikinci satır: ağ adı, ipucu vb.
 static int  kbFlashKey = -1;              // basıldığı için parlak çizilen tuş
 static uint32_t kbFlashUntil = 0;
 
+// Türkçe Q harfleri (5.73): UTF-32; satır düzeni 12 + 11 + 9 tuş. Yalnızca arayüz dili Türkçeyken ve Türkçe harf kabul eden
+// serbest metin alanlarında (MESH mesajı, radyo istasyonu arama). Çağrı işareti, APRS metni, parola gibi alanlar ASCII'dir.
+static const uint16_t KB_TR_X[2][6] = {
+  {0x011F, 0x00FC, 0x015F, 'i',    0x00F6, 0x00E7},     // ğ ü ş i ö ç
+  {0x011E, 0x00DC, 0x015E, 0x0130, 0x00D6, 0x00C7},     // Ğ Ü Ş İ Ö Ç
+};
+
+static bool kbTrField() {
+  return uiLang == LANG_TR && (kbPurpose == KB_MESH_TEXT || kbPurpose == KB_RADIO_FIND);
+}
+
+// Ekrandaki sayfa Türkçe Q harf sayfası mı (rakam ve işaret sayfaları her dilde aynıdır)
+static bool kbTrPage() {
+  return kbMode < 2 && kbTrField();
+}
+
 static void kbKeyRect(int k, int& x, int& y, int& w, int& h) {
   const int pitch = 48, kw = 44, y0 = 126, dy = 64;
   h = 58;
+  if (k >= 32 && !kbTrPage()) { x = y = w = h = 0; return; }
+  if (kbTrPage() && k != 28 && k != 29 && k != 30 && k != 31) {
+    const int p = 40, tw = 37;
+    if (k < 10 || k == 32 || k == 33)       { x = 1 + (k < 10 ? k : k - 22) * p;             y = y0; }            // qwertyuıop ğü
+    else if (k < 19 || k == 34 || k == 35)  { x = 21 + (k < 19 ? k - 10 : k - 25) * p;       y = y0 + dy; }       // asdfghjkl şi
+    else if (k == 19)                       { x = 1;   y = y0 + 2 * dy; w = 56; return; }
+    else if (k == 27)                       { x = 422; y = y0 + 2 * dy; w = 56; return; }
+    else                                    { x = 61 + (k < 27 ? k - 20 : k - 29) * p;       y = y0 + 2 * dy; }   // zxcvbnm öç
+    w = tw;
+    return;
+  }
   if (k < 10)       { x = 2 + k * pitch;          y = y0;          w = kw; }
   else if (k < 19)  { x = 26 + (k - 10) * pitch;  y = y0 + dy;     w = kw; }
   else if (k == 19) { x = 2;                      y = y0 + 2 * dy; w = 66; }
@@ -7894,6 +7901,8 @@ static void kbKeyRect(int k, int& x, int& y, int& w, int& h) {
 
 // Tuşun o anki sayfadaki anlamı: > 0 ise karakter, < 0 ise özel tuş
 static int kbKeyCode(int k) {
+  if (k >= 32) return kbTrPage() ? (int)KB_TR_X[kbMode][k - 32] : (int)KEY_NONE;
+  if (k == 7 && kbMode == 0 && kbTrPage()) return 0x0131;                                  // ı (büyüğü I, i harfinin büyüğü İ)
   if (k < 10)  return KB_ROWS[kbMode][0][k];
   if (k < 19)  { const char c = KB_ROWS[kbMode][1][k - 10]; return c == ' ' ? 0 : c; }   // boşluk: tuş yok
   if (k == 19) return KEY_SHIFT;
@@ -7905,42 +7914,53 @@ static int kbKeyCode(int k) {
   return KEY_OK;
 }
 
+// Bir harfi UTF-8 olarak yazar (en çok iki bayt); yazılan bayt sayısını döndürür
+static int kbPutChar(char* dst, int code) {
+  if (code < 0x80) { dst[0] = (char)code; return 1; }
+  dst[0] = (char)(0xC0 | (code >> 6));
+  dst[1] = (char)(0x80 | (code & 0x3F));
+  return 2;
+}
+
 static void kbDrawKey(int k, bool pressed) {
   int x, y, w, h;
-  char label[8];
+  char label[16];
   kbKeyRect(k, x, y, w, h);
   const int code = kbKeyCode(k);
   if (code == KEY_NONE) {                               // bu sayfada kullanılmayan tuş
-    lcd.fillRect(x, y, w, h, TFT_BLACK);
+    if (w > 0) lcd.fillRect(x, y, w, h, TFT_BLACK);
     return;
   }
   // Büyük harf kilidi açıkken SHIFT tuşu dolu görünür
   const bool active = pressed || (k == 19 && kbMode == 1);
 
   if (code > ' ') {                                     // tek karakter: iri yazılır
-    label[0] = (char)code;
-    label[1] = '\0';
+    label[kbPutChar(label, code)] = '\0';
     uiButton(x, y, w, h, "", active);
     lcd.setTextSize(3);
     lcd.drawString(label, x + w / 2, y + h / 2);
     return;
   }
-  if (code == KEY_SHIFT)       snprintf(label, sizeof(label), "%s", kbMode < 2 ? "SHIFT" : (kbMode == 2 ? "#+=" : "123"));
+  if (code == KEY_SHIFT)       snprintf(label, sizeof(label), "%s", kbMode < 2 ? tr("SHIFT") : (kbMode == 2 ? "#+=" : "123"));
   else if (code == KEY_DEL)    snprintf(label, sizeof(label), tr("DEL"));
   else if (code == KEY_MODE)   snprintf(label, sizeof(label), "%s", kbMode < 2 ? "123" : "ABC");
   else if (code == KEY_CANCEL) snprintf(label, sizeof(label), tr("CANCEL"));
   else if (code == KEY_OK)     snprintf(label, sizeof(label), tr("OK"));
-  else                         snprintf(label, sizeof(label), "SPACE");
+  else                         snprintf(label, sizeof(label), tr("SPACE"));
   uiButton(x, y, w, h, label, active);
 }
 
 static void kbDrawText() {
-  char buf[40];
-  const int len = (int)strlen(kbText);
-  const int visible = 34;                               // kutuya sığan karakter sayısı
-  snprintf(buf, sizeof(buf), "%.34s_", len > visible ? kbText + (len - visible) : kbText);
+  char buf[80];
+  const int visible = 34;                               // kutuya sığan harf sayısı (Türkçe harf iki bayttır)
+  const char* from = kbText + strlen(kbText);
+  for (int n = 0; from > kbText && n < visible; n++) {
+    from--;
+    while (from > kbText && ((uint8_t)*from & 0xC0) == 0x80) from--;
+  }
+  snprintf(buf, sizeof(buf), "%s_", from);
   lcd.fillRect(8, 70, 464, 44, TFT_BLACK);
-  lcd.drawRect(8, 70, 464, 44, greenBright);
+  uiKutu(8, 70, 464, 44, 0, greenBright);
   lcd.setTextDatum(middle_left);
   lcd.setTextSize(2);
   lcd.setTextColor(TFT_WHITE, TFT_BLACK);
@@ -7961,7 +7981,8 @@ static void drawKeyboard() {
 }
 
 static void drawAllKeys() {
-  for (int k = 0; k < 30; k++) kbDrawKey(k, false);     // CANCEL ve OK değişmez
+  if (kbTrField()) lcd.fillRect(0, 126, 480, 186, TFT_BLACK);              // harf ve rakam sayfalarının tuş yerleri farklı
+  for (int k = 0; k < KB_KEYS; k++) if (k != 30 && k != 31) kbDrawKey(k, false);     // CANCEL ve OK değişmez
   kbFlashKey = -1;
 }
 
@@ -8086,7 +8107,7 @@ static void enterWifiSetup(bool fromBoot) {
 // İki tam ekran 16 bit resim, ikisi de PSRAM'de ve ekranın fiziksel yönünde:
 // taban harita ve onun üstüne çizilmiş hali (ekrana kopyalanan budur).
 static LGFX_Sprite mapSprite;
-static LGFX_Sprite aprsFrame;
+static Arayuz<LGFX_Sprite> aprsFrame;
 static bool   mapSpritesOk = false;
 // Haritaya başka bir yerden bakma (röle sayfasındaki ON MAP): harita o noktayı ortalar. APRS
 // modundan çıkınca biter; istasyonlar yine kendi konumumuzun çevresinden gelir.
@@ -8164,6 +8185,7 @@ static void mapBuild() {
     mapSprite.setColorDepth(16);
     mapSprite.setFont(&trFont);
     aprsFrame.setFont(&trFont);
+    aprsFrame.tuval = true;
     aprsFrame.setPsram(true);
     aprsFrame.setColorDepth(16);
     mapSpritesOk = mapSprite.createSprite(480, 480) && aprsFrame.createSprite(480, 480);
@@ -8225,7 +8247,7 @@ static void mapBuild() {
       }
       if (code != 0) {
         if (code == -103) {
-          snprintf(mapError, sizeof(mapError), "DATA SAVER (OFFLINE MAP)");
+          snprintf(mapError, sizeof(mapError), tr("DATA SAVER (OFFLINE MAP)"));
           netAbort = true;
         } else if (code == 429 || code == 403 || code == -104) {
           snprintf(mapError, sizeof(mapError), tr("OSM RATE LIMIT (WAIT 60s)"));
@@ -8287,13 +8309,13 @@ static int aprsGlyph(char table, char code) {
 static const char* aprsGlyphName(int glyph) {
   static const char* const NAMES[] = {"Station", "Vehicle", "Home station", "Digipeater", "Gateway (iGate)",
                                       "Weather station", "Person", "Aircraft / balloon", "Boat", "Repeater / node"};
-  return NAMES[glyph];
+  return tr(NAMES[glyph]);
 }
 
 // Liste satırına sığan kısa tür adı
 static const char* aprsGlyphShort(int glyph) {
   static const char* const NAMES[] = {"Station", "Vehicle", "Home", "Digi", "iGate", "Weather", "Person", "Aircraft", "Boat", "Repeater"};
-  return NAMES[glyph];
+  return tr(NAMES[glyph]);
 }
 
 const uint32_t APRS_OLD_MS = 30UL * 60UL * 1000UL;           // bundan eski istasyon soluk çizilir
@@ -8585,7 +8607,7 @@ static void aprsDrawStatus() {
   char buf[88];
   uint16_t color = TFT_WHITE;
   if (!cfgCall[0]) {
-    snprintf(buf, sizeof(buf), " SET YOUR CALLSIGN: HOME > SETTINGS > CALLSIGN ");
+    snprintf(buf, sizeof(buf), tr(" SET YOUR CALLSIGN: HOME > SETTINGS > CALLSIGN "));
     color = TFT_YELLOW;
   } else if (WiFi.status() != WL_CONNECTED) {
     snprintf(buf, sizeof(buf), tr(" APRS-IS: no WiFi "));
@@ -8601,12 +8623,12 @@ static void aprsDrawStatus() {
     } else {
       snprintf(buf, sizeof(buf), tr(" APRS-IS online: %d stations, %lu packets"), stationCount, (unsigned long)aprsPackets);
       color = uiRgb(0, 255, 35);
-      if (meshUnread > 0) { appendf(buf, sizeof(buf), ", MESH: %d NEW", (int)meshUnread); color = TFT_YELLOW; }
-      if (wifiMetered) appendf(buf, sizeof(buf), ", DATA SAVER: no new map");
+      if (meshUnread > 0) { appendf(buf, sizeof(buf), tr(", MESH: %d NEW"), (int)meshUnread); color = TFT_YELLOW; }
+      if (wifiMetered) appendf(buf, sizeof(buf), tr(", DATA SAVER: no new map"));
       if (beaconOn) {                                   // kendi gönderimimizin durumu
-        if (!aprsVerified)   { appendf(buf, sizeof(buf), ", NOT VERIFIED"); color = TFT_YELLOW; }
-        else if (beaconSent) appendf(buf, sizeof(buf), ", beacon %lum ago", (unsigned long)((millis() - beaconLastMs) / 60000));
-        else                 appendf(buf, sizeof(buf), ", beacon soon");
+        if (!aprsVerified)   { appendf(buf, sizeof(buf), tr(", NOT VERIFIED")); color = TFT_YELLOW; }
+        else if (beaconSent) appendf(buf, sizeof(buf), tr(", beacon %lum ago"), (unsigned long)((millis() - beaconLastMs) / 60000));
+        else                 appendf(buf, sizeof(buf), tr(", beacon soon"));
       }
       appendf(buf, sizeof(buf), " ");
     }
@@ -8632,8 +8654,7 @@ static void drawMessageButton() {
   const int unread = msgUnread();
   const uint16_t color = unread > 0 ? (uint16_t)TFT_YELLOW : greenBright;
   const int ex = MAPB_MSG_X + 13, ey = MAPB_Y + 11, ew = 34, eh = 21;      // zarfın kendisi
-  aprsFrame.fillRect(MAPB_MSG_X, MAPB_Y, MAPB_MSG_W, MAPB_H, TFT_BLACK);
-  aprsFrame.drawRect(MAPB_MSG_X, MAPB_Y, MAPB_MSG_W, MAPB_H, color);
+  uiHaritaDugme(MAPB_MSG_X, MAPB_Y, MAPB_MSG_W, MAPB_H, "", color);
   if (unread > 0) aprsFrame.fillRect(ex, ey, ew, eh, color);
   else            aprsFrame.drawRect(ex, ey, ew, eh, color);
   const uint16_t flap = unread > 0 ? (uint16_t)TFT_BLACK : color;          // kapağın iki çizgisi
@@ -8654,22 +8675,12 @@ static void drawMessageButton() {
 static void frameButton(int x, int y, int w, int h, const char* label, uint16_t col) {
   label = tr(label);   // v5.60: language
   const uint16_t c = col ? col : greenBright;
-  aprsFrame.fillRect(x, y, w, h, TFT_BLACK);
-  aprsFrame.drawRect(x, y, w, h, c);
-  aprsFrame.setTextDatum(middle_center);
-  aprsFrame.setTextSize(2);
-  aprsFrame.setTextColor(c, TFT_BLACK);
-  aprsFrame.drawString(label, x + w / 2, y + h / 2);
+  uiHaritaDugme(x, y, w, h, label, c);
 }
 
 // Harita kenarı kaydırma okları
 static void drawPanArrow(int x, int y, int w, int h, const char* sym) {
-  aprsFrame.fillRect(x, y, w, h, TFT_BLACK);
-  aprsFrame.drawRect(x, y, w, h, greenDim);
-  aprsFrame.setTextDatum(middle_center);
-  aprsFrame.setTextSize(2);
-  aprsFrame.setTextColor(greenBright, TFT_BLACK);
-  aprsFrame.drawString(sym, x + w / 2, y + h / 2);
+  uiHaritaDugme(x, y, w, h, sym, greenDim);
 }
 
 // APRS ekranını çizer. retry: daha önce hata alınmışsa haritayı yeniden dene.
@@ -8756,12 +8767,7 @@ static void drawAprsScreen(bool retry) {
       if (!messages[i].out && messages[i].state == MSG_NEW) last = i;
     }
     snprintf(buf, sizeof(buf), "MSG %s: %.22s", messages[last].peer, messages[last].text);
-    aprsFrame.fillRect(MSG_BAN_X, MSG_BAN_Y, MSG_BAN_W, MSG_BAN_H, TFT_BLACK);
-    aprsFrame.drawRect(MSG_BAN_X, MSG_BAN_Y, MSG_BAN_W, MSG_BAN_H, TFT_YELLOW);
-    aprsFrame.setTextDatum(middle_center);
-    aprsFrame.setTextSize(2);
-    aprsFrame.setTextColor(TFT_YELLOW, TFT_BLACK);
-    aprsFrame.drawString(buf, 240, MSG_BAN_Y + MSG_BAN_H / 2);
+    uiHaritaDugme(MSG_BAN_X, MSG_BAN_Y, MSG_BAN_W, MSG_BAN_H, buf, TFT_YELLOW);
   }
 
   aprsDrawStatus();
@@ -8775,6 +8781,7 @@ static void drawAprsScreen(bool retry) {
   aprsDirty = false;
   aprsLastDrawMs = millis();
 
+  if (ary.perde > 0) return;                            // hızlı ayar paneli açık: kapanınca sayfa yeniden çizilir
   // Çerçeve zaten fiziksel yönde: ekrana döndürmeden, satır satır kopyalanır
   lcd.setRotation(0);
   lcd.pushImage(0, 0, 480, 480, (const uint16_t*)aprsFrame.getBuffer());
@@ -8944,8 +8951,8 @@ static void drawStationRows() {
   if (age < 120)       snprintf(v, sizeof(v), tr("%lu s ago"), (unsigned long)age);
   else if (age < 7200) snprintf(v, sizeof(v), tr("%lu min ago"), (unsigned long)(age / 60));
   else                 snprintf(v, sizeof(v), tr("%lu h ago"), (unsigned long)(age / 3600));
-  if (st.packets == 0) appendf(v, sizeof(v), "  (site)");      // canlı duyulmadı, siteden biliniyor (81_site.ino)
-  else                 appendf(v, sizeof(v), "  (%u pkts)", (unsigned)st.packets);
+  if (st.packets == 0) appendf(v, sizeof(v), tr("  (site)"));      // canlı duyulmadı, siteden biliniyor (81_site.ino)
+  else                 appendf(v, sizeof(v), tr("  (%u pkts)"), (unsigned)st.packets);
   detailRow(row++, "LAST HEARD", v, TFT_WHITE);
 
   fmtDistance(a, sizeof(a), distanceKm(homeLat, homeLon, st.lat, st.lon));
@@ -8957,7 +8964,7 @@ static void drawStationRows() {
 
   // APRS yer trafiğidir: hız km/sa, yükseklik metre (uçak birimi ayarından bağımsız)
   if (st.course >= 0 && st.speedKmh >= 0) {
-    snprintf(v, sizeof(v), "%03d deg  %d km/h", st.course, (int)lroundf(st.speedKmh));
+    snprintf(v, sizeof(v), tr("%03d deg  %d km/h"), st.course, (int)lroundf(st.speedKmh));
     detailRow(row++, "COURSE", v, TFT_WHITE);
   }
   if (st.altM != NO_VALUE) {
@@ -8971,9 +8978,9 @@ static void drawStationRows() {
       detailRow(row++, "TEMP", v, TFT_YELLOW);
     }
     if (st.windKmh > -900) {
-      if (st.windDir >= 0) snprintf(v, sizeof(v), "%03d deg  %d km/h", st.windDir % 360, (int)lroundf(st.windKmh));
+      if (st.windDir >= 0) snprintf(v, sizeof(v), tr("%03d deg  %d km/h"), st.windDir % 360, (int)lroundf(st.windKmh));
       else                 snprintf(v, sizeof(v), "%d km/h", (int)lroundf(st.windKmh));
-      if (st.gustKmh > -900 && st.gustKmh > st.windKmh) appendf(v, sizeof(v), "  gust %d", (int)lroundf(st.gustKmh));
+      if (st.gustKmh > -900 && st.gustKmh > st.windKmh) appendf(v, sizeof(v), tr("  gust %d"), (int)lroundf(st.gustKmh));
       detailRow(row++, "WIND", v, TFT_YELLOW);
     }
     if (st.pressureHpa > -900) {
@@ -8984,7 +8991,7 @@ static void drawStationRows() {
       v[0] = '\0';
       if (st.rainMm > -900)    appendf(v, sizeof(v), "1h %.1f ", st.rainMm);
       if (st.rain24Mm > -900)  appendf(v, sizeof(v), "24h %.1f ", st.rain24Mm);
-      if (st.rainMidMm > -900) appendf(v, sizeof(v), "day %.1f ", st.rainMidMm);
+      if (st.rainMidMm > -900) appendf(v, sizeof(v), tr("day %.1f "), st.rainMidMm);
       appendf(v, sizeof(v), "mm");
       detailRow(row++, "RAIN", v, TFT_YELLOW);
     }
@@ -9026,7 +9033,7 @@ static void drawStation() {
   const AprsStation& st = selStation;
   char buf[48];
   lcd.fillScreen(TFT_BLACK);
-  lcd.drawRect(MARGIN, MARGIN, 470, 470, green);
+  uiCerceve();
   lcd.setTextDatum(top_center);
   lcd.setTextSize(3);
   lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
@@ -9034,10 +9041,10 @@ static void drawStation() {
   lcd.setTextSize(2);
   lcd.setTextColor(greenBright, TFT_BLACK);
   lcd.drawString(aprsGlyphName(aprsGlyph(st.symTable, st.symCode)), 240, 46);
-  if (st.isObject && st.from[0]) snprintf(buf, sizeof(buf), "object reported by %.9s", st.from);
-  else                           snprintf(buf, sizeof(buf), "APRS symbol %c%c", st.symTable, st.symCode);
+  if (st.isObject && st.from[0]) snprintf(buf, sizeof(buf), tr("object reported by %.9s"), st.from);
+  else                           snprintf(buf, sizeof(buf), tr("APRS symbol %c%c"), st.symTable, st.symCode);
   lcd.setTextColor(green, TFT_BLACK);
-  if (st.emergency) { snprintf(buf, sizeof(buf), "EMERGENCY (Mic-E status)"); lcd.setTextColor(uiRgb(255, 60, 60), TFT_BLACK); }
+  if (st.emergency) { snprintf(buf, sizeof(buf), tr("EMERGENCY (Mic-E status)")); lcd.setTextColor(uiRgb(255, 60, 60), TFT_BLACK); }
   lcd.drawString(buf, 240, 72);
   aprsStationRepeater();                                // röle listesindeyse frekans bilgileri (72_rf_baglanti.ino)
   lcd.drawFastHLine(15, 130, 450, greenDark);
@@ -9080,15 +9087,15 @@ static void drawWxPanel(int h, int kind, uint32_t nowMin, uint32_t spanMin) {
   lcd.setTextSize(1);
   lcd.setTextDatum(top_left);
   lcd.setTextColor(col, TFT_BLACK);
-  if (!any) { snprintf(buf, sizeof(buf), tr("%s: not reported by this station"), NAME[kind]); lcd.drawString(buf, WXG_X + 6, y0 + 5); return; }
+  if (!any) { snprintf(buf, sizeof(buf), tr("%s: not reported by this station"), tr(NAME[kind])); lcd.drawString(buf, WXG_X + 6, y0 + 5); return; }
   if (kind == 2) { lo = 0; if (hi < 10) hi = 10; }                        // rüzgâr sıfırdan başlar
   else {
     const float minSpan = kind == 0 ? 2.0f : 2.0f;                        // düz çizgi abartılmasın
     if (hi - lo < minSpan) { const float mid = (hi + lo) / 2; lo = mid - minSpan / 2; hi = mid + minSpan / 2; }
   }
-  if (kind == 0 && w.pt[w.count - 1].hum != 255) snprintf(buf, sizeof(buf), "%s   now %.1f   humidity %d %%", NAME[kind], last, (int)w.pt[w.count - 1].hum);
-  else if (kind == 2 && w.pt[w.count - 1].gust != 255) snprintf(buf, sizeof(buf), "%s   now %.0f   gust %d (dots)", NAME[kind], last, (int)w.pt[w.count - 1].gust);
-  else snprintf(buf, sizeof(buf), kind == 2 ? "%s   now %.0f" : "%s   now %.1f", NAME[kind], last);
+  if (kind == 0 && w.pt[w.count - 1].hum != 255) snprintf(buf, sizeof(buf), tr("%s   now %.1f   humidity %d %%"), tr(NAME[kind]), last, (int)w.pt[w.count - 1].hum);
+  else if (kind == 2 && w.pt[w.count - 1].gust != 255) snprintf(buf, sizeof(buf), tr("%s   now %.0f   gust %d (dots)"), tr(NAME[kind]), last, (int)w.pt[w.count - 1].gust);
+  else snprintf(buf, sizeof(buf), kind == 2 ? tr("%s   now %.0f") : tr("%s   now %.1f"), tr(NAME[kind]), last);
   lcd.drawString(buf, WXG_X + 6, y0 + 5);
   lcd.setTextColor(green, TFT_BLACK);
   lcd.setTextDatum(middle_right);
@@ -9229,7 +9236,7 @@ static void drawStationList() {
     if (strcasecmp(st.name, cfgCall) == 0)             color = TFT_YELLOW;      // kendi istasyonumuz
     else if (secs * 1000UL > APRS_OLD_MS)              color = greenDim;        // yarım saattir duyulmadı
     lcd.setTextColor(color, TFT_BLACK);
-    lcd.drawString(buf, 16, LIST_ROW_Y0 + r * LIST_ROW_H + LIST_ROW_H / 2);
+    lcd.drawTablo(buf, 16, LIST_ROW_Y0 + r * LIST_ROW_H + LIST_ROW_H / 2);
   }
 
   // Üst çubuğun ortası: sayfa; alt: sıralama düğmesi ve istasyon sayısı
@@ -9251,7 +9258,7 @@ static void drawStationList() {
 
 static void drawStationListPage() {
   lcd.fillScreen(TFT_BLACK);
-  lcd.drawRect(MARGIN, MARGIN, 470, 470, green);
+  uiCerceve();
   uiButton(LB_RADAR_X, LB_Y, LB_RADAR_W, LB_H, tr("MAP"), false);
   uiButton(LB_PREV_X,  LB_Y, LB_PREV_W,  LB_H, "<", false);
   uiButton(LB_NEXT_X,  LB_Y, LB_NEXT_W,  LB_H, ">", false);
@@ -9423,7 +9430,7 @@ static void aprsClearMapCache() {
     return;
   }
   Serial.println("FFat baglanamiyor: hicbir sey silinmedi");
-  showMessage(tr("STORAGE CANNOT BE OPENED"), tr("nothing erased - FACTORY RESET formats it"));
+  showMessage(tr("STORAGE CANNOT BE OPENED"), tr("nothing erased; use FACTORY RESET"));
   delay(2500);
 }
 
@@ -9472,15 +9479,15 @@ static const char* msgStateText(int index, char* tmp, size_t n, uint16_t& color)
   const AprsMessage& m = messages[index];
   color = TFT_WHITE;
   if (m.out) {
-    if (m.state == MSG_DELIVERED)     { color = greenBright; return "delivered"; }
-    if (m.state == MSG_FAILED)        { color = uiRgb(255, 80, 80); return "NO ACK"; }
-    if (m.state == MSG_REJECTED)      { color = uiRgb(255, 80, 80); return "REJECTED"; }
+    if (m.state == MSG_DELIVERED)     { color = greenBright; return tr("delivered"); }
+    if (m.state == MSG_FAILED)        { color = uiRgb(255, 80, 80); return tr("NO ACK"); }
+    if (m.state == MSG_REJECTED)      { color = uiRgb(255, 80, 80); return tr("REJECTED"); }
     color = TFT_YELLOW;
-    if (m.tries == 0) return "queued";
-    snprintf(tmp, n, "sent %d/%d, no ack", m.tries, MSG_MAX_TRIES);
+    if (m.tries == 0) return tr("queued");
+    snprintf(tmp, n, tr("sent %d/%d, no ack"), m.tries, MSG_MAX_TRIES);
     return tmp;
   }
-  if (m.state == MSG_NEW) { color = TFT_YELLOW; return "NEW"; }
+  if (m.state == MSG_NEW) { color = TFT_YELLOW; return tr("NEW"); }
   return "";
 }
 
@@ -9492,7 +9499,7 @@ static void drawMessageView() {
   if (msgSel < 0 || msgSel >= messageCount) { showScreen(SCR_MESSAGES); return; }
   AprsMessage& m = messages[msgSel];
   if (!m.out && m.state == MSG_NEW) m.state = MSG_READ;
-  snprintf(buf, sizeof(buf), "%s %s", m.out ? "TO" : "FROM", m.peer);
+  snprintf(buf, sizeof(buf), "%s %s", m.out ? tr("TO") : tr("FROM"), m.peer);
   uiTitle(buf);
   uint16_t color;
   const char* st = msgStateText(msgSel, tmp, sizeof(tmp), color);
@@ -9589,7 +9596,7 @@ static void drawQuick() {
   for (int i = 0; i < QK_SLOTS; i++) {
     const int y = QK_Y0 + i * QK_DY;
     const bool used = quickMode == 0 ? quickTo[i].call[0] != 0 : quickText[i][0] != 0;
-    lcd.drawRect(15, y, 450, QK_H, used ? green : greenDark);
+    uiKutu(15, y, 450, QK_H, 0, used ? green : greenDark);
     lcd.setTextSize(2);
     lcd.setTextDatum(middle_left);
     if (!used) {
@@ -9600,7 +9607,7 @@ static void drawQuick() {
     lcd.setTextColor(TFT_WHITE, TFT_BLACK);
     if (quickMode == 0) snprintf(buf, sizeof(buf), "%-9.9s %.20s", quickTo[i].call, quickTo[i].prefix);
     else                snprintf(buf, sizeof(buf), "%.31s", quickText[i]);
-    lcd.drawString(buf, 28, y + QK_H / 2);
+    if (quickMode == 0) lcd.drawTablo(buf, 28, y + QK_H / 2); else lcd.drawString(buf, 28, y + QK_H / 2);
     lcd.drawFastVLine(465 - QK_DEL_W, y, QK_H, green);                   // sağdaki X: satırı sil
     lcd.setTextDatum(middle_center);
     lcd.setTextColor(uiRgb(255, 90, 90), TFT_BLACK);
@@ -9697,19 +9704,19 @@ static void drawMessages() {
     if (m.out) {
       // "delivered": karşı istasyon alındı dedi. Ağa ulaşmış olması yetmez; alındıyı
       // ancak o çağrı işaretiyle bağlı, mesaj alabilen bir istasyon gönderir.
-      if (m.state == MSG_DELIVERED)     { state = "delivered";  color = greenBright; }
-      else if (m.state == MSG_FAILED)   { state = "NO ACK";     color = uiRgb(255, 80, 80); }
-      else if (m.state == MSG_REJECTED) { state = "REJECTED";   color = uiRgb(255, 80, 80); }
-      else if (m.tries == 0)            { state = "queued";     color = TFT_YELLOW; }
+      if (m.state == MSG_DELIVERED)     { state = tr("delivered");  color = greenBright; }
+      else if (m.state == MSG_FAILED)   { state = tr("NO ACK");     color = uiRgb(255, 80, 80); }
+      else if (m.state == MSG_REJECTED) { state = tr("REJECTED");   color = uiRgb(255, 80, 80); }
+      else if (m.tries == 0)            { state = tr("queued");     color = TFT_YELLOW; }
       else {
-        snprintf(stateBuf, sizeof(stateBuf), "sent %d/%d, no ack", m.tries, MSG_MAX_TRIES);
+        snprintf(stateBuf, sizeof(stateBuf), tr("sent %d/%d, no ack"), m.tries, MSG_MAX_TRIES);
         state = stateBuf;
         color = TFT_YELLOW;
       }
-    } else if (m.state == MSG_NEW)      { state = "NEW";        color = TFT_YELLOW; }
+    } else if (m.state == MSG_NEW)      { state = tr("NEW");        color = TFT_YELLOW; }
     char when[32];
     msgWhen(idx, when, sizeof(when));
-    snprintf(buf, sizeof(buf), "%s %-9s %s", m.out ? "TO" : "FROM", m.peer, when);
+    snprintf(buf, sizeof(buf), "%s %-9s %s", m.out ? tr("TO") : tr("FROM"), m.peer, when);
     (void)now;
     lcd.drawFastHLine(15, y, 450, greenDark);
     lcd.setTextSize(2);
@@ -10381,6 +10388,7 @@ static bool audioStart(bool setDmrVol) {
 static void audioBeep(int hz, int ms) {
   if (sstvTxOn || sstvTxCountMs) return;                // K1: SSTV TX / geri sayımda ses karıştırılmaz
   if (audioReady) audioSetPa(true);
+  wrDuck(ms);                                           // internet radyosu uyarı boyunca susar (86_radyo.ino)
   int16_t chunk[160];
   const int total = AUDIO_RATE * ms / 1000;
   for (int done = 0; done < total; done += 160) {
@@ -10613,7 +10621,7 @@ static void sndMessage(bool mesh) {
 
 // Dokunma sesi: 10 ms'lik kısa bir tık
 static void sndKeyClick() {
-  if (!sndClick || sndVol == 0 || sstvTxOn || sstvTxCountMs || (dmrListen && appMode == MODE_DMR) || screen == SCR_HAM_CWRX || kwLive() || sndQuietNow()) return;
+  if (!sndClick || sndVol == 0 || sstvTxOn || sstvTxCountMs || (dmrListen && appMode == MODE_DMR) || screen == SCR_HAM_CWRX || kwLive() || wrLive() || sndQuietNow()) return;
   if (!sndBegin()) return;
   int16_t chunk[160];
   for (int i = 0; i < 160; i++) {
@@ -11597,20 +11605,20 @@ static void drawDmrNow() {
     lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
     lcd.drawString(audioStatus, 240, 54);
   } else if (dmrReplay.isPlaying()) {
-    snprintf(buf, sizeof(buf), "REPLAY: %.12s TG %lu (%.1f / %.1f s)", dmrReplay.callsign[0] ? dmrReplay.callsign : "?",
+    snprintf(buf, sizeof(buf), tr("REPLAY: %.12s TG %lu (%.1f / %.1f s)"), dmrReplay.callsign[0] ? dmrReplay.callsign : "?",
              (unsigned long)dmrReplay.tg, dmrReplay.playbackProgressMs() / 1000.0f, dmrReplay.durationMs() / 1000.0f);
     lcd.setTextColor(TFT_CYAN, TFT_BLACK);
     lcd.drawString(buf, 240, 54);
   } else if (dmrListen) {                               // sesli dinleme durumu
-    if (otState == OT_RESOLVING)          snprintf(buf, sizeof(buf), "audio: resolving %.40s...", dmrMaster);
-    else if (otState != OT_ONLINE)        snprintf(buf, sizeof(buf), "audio: logging in to %.40s...", dmrMaster);
-    else if (otAmbeSeen && !otLinear && !ambeOk) snprintf(buf, sizeof(buf), "audio decoder could not start (memory)");
-    else if (otTalker[0] && ambeUsLast > 60000) snprintf(buf, sizeof(buf), "audio: decoding too slow (%lu ms per 60 ms)", (unsigned long)(ambeUsLast / 1000));
-    else                                  snprintf(buf, sizeof(buf), "audio online - %lu packets - volume %d/6", (unsigned long)otFrames, dmrVolIdx + 1);
+    if (otState == OT_RESOLVING)          snprintf(buf, sizeof(buf), tr("audio: resolving %.40s..."), dmrMaster);
+    else if (otState != OT_ONLINE)        snprintf(buf, sizeof(buf), tr("audio: logging in to %.40s..."), dmrMaster);
+    else if (otAmbeSeen && !otLinear && !ambeOk) snprintf(buf, sizeof(buf), tr("audio decoder could not start (memory)"));
+    else if (otTalker[0] && ambeUsLast > 60000) snprintf(buf, sizeof(buf), tr("audio: decoding too slow (%lu ms per 60 ms)"), (unsigned long)(ambeUsLast / 1000));
+    else                                  snprintf(buf, sizeof(buf), tr("audio online - %lu packets - volume %d/6"), (unsigned long)otFrames, dmrVolIdx + 1);
     lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
     lcd.drawString(buf, 240, 54);
   } else if (dmrState == DMR_ONLINE && dmrJoined) {
-    snprintf(buf, sizeof(buf), "online - %lu events - LISTEN for sound", (unsigned long)dmrEvents);
+    snprintf(buf, sizeof(buf), tr("online - %lu events - LISTEN for sound"), (unsigned long)dmrEvents);
     lcd.setTextColor(greenBright, TFT_BLACK);
     lcd.drawString(buf, 240, 54);
   } else {
@@ -11618,7 +11626,7 @@ static void drawDmrNow() {
     lcd.drawString(wifiMetered ? tr("paused: DATA SAVER is on for this WiFi network") : dmrState == DMR_OFF ? tr("offline, retrying") : tr("connecting..."), 240, 54);
   }
 
-  lcd.drawRect(12, DMR_NOW_Y, 456, DMR_NOW_H, green);
+  uiKutu(12, DMR_NOW_Y, 456, DMR_NOW_H, 0, green);
   // Başlık: dinlenen grup ve adı (adı yazılı akıştaki son kayıttan)
   const char* tgName = "";
   int now = -1, last = -1;
@@ -11657,8 +11665,8 @@ static void drawDmrNow() {
     const int ci = dmrCountryIndex(c.srcId);
     const char* country = ci >= 0 ? DMR_COUNTRIES[ci].name : "";
     if (c.start > 1600000000UL && (uint32_t)t >= c.start && (uint32_t)t - c.start < 3600)
-      snprintf(buf, sizeof(buf), "%s%stalking for %lu s", country, ci >= 0 ? " - " : "", (unsigned long)((uint32_t)t - c.start));
-    else snprintf(buf, sizeof(buf), "%s%stalking now", country, ci >= 0 ? " - " : "");
+      snprintf(buf, sizeof(buf), tr("%s%stalking for %lu s"), country, ci >= 0 ? " - " : "", (unsigned long)((uint32_t)t - c.start));
+    else snprintf(buf, sizeof(buf), tr("%s%stalking now"), country, ci >= 0 ? " - " : "");
     lcd.drawString(buf, 240, DMR_NOW_Y + 80);
     return;
   }
@@ -11681,7 +11689,7 @@ static void drawDmrNow() {
     struct tm tmv;
     if (c.start > 1600000000UL && localtime_r(&ts, &tmv)) snprintf(hm, sizeof(hm), "%02d:%02d", tmv.tm_hour, tmv.tm_min);
     lcd.drawString(tr("no one is talking"), 240, DMR_NOW_Y + 38);
-    snprintf(buf, sizeof(buf), "last: %s %.10s at %s", c.call[0] ? c.call : "?", c.name, hm);
+    snprintf(buf, sizeof(buf), tr("last: %s %.10s at %s"), c.call[0] ? c.call : "?", c.name, hm);
     lcd.drawString(buf, 240, DMR_NOW_Y + 68);
   } else {
     lcd.drawString(dmrListenTg ? tr("no one is talking") : "", 240, DMR_NOW_Y + 46);
@@ -11689,7 +11697,7 @@ static void drawDmrNow() {
   if (dmrReplay.hasAudio()) {
     lcd.setTextSize(1);
     lcd.setTextColor(green, TFT_BLACK);
-    snprintf(buf, sizeof(buf), "replay ready: %.12s TG %lu (%.1f s)",
+    snprintf(buf, sizeof(buf), tr("replay ready: %.12s TG %lu (%.1f s)"),
              dmrReplay.callsign[0] ? dmrReplay.callsign : "?", (unsigned long)dmrReplay.tg, dmrReplay.durationMs() / 1000.0f);
     lcd.drawString(buf, 240, DMR_NOW_Y + 96);
   }
@@ -11731,14 +11739,14 @@ static void drawDmrList() {
     snprintf(buf, sizeof(buf), "%s %-9.9s %-7.7s %-2.2s %-7lu %3.3s", hm, c.call[0] ? c.call : "?", c.name, ci >= 0 ? DMR_COUNTRIES[ci].iso : "", (unsigned long)c.tg, dur);
     const bool mine = dmrListenTg != 0 && c.tg == dmrListenTg;   // dinlenen grup: beyaz / sarı, diğerleri yeşil
     lcd.setTextColor(c.active ? (mine ? (uint16_t)TFT_YELLOW : greenBright) : (mine ? (uint16_t)TFT_WHITE : green), TFT_BLACK);
-    lcd.drawString(buf, 16, DMR_LIST_Y + r * DMR_ROW_H + DMR_ROW_H / 2);
+    lcd.drawTablo(buf, 16, DMR_LIST_Y + r * DMR_ROW_H + DMR_ROW_H / 2);
   }
   dmrDirty = false;
 }
 
 static void drawDmrScreen() {
   lcd.fillScreen(TFT_BLACK);
-  lcd.drawRect(MARGIN, MARGIN, 470, 470, green);
+  uiCerceve();
   lcd.setTextDatum(middle_left);
   lcd.setTextSize(2);
   lcd.setTextColor(greenBright, TFT_BLACK);
@@ -11996,8 +12004,8 @@ static void greatCircle(double lat1, double lon1, double lat2, double lon2, doub
 // ----- Menü -----
 const int HAM_QK_X = 16, HAM_QK_W = 124;    // HAM RADIO menüsünde HOME'un solundaki QUAKES düğmesi (61_deprem.ino)
 const int HAM_CT_X = 340, HAM_CT_W = 124;   // HAM RADIO menüsünde HOME'un sağındaki CONTESTS düğmesi (63_yarismalar.ino)
-const int HAM_ITEMS = 7, HAM_TILES = 9;   // 5.49: yedi kutu (Miller: bir menüde en çok yedi seçenek); son iki kutu boş
-enum { HM_BAND = 0, HM_RPT, HM_PROP, HM_DX, HM_ONAIR, HM_TOOLS, HM_EMG };   // HAM RADIO kutularının sırası
+const int HAM_ITEMS = 8, HAM_TILES = 9;   // 5.49: yedi kutu (Miller); 5.69: sekizinci kutu WEB RADIO (kullanıcı istedi); son kutu boş
+enum { HM_BAND = 0, HM_RPT, HM_PROP, HM_DX, HM_ONAIR, HM_TOOLS, HM_EMG, HM_WEB };   // HAM RADIO kutularının sırası
 const int HAM_COLS = 3, HAM_X0 = 13, HAM_W = 146, HAM_DX = 154, HAM_Y0 = 50, HAM_H = 108, HAM_DY = 114;
 const int TOOL_ITEMS = 7;                 // 5.49: GRID, ANTENNA/RF, REFERENCE, MORSE, DTMF, SSTV (PREFIX: DX & LOG menüsünde); 5.50: KEYER
 enum { TL_GRID = 0, TL_CALC, TL_REF, TL_MORSE, TL_DTMF, TL_SSTV, TL_KEYER };
@@ -12083,27 +12091,24 @@ static void drawHamIcon(int item, int cx, int cy, uint16_t c) {
 
 static bool openRecentNear();             // aşağıda tanımlı (yayılım açılışları)
 static void drawHam() {
-  static const char* const NAMES[HAM_ITEMS] = {"BAND PLAN", "REPEATERS", "PROPAGATION", "DX & LOG", "ON AIR", "TOOLS", "EMERGENCY"};
-  static const char* const HINT[HAM_ITEMS] = {"HF, 6 m, TR 2 m / 70 cm", "list, map, LOS path", "SFI, Kp, beacons, VHF", "cluster, POTA, logbook", "nets, contests, SWL", "calculators, decoders", "frequencies, quakes"};
-  static const int8_t ICON[HAM_ITEMS] = {2, 3, 4, 9, -1, 5, 8};        // drawHamIcon numaraları; -1: ON AIR (dalga simgesi)
+  static const char* const NAMES[HAM_ITEMS] = {"BAND PLAN", "REPEATERS", "PROPAGATION", "DX & LOG", "ON AIR", "TOOLS", "EMERGENCY", "WEB RADIO"};
+  static const char* const HINT[HAM_ITEMS] = {"HF, 6 m, TR 2 m / 70 cm", "list, map, LOS path", "SFI, Kp, beacons, VHF", "cluster, POTA, logbook", "nets, contests, SWL", "calculators, decoders", "frequencies, quakes", "internet stations"};
+  static const int8_t ICON[HAM_ITEMS] = {2, 3, 4, 9, -1, 5, 8, -2};    // drawHamIcon numaraları; -1: ON AIR (dalga), -2: WEB RADIO (hoparlör)
   uiTitle(tr("HAM RADIO"));
   for (int i = 0; i < HAM_TILES; i++) {
     const int x = hamTileX(i), y = hamTileY(i);
-    if (i >= HAM_ITEMS) { lcd.drawRoundRect(x, y, HAM_W, HAM_H, 8, greenDim); continue; }      // boş kutu
+    if (i >= HAM_ITEMS) { uiBosKutucuk(x, y, HAM_W, HAM_H); continue; }      // boş kutu
     const bool openNow = i == HM_PROP && openRecentNear();
     const bool onAir = i == HM_ONAIR && (ctRunningNow() || ntRunningNow());   // yarışma ya da çevrim sürüyor (63_yarismalar.ino)
     const bool quake = i == HM_EMG && qkAlertActive();                         // son bir saatte deprem uyarısı (61_deprem.ino)
-    const uint16_t c = (onAir || quake) ? (uint16_t)TFT_YELLOW : greenBright;
-    lcd.drawRoundRect(x, y, HAM_W, HAM_H, 8, c);
-    if (ICON[i] < 0) tileIcon(TI_WAVE, x + HAM_W / 2, y + 34, c);
+    const bool radio = i == HM_WEB && wrTileHint();                            // internet radyosu çalıyor (86_radyo.ino)
+    const uint16_t c = (onAir || quake || radio) ? (uint16_t)TFT_YELLOW : greenBright;
+    uiKutucuk(x, y, HAM_W, HAM_H, c);
+    ary.ince = true;
+    if (ICON[i] < 0) tileIcon(ICON[i] == -2 ? TI_SOUND : TI_WAVE, x + HAM_W / 2, y + 34, c);
     else             drawHamIcon(ICON[i], x + HAM_W / 2, y + 34, c);
-    lcd.setTextDatum(middle_center);
-    lcd.setTextSize(2);
-    lcd.setTextColor(c, TFT_BLACK);
-    lcd.drawString(tr(NAMES[i]), x + HAM_W / 2, y + 72);
-    lcd.setTextSize(1);
-    lcd.setTextColor((openNow || onAir || quake) ? (uint16_t)TFT_YELLOW : green, TFT_BLACK);
-    lcd.drawString(openNow ? tr("VHF OPENING NOW") : onAir ? tr("ON AIR NOW") : quake ? tr("EARTHQUAKE ALERT") : tr(HINT[i]), x + HAM_W / 2, y + 94);
+    ary.ince = false;
+    uiKutucukYazi(x, y, HAM_W, tr(NAMES[i]), openNow ? tr("VHF OPENING NOW") : onAir ? tr("ON AIR NOW") : quake ? tr("EARTHQUAKE ALERT") : radio ? tr("PLAYING NOW") : tr(HINT[i]), c, (openNow || onAir || quake || radio) ? (uint16_t)TFT_YELLOW : green);
   }
   uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, tr("HOME"), false);
 }
@@ -12168,17 +12173,13 @@ static void drawHamTools() {
   uiTitle(tr("HAM TOOLS"));
   for (int i = 0; i < HAM_TILES; i++) {
     const int x = hamTileX(i), y = hamTileY(i);
-    if (i >= TOOL_ITEMS) { lcd.drawRoundRect(x, y, HAM_W, HAM_H, 8, greenDim); continue; }     // boş kutu
-    lcd.drawRoundRect(x, y, HAM_W, HAM_H, 8, greenBright);
+    if (i >= TOOL_ITEMS) { uiBosKutucuk(x, y, HAM_W, HAM_H); continue; }     // boş kutu
+    uiKutucuk(x, y, HAM_W, HAM_H, greenBright);
+    ary.ince = true;
     if (ICON[i] < 0) tileIcon(TI_SOUND, x + HAM_W / 2, y + 34, greenBright);
     else             drawToolIcon(ICON[i], x + HAM_W / 2, y + 34, greenBright);
-    lcd.setTextDatum(middle_center);
-    lcd.setTextSize(2);
-    lcd.setTextColor(greenBright, TFT_BLACK);
-    lcd.drawString(tr(NAMES[i]), x + HAM_W / 2, y + 72);
-    lcd.setTextSize(1);
-    lcd.setTextColor(green, TFT_BLACK);
-    lcd.drawString(tr(HINT[i]), x + HAM_W / 2, y + 94);
+    ary.ince = false;
+    uiKutucukYazi(x, y, HAM_W, tr(NAMES[i]), tr(HINT[i]), greenBright, green);
   }
   uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, tr("BACK"), false);
 }
@@ -12249,7 +12250,7 @@ static void drawHamGrid() {
     lcd.drawString(buf, 240, 282);
     lcd.setTextSize(1);
     lcd.setTextColor(green, TFT_BLACK);
-    snprintf(buf, sizeof(buf), "centre of %s: %.3f %c  %.3f %c  -  %.0f miles", gridTarget, fabs(tlat), tlat >= 0 ? 'N' : 'S', fabs(tlon), tlon >= 0 ? 'E' : 'W', km * 0.621371);
+    snprintf(buf, sizeof(buf), tr("centre of %s: %.3f %c  %.3f %c  -  %.0f miles"), gridTarget, fabs(tlat), tlat >= 0 ? 'N' : 'S', fabs(tlon), tlon >= 0 ? 'E' : 'W', km * 0.621371);
     lcd.drawString(buf, 240, 326);
     snprintf(buf, sizeof(buf), tr("bearing from there back to you: %03d %s"), ((int)lround(backBrg)) % 360, compass16((float)backBrg));
     lcd.drawString(buf, 240, 342);
@@ -12287,20 +12288,20 @@ static void drawHamCalc() {
   lcd.setTextSize(2);
   lcd.setTextColor(greenBright, TFT_BLACK);
   calcFmtLen(a, sizeof(a), lambda);
-  snprintf(buf, sizeof(buf), "wavelength    %s", a);
+  snprintf(buf, sizeof(buf), tr("wavelength    %s"), a);
   lcd.drawString(buf, 18, y + 14);
   calcFmtLen(a, sizeof(a), K * lambda / 2.0);
   calcFmtLen(b, sizeof(b), K * lambda / 4.0);
-  snprintf(buf, sizeof(buf), "1/2 dipole    %s", a);
+  snprintf(buf, sizeof(buf), tr("1/2 dipole    %s"), a);
   lcd.drawString(buf, 18, y + 36);
-  snprintf(buf, sizeof(buf), "1/4 vertical  %s", b);
+  snprintf(buf, sizeof(buf), tr("1/4 vertical  %s"), b);
   lcd.drawString(buf, 18, y + 58);
   calcFmtLen(a, sizeof(a), K * lambda * 0.625);
-  snprintf(buf, sizeof(buf), "5/8 vertical  %s", a);
+  snprintf(buf, sizeof(buf), tr("5/8 vertical  %s"), a);
   lcd.drawString(buf, 18, y + 80);
   lcd.setTextSize(1);
   lcd.setTextColor(green, TFT_BLACK);
-  snprintf(buf, sizeof(buf), "(each dipole leg = the 1/4 vertical length: %s)", b);
+  snprintf(buf, sizeof(buf), tr("(each dipole leg = the 1/4 vertical length: %s)"), b);
   lcd.drawString(buf, 18, y + 102);
 
   const double dbm = 10.0 * log10(calcPowerW * 1000.0);
@@ -12312,11 +12313,11 @@ static void drawHamCalc() {
   snprintf(buf, sizeof(buf), "%.1f dBm = %.1f dBW", dbm, dbm - 30.0);
   lcd.drawString(buf, 18, y + 134);
   if (calcSwr <= 1.0001) snprintf(buf, sizeof(buf), tr("perfect match, nothing reflected"));
-  else                   snprintf(buf, sizeof(buf), "return loss %.1f dB, %.1f %% back", -20.0 * log10(g), refl * 100.0);
+  else                   snprintf(buf, sizeof(buf), tr("return loss %.1f dB, %.1f %% back"), -20.0 * log10(g), refl * 100.0);
   lcd.drawString(buf, 18, y + 156);
   lcd.setTextSize(1);
   lcd.setTextColor(green, TFT_BLACK);
-  snprintf(buf, sizeof(buf), "of %.4g W: %.3g W refl, %.4g W fwd, loss %.2f dB", calcPowerW, calcPowerW * refl, calcPowerW * (1.0 - refl), calcSwr <= 1.0001 ? 0.0 : -10.0 * log10(1.0 - refl));
+  snprintf(buf, sizeof(buf), tr("of %.4g W: %.3g W refl, %.4g W fwd, loss %.2f dB"), calcPowerW, calcPowerW * refl, calcPowerW * (1.0 - refl), calcSwr <= 1.0001 ? 0.0 : -10.0 * log10(1.0 - refl));
   lcd.drawString(buf, 18, y + 178);
   uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, tr("BACK"), false);
 }
@@ -12392,7 +12393,7 @@ static void drawHamRef() {
       lcd.drawString(QC[i][0], 22, y);
       lcd.setTextSize(1);
       lcd.setTextColor(greenBright, TFT_BLACK);
-      lcd.drawString(QC[i][1], 80, y + 4);
+      lcd.drawString(tr(QC[i][1]), 80, y + 4);
     }
     lcd.setTextColor(greenDim, TFT_BLACK);
     lcd.setTextDatum(top_center);
@@ -12405,8 +12406,8 @@ static void drawHamRef() {
     lcd.drawString(tr("T  TONE (CW)"), 250, 166);
     lcd.setTextSize(1);
     lcd.setTextColor(greenBright, TFT_BLACK);
-    for (int i = 0; i < 5; i++) lcd.drawString(RS_R[i], 26, 78 + i * 15);
-    for (int i = 0; i < 9; i++) lcd.drawString(RS_S[i], 26, 190 + i * 15);
+    for (int i = 0; i < 5; i++) lcd.drawString(tr(RS_R[i]), 26, 78 + i * 15);
+    for (int i = 0; i < 9; i++) lcd.drawString(tr(RS_S[i]), 26, 190 + i * 15);
     lcd.drawString(tr("1  very rough, hissing note"), 258, 190);
     lcd.drawString(tr("3  rough, low-pitched AC note"), 258, 205);
     lcd.drawString(tr("5  musically modulated note"), 258, 220);
@@ -12521,7 +12522,7 @@ static void drawHamClockTick() {
   lcd.setTextSize(1);
   lcd.setTextPadding(200);
   lcd.setTextColor(green, TFT_BLACK);
-  if (valid) snprintf(buf, sizeof(buf), "%04d-%02d-%02d  day %d", u.tm_year + 1900, u.tm_mon + 1, u.tm_mday, u.tm_yday + 1); else buf[0] = 0;
+  if (valid) snprintf(buf, sizeof(buf), tr("%04d-%02d-%02d  day %d"), u.tm_year + 1900, u.tm_mon + 1, u.tm_mday, u.tm_yday + 1); else buf[0] = 0;
   lcd.drawString(buf, 125, 102);
   if (valid) snprintf(buf, sizeof(buf), "%02d.%02d.%04d", l.tm_mday, l.tm_mon + 1, l.tm_year + 1900); else buf[0] = 0;
   lcd.drawString(buf, 355, 102);
@@ -12583,17 +12584,20 @@ static void drawHamBeaconRows() {
   const int slot = (int)((t % 180) / 10);
   hamBeaconSlot = slot;
   lcd.setTextSize(2);
+  for (int i = 0; i < 18; i++) lcd.fillRect(15, HB_Y0 + i * HB_H - 1, 450, HB_H, (slot - i + 18) % 18 < 5 ? greenDark : (uint16_t)TFT_BLACK);   // önce zeminler: harflerin kuyruğunu alttaki satır silmesin
   for (int i = 0; i < 18; i++) {
     const int band = (slot - i + 18) % 18;                              // bu istasyon şu an hangi bantta (0-4), değilse yayında değil
     const int y = HB_Y0 + i * HB_H;
     const bool on = band < 5;
     double km, brg;
     greatCircle(homeLat, homeLon, NCDXF[i].lat, NCDXF[i].lon, km, brg);
-    lcd.fillRect(15, y - 1, 450, HB_H, on ? greenDark : (uint16_t)TFT_BLACK);
     lcd.setTextDatum(top_left);
     lcd.setTextColor(on ? (uint16_t)TFT_YELLOW : green, on ? greenDark : (uint16_t)TFT_BLACK);
-    snprintf(buf, sizeof(buf), "%-6s %-11.11s%6dkm %03d", NCDXF[i].call, NCDXF[i].place, (int)(lround(km / 100.0) * 100), ((int)lround(brg)) % 360);
-    lcd.drawString(buf, 18, y);
+    snprintf(buf, sizeof(buf), "%6dkm %03d", (int)(lround(km / 100.0) * 100), ((int)lround(brg)) % 360);
+    lcd.drawTablo(buf, 18 + 18 * 12, y);
+    lcd.drawString(NCDXF[i].call, 18, y);
+    snprintf(buf, sizeof(buf), "%.11s", NCDXF[i].place);
+    lcd.drawString(buf, 18 + 7 * 12, y);
     if (on) { lcd.setTextDatum(top_right); lcd.drawString(NCDXF_BANDS[band], 462, y); }
   }
 }
@@ -12910,7 +12914,7 @@ static void drawBandPlan() {
   const BandDef& bd = BANDS[bpBand];
   uiTitle(bd.tr ? tr("BAND PLAN - TURKEY") : tr("BAND PLAN - IARU REGION 1"));
   uiButton(20, BP_TAB_Y, BP_ARR_W, BP_TAB_H, "<", false);
-  uiButton(BP_MID_X, BP_TAB_Y, BP_MID_W, BP_TAB_H, bd.title, true);
+  uiButton(BP_MID_X, BP_TAB_Y, BP_MID_W, BP_TAB_H, tr(bd.title), true);
   uiButton(BP_NEXT_X, BP_TAB_Y, BP_ARR_W, BP_TAB_H, ">", false);
   uiButton(SATB_PREV_X, SATB_Y, SATB_PN_W, SATB_H, "<", false);
   uiButton(SET_BACK_X, SATB_Y, SET_BACK_W, SATB_H, tr("BACK"), false);
@@ -12947,15 +12951,15 @@ static void drawBandPlan() {
     lcd.fillRect(18, y + 4, 8, 16, bpColor(s.kind));
     lcd.setTextDatum(top_left);
     lcd.setTextColor(s.kind == BK_CLOSED ? greenDim : (uint16_t)TFT_WHITE, TFT_BLACK);
-    snprintf(buf, sizeof(buf), "%-8.8s %.27s", f1, s.name);
+    snprintf(buf, sizeof(buf), "%-8.8s %.44s", f1, tr(s.name));
     lcd.drawString(buf, 32, y + 4);
     lcd.drawFastHLine(18, y + BP_H - 2, 444, greenDark);
   }
   lcd.setTextSize(1);
   lcd.setTextDatum(top_center);
   lcd.setTextColor(greenDim, TFT_BLACK);
-  if (bd.tr) snprintf(buf, sizeof(buf), "page %d/%d - %s, repeater shift %s MHz - tap a row for details", bpPage + 1, pages, bd.tr == 1 ? "primary" : "secondary", bd.tr == 1 ? "-0.6" : "-7.6");
-  else       snprintf(buf, sizeof(buf), "page %d/%d - MHz - tap the band name to pick a band, a row for details", bpPage + 1, pages);
+  if (bd.tr) snprintf(buf, sizeof(buf), tr("page %d/%d - %s, repeater shift %s MHz - tap a row for details"), bpPage + 1, pages, bd.tr == 1 ? tr("primary") : tr("secondary"), bd.tr == 1 ? "-0.6" : "-7.6");
+  else       snprintf(buf, sizeof(buf), tr("page %d/%d - MHz - tap the band name to pick a band, a row for details"), bpPage + 1, pages);
   lcd.drawString(buf, 240, 396);
 }
 
@@ -12986,18 +12990,18 @@ static void bpSegLine(int k, char* buf, size_t n) {
     const uint32_t out = first + (uint32_t)k * 12500UL;
     bpFmt(f1, sizeof(f1), out);
     bpFmt(f2, sizeof(f2), out - shift);
-    snprintf(buf, n, "%s%-3d listen %s send %s", vhf ? "RV" : "RU", (vhf ? 48 : 732) + (int)((out - first) / 12500), f1, f2);
+    snprintf(buf, n, tr("%s%-3d listen %s send %s"), vhf ? "RV" : "RU", (vhf ? 48 : 732) + (int)((out - first) / 12500), f1, f2);
   } else if (bd.tr && s.kind == BK_SIMPLEX) {
     const uint32_t first = vhf ? 145212500UL : 433400000UL;
     const uint32_t hz = first + (uint32_t)k * 12500UL;
     const char* what = "";
-    for (int i = 0; i < spN; i++) if (sp[i].hz == hz) what = sp[i].text;
+    for (int i = 0; i < spN; i++) if (sp[i].hz == hz) what = tr(sp[i].text);
     bpFmt(f1, sizeof(f1), hz);
-    snprintf(buf, n, "%s%-3d %-8s %.22s", vhf ? "V" : "U", (vhf ? 17 : 272) + k, f1, what);
+    snprintf(buf, n, "%s%-3d %-8s %.36s", vhf ? "V" : "U", (vhf ? 17 : 272) + k, f1, what);
   } else {
     for (int i = 0; i < spN; i++) {
       if (sp[i].hz < s.lo || sp[i].hz > s.hi) continue;
-      if (k-- == 0) { bpFmt(f1, sizeof(f1), sp[i].hz); snprintf(buf, n, "%-8s %.28s", f1, sp[i].text); return; }
+      if (k-- == 0) { bpFmt(f1, sizeof(f1), sp[i].hz); snprintf(buf, n, "%-8s %.44s", f1, tr(sp[i].text)); return; }
     }
     buf[0] = 0;
   }
@@ -13015,7 +13019,7 @@ static void drawBandSegLines() {
   lcd.setTextColor(greenDim, TFT_BLACK);
   const BandSeg& s = bpSegAt(bpSeg);
   const bool chans = bd.tr && (s.kind == BK_RPT_IN || s.kind == BK_RPT_OUT || s.kind == BK_SIMPLEX);
-  if (total > 0) snprintf(buf, sizeof(buf), "%s  %d-%d OF %d", chans ? "CHANNELS (12.5 kHz steps)" : "FREQUENCIES IN THE PLAN (MHz)",
+  if (total > 0) snprintf(buf, sizeof(buf), tr("%s  %d-%d OF %d"), chans ? tr("CHANNELS (12.5 kHz steps)") : tr("FREQUENCIES IN THE PLAN (MHz)"),
                           bpSegPage * BS_ROWS + 1, (bpSegPage + 1) * BS_ROWS < total ? (bpSegPage + 1) * BS_ROWS : total, total);
   else           snprintf(buf, sizeof(buf), tr("no individual frequencies listed in the plan"));
   lcd.drawString(buf, 18, BS_Y0 - 12);
@@ -13041,13 +13045,14 @@ static void drawBandSeg() {
   lcd.setTextDatum(top_center);
   lcd.setTextSize(2);
   lcd.setTextColor(s.kind == BK_CLOSED ? uiRgb(255, 90, 90) : (uint16_t)TFT_YELLOW, TFT_BLACK);
-  snprintf(buf, sizeof(buf), "%.37s", s.name);
+  snprintf(buf, sizeof(buf), "%s", tr(s.name));
+  trCut(buf, 37);
   lcd.drawString(buf, 240, 66);
   lcd.setTextColor(greenBright, TFT_BLACK);
   if (s.kind == BK_CLOSED) {
     lcd.drawString(bd.tr ? tr("not open to amateur use") : tr("keep clear"), 240, 92);
   } else if (s.modes[0] != '-') {
-    snprintf(buf, sizeof(buf), "%.24s, max %s", s.modes, s.bw);
+    snprintf(buf, sizeof(buf), tr("%.44s, max %s"), tr(s.modes), s.bw);
     lcd.drawString(buf, 240, 92);
   }
   lcd.setTextSize(1);
@@ -13189,6 +13194,36 @@ static const char* pfxLookup(const char* call, char* block, size_t bn) {
   return PFX[i].name;
 }
 
+// Önek satırlarının yaklaşık konumu (kaba uzaklık için; 85_kiwisdr.ino alıcı önerisinde kullanır)
+struct PfxPos { int8_t lat; int16_t lon; };
+static const PfxPos PFX_POS[] = {
+#include "src/ulke_konum.h"
+};
+static_assert(sizeof(PFX_POS) / sizeof(PFX_POS[0]) == sizeof(PFX) / sizeof(PFX[0]), "PFX degisti: src/ulke_konum.h yeniden uretilmeli");
+
+// Çağrı işaretinin kabaca nerede olduğu. ABD ve Kanada çok geniş: çağrı bölgesinin rakamına bakılır.
+static bool pfxPosition(const char* call, float& lat, float& lon) {
+  static const PfxPos US[10] = {{41, -93}, {43, -72}, {42, -75}, {40, -77}, {34, -83}, {32, -97}, {37, -120}, {43, -113}, {41, -83}, {42, -89}};
+  static const PfxPos CA[10] = {{47, -80}, {45, -63}, {47, -72}, {44, -79}, {50, -97}, {51, -106}, {52, -114}, {50, -122}, {64, -115}, {46, -66}};
+  const int i = pfxIndex(call);
+  if (i < 0 || PFX_POS[i].lat == 127) return false;
+  lat = PFX_POS[i].lat;
+  lon = PFX_POS[i].lon;
+  const bool us = strcmp(PFX[i].name, "United States") == 0;
+  if (us || strcmp(PFX[i].name, "Canada") == 0) {
+    char core[16];
+    pfxCore(call, core, sizeof(core));
+    for (const char* p = core + 1; core[0] && *p; p++) {
+      if (!isdigit((unsigned char)*p)) continue;
+      const PfxPos& d = us ? US[*p - '0'] : CA[*p - '0'];
+      lat = d.lat;
+      lon = d.lon;
+      break;
+    }
+  }
+  return true;
+}
+
 static void drawHamPrefix() {
   char v[28], block[12];
   uiTitle(tr("PREFIX LOOKUP"));
@@ -13203,7 +13238,7 @@ static void drawHamPrefix() {
       lcd.drawString(name, 240, 190);
       lcd.setTextSize(2);
       lcd.setTextColor(greenBright, TFT_BLACK);
-      snprintf(v, sizeof(v), "block  %s", block);
+      snprintf(v, sizeof(v), tr("block  %s"), block);
       lcd.drawString(v, 240, 240);
     } else {
       lcd.setTextSize(2);
@@ -13420,10 +13455,10 @@ static int qsoAdd(const char* call, double mhz, int mode, const char* sent, cons
   char c[12];
   if (qsoLog == nullptr)                         { snprintf(err, en, tr("no memory for the logbook")); return -1; }
   if (qsoCount >= QSO_MAX)                       { snprintf(err, en, tr("logbook full: download the ADIF file, then clear")); return -1; }
-  if (!qsoCallOk(call, c, sizeof(c)))            { snprintf(err, en, "callsign: 3-11 letters and digits"); return -1; }
-  if (!(mhz >= 0.1 && mhz <= 4000.0))            { snprintf(err, en, "frequency: 0.1 .. 4000 MHz"); return -1; }
-  if (mode < 0 || mode >= QSO_MODES)             { snprintf(err, en, "mode: unknown"); return -1; }
-  if (!qsoRstOk(sent) || !qsoRstOk(rcvd))        { snprintf(err, en, "report: 1-3 digits, e.g. 59, 599 or -12"); return -1; }
+  if (!qsoCallOk(call, c, sizeof(c)))            { snprintf(err, en, tr("callsign: 3-11 letters and digits")); return -1; }
+  if (!(mhz >= 0.1 && mhz <= 4000.0))            { snprintf(err, en, tr("frequency: 0.1 .. 4000 MHz")); return -1; }
+  if (mode < 0 || mode >= QSO_MODES)             { snprintf(err, en, tr("mode: unknown")); return -1; }
+  if (!qsoRstOk(sent) || !qsoRstOk(rcvd))        { snprintf(err, en, tr("report: 1-3 digits, e.g. 59, 599 or -12")); return -1; }
   if (strlen(note) > 24)                         { snprintf(err, en, tr("note: at most 24 characters")); return -1; }
   for (const char* s = note; *s; s++) if ((unsigned char)*s < 32 || (unsigned char)*s > 126) { snprintf(err, en, tr("note: plain characters only")); return -1; }
   const uint32_t hz = (uint32_t)llround(mhz * 1e6);
@@ -13607,9 +13642,9 @@ static void drawLogStats() {
   }
 
   // Özet kartları
-  lcd.drawRect(16, 92, 144, 54, greenDim);
-  lcd.drawRect(168, 92, 144, 54, greenDim);
-  lcd.drawRect(320, 92, 144, 54, greenDim);
+  uiKutu(16, 92, 144, 54, 0, greenDim);
+  uiKutu(168, 92, 144, 54, 0, greenDim);
+  uiKutu(320, 92, 144, 54, 0, greenDim);
   lcd.setTextDatum(top_center);
   lcd.setTextSize(1);
   lcd.setTextColor(greenDim, TFT_BLACK);
@@ -13625,8 +13660,8 @@ static void drawLogStats() {
   snprintf(buf, sizeof(buf), "%d", uniqCty);   lcd.drawString(buf, 392, 114);
 
   // Sol sütun: Bant dağılımı (en çok 10 satır)
-  lcd.drawRect(16, 154, 218, 240, greenDark);
-  lcd.drawRect(246, 154, 218, 240, greenDark);
+  uiKutu(16, 154, 218, 240, 0, greenDark);
+  uiKutu(246, 154, 218, 240, 0, greenDark);
   lcd.setTextSize(1);
   lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
   lcd.drawString(tr("BY BAND"), 125, 160);
@@ -13697,7 +13732,7 @@ static void drawLog() {
     lcd.setTextDatum(top_center);
     lcd.setTextColor(qsoSaveFailed ? (uint16_t)TFT_YELLOW : greenDim, TFT_BLACK);
     if (qsoSaveFailed)   snprintf(buf, sizeof(buf), tr("COULD NOT STORE THE LOGBOOK - it is kept until power off"));
-    else if (qsoFind[0]) snprintf(buf, sizeof(buf), "%d match%s of %d contacts (filter: %s) - page %d / %d", qsoFiltCount, qsoFiltCount == 1 ? "" : "es", qsoCount, qsoFind, qsoPage + 1, pages);
+    else if (qsoFind[0]) snprintf(buf, sizeof(buf), tr("%d match%s of %d contacts (filter: %s) - page %d / %d"), qsoFiltCount, qsoFiltCount == 1 || uiLang != LANG_EN ? "" : "es", qsoCount, qsoFind, qsoPage + 1, pages);
     else                 snprintf(buf, sizeof(buf), tr("%d of %d contacts - newest first - UTC - page %d / %d"), qsoCount, QSO_MAX, qsoPage + 1, pages);
     lcd.drawString(buf, 240, 85);
     if (qsoFiltCount == 0) {
@@ -13758,9 +13793,9 @@ static void drawLogQsoCountry() {
   lcd.setTextPadding(450);
   lcd.setTextColor(dupe ? (uint16_t)TFT_YELLOW : green, TFT_BLACK);
   char my[48] = "";
-  if (q.mySrc && q.myGrid[0]) snprintf(my, sizeof(my), "%sfrom %s (%s)", name ? " - " : "", q.myGrid, q.mySrc == 2 ? "GPS" : tr("location setting"));
+  if (q.mySrc && q.myGrid[0]) snprintf(my, sizeof(my), tr("%sfrom %s (%s)"), name ? " - " : "", q.myGrid, q.mySrc == 2 ? "GPS" : tr("location setting"));
   if (dupe) {
-    snprintf(buf, sizeof(buf), "DUPE (same band & mode) - %s%s%.24s", q.call, name ? ": " : "", name ? name : "");
+    snprintf(buf, sizeof(buf), tr("DUPE (same band & mode) - %s%s%.24s"), q.call, name ? ": " : "", name ? name : "");
   } else if (name) {
     snprintf(buf, sizeof(buf), "%s: %.30s%s", q.call, name, my);
   } else {
@@ -14096,7 +14131,7 @@ static void drawSpots() {
   else if (potaBusy && potaCount == 0)    snprintf(buf, sizeof(buf), spotSotaMode ? tr("downloading from sota.org.uk ...") : tr("downloading from pota.app ..."));
   else if (potaHttp != 0)                 snprintf(buf, sizeof(buf), potaCount ? tr("DOWNLOAD FAILED (%d) - showing last list, retrying") : tr("DOWNLOAD FAILED (%d) - retrying in 20 s"), potaHttp);
   else if (potaFetchedUnix == 0)          snprintf(buf, sizeof(buf), tr("waiting for the clock ..."));
-  else { potaAge(potaFetchedUnix, a, sizeof(a)); snprintf(buf, sizeof(buf), "%d %s spots - filter %s - %s ago - page %d / %d", potaViewCount, spotSotaMode ? "SOTA" : "POTA", POTA_FILTER[potaFilter], a, potaPage + 1, pages); }
+  else { potaAge(potaFetchedUnix, a, sizeof(a)); snprintf(buf, sizeof(buf), tr("%d %s spots - filter %s - %s ago - page %d / %d"), potaViewCount, spotSotaMode ? "SOTA" : "POTA", tr(POTA_FILTER[potaFilter]), a, potaPage + 1, pages); }
   lcd.drawString(buf, 240, 78);
   if (potaViewCount == 0 && potaFetchedUnix != 0) uiCenterText(potaCount ? tr("No spot passes this filter.") : tr("No spots right now."), 220, TFT_WHITE);
   const uint16_t watchBg = uiRgb(42, 34, 0), gold = uiRgb(255, 215, 0);
@@ -14113,7 +14148,7 @@ static void drawSpots() {
     lcd.setTextSize(2);
     lcd.setTextColor(watched ? gold : greenBright, bg);
     snprintf(buf, sizeof(buf), "%8.3f %-4.4s %-10.10s", s.freqHz / 1e6, s.mode[0] ? s.mode : "?", s.act);
-    lcd.drawString(buf, 10, y + 4);
+    lcd.drawTablo(buf, 10, y + 4);
     lcd.setTextDatum(top_right);
     lcd.setTextColor(TFT_YELLOW, bg);
     lcd.drawString(s.loc, 470, y + 4);
@@ -14128,7 +14163,7 @@ static void drawSpots() {
     lcd.drawString(buf, 10, y + 28);
   }
   uiButton(LOG_PREV_X, LOG_BTN_Y, LOG_PN_W, LOG_BTN_H, "<", false);
-  snprintf(buf, sizeof(buf), tr("FILTER %s"), POTA_FILTER[potaFilter]);
+  snprintf(buf, sizeof(buf), tr("FILTER %s"), tr(POTA_FILTER[potaFilter]));
   uiButton(PB_FIL_X, LOG_BTN_Y, PB_FIL_W, LOG_BTN_H, buf, potaFilter != PF_ALL);
   uiButton(PB_BACK_X, LOG_BTN_Y, PB_BACK_W, LOG_BTN_H, tr("BACK"), false);
   uiButton(LOG_NEXT_X, LOG_BTN_Y, LOG_PN_W, LOG_BTN_H, ">", false);
@@ -14139,7 +14174,7 @@ static void drawSpot() {
   if (potaSel < 0 || potaSel >= potaCount) { screen = SCR_SPOTS; drawSpots(); return; }
   const PotaSpot& s = potaSpots[potaSel];
   lcd.fillScreen(TFT_BLACK);
-  lcd.drawRect(MARGIN, MARGIN, 470, 470, green);
+  uiCerceve();
   if (hamWatchMatches(s.act)) {
     const uint16_t gold = uiRgb(255, 215, 0);
     lcd.fillRoundRect(392, 12, 74, 24, 4, gold);
@@ -14181,8 +14216,17 @@ static void drawSpot() {
   detailRow(row++, "SPOTTED", v, TFT_WHITE);
   if (s.spotter[0]) { snprintf(v, sizeof(v), "%.24s", s.spotter); detailRow(row++, tr("BY"), v, TFT_WHITE); }
   if (s.comment[0]) { snprintf(v, sizeof(v), "%.24s", s.comment); detailRow(row++, tr("COMMENT"), v, TFT_WHITE); }
-  uiButton(DET_BACK_X, DET_BTN_Y, DET_BACK_W, DET_BTN_H, tr("LOG IT"), false);
-  uiButton(DET_TRACK_X, DET_BTN_Y, DET_TRACK_W, DET_BTN_H, tr("BACK"), false);
+  uiButton(SP3_BACK_X, SATB_Y, SP3_W, SATB_H, tr("LOG IT"), false);
+  if (s.freqHz > 0 && s.freqHz <= 30000000ULL) uiButton(SP3_DOP_X, SATB_Y, SP3_W, SATB_H, tr("LISTEN"), false);     // KiwiSDR ile (85_kiwisdr.ino)
+  uiButton(SP3_ALARM_X, SATB_Y, SP3_W, SATB_H, tr("BACK"), false);
+}
+
+// Spotun kipi, defterdeki sırayla (QSO_MODE)
+static int potaQsoMode(const char* m) {
+  return !strcasecmp(m, "CW") ? 2 : !strcasecmp(m, "FM") ? 0 : !strcasecmp(m, "AM") ? 3
+       : !strcasecmp(m, "DMR") ? 4 : !strcasecmp(m, "C4FM") ? 5
+       : (!strcasecmp(m, "DSTAR") || !strcasecmp(m, "D-STAR")) ? 6
+       : (!strcasecmp(m, "FT8") || !strcasecmp(m, "DATA")) ? 7 : !strcasecmp(m, "FT4") ? 8 : !strcasecmp(m, "RTTY") ? 9 : 1;
 }
 
 // Ana döngüden: indirilen listeyi alır; sayfa açıkken yeniler
@@ -14257,15 +14301,18 @@ static void potaTap(int x, int y) {
     }
     return;
   }
-  if (inRect(x, y, DET_TRACK_X, DET_BTN_Y, DET_TRACK_W, DET_BTN_H)) { showScreen(SCR_SPOTS); return; }
-  if (inRect(x, y, DET_BACK_X, DET_BTN_Y, DET_BACK_W, DET_BTN_H) && potaSel >= 0 && potaSel < potaCount) {      // deftere yaz: çağrı, frekans, mod, not olarak park/zirve
+  if (inRect(x, y, SP3_ALARM_X, SATB_Y, SP3_W, SATB_H)) { showScreen(SCR_SPOTS); return; }
+  if (potaSel < 0 || potaSel >= potaCount) return;
+  if (inRect(x, y, SP3_DOP_X, SATB_Y, SP3_W, SATB_H) && potaSpots[potaSel].freqHz > 0 && potaSpots[potaSel].freqHz <= 30000000ULL) {
+    const PotaSpot& s = potaSpots[potaSel];
+    kwSpotAt(s.act, "", s.lat, s.lon);
+    kwOpenAt((uint32_t)s.freqHz, potaQsoMode(s.mode), SCR_SPOT);
+    return;
+  }
+  if (inRect(x, y, SP3_BACK_X, SATB_Y, SP3_W, SATB_H)) {      // deftere yaz: çağrı, frekans, mod, not olarak park/zirve
     const PotaSpot& s = potaSpots[potaSel];
     char err[64] = "";
-    const char* m = s.mode;
-    const int mode = !strcasecmp(m, "CW") ? 2 : !strcasecmp(m, "FM") ? 0 : !strcasecmp(m, "AM") ? 3
-                   : !strcasecmp(m, "DMR") ? 4 : !strcasecmp(m, "C4FM") ? 5
-                   : (!strcasecmp(m, "DSTAR") || !strcasecmp(m, "D-STAR")) ? 6
-                   : (!strcasecmp(m, "FT8") || !strcasecmp(m, "DATA")) ? 7 : !strcasecmp(m, "FT4") ? 8 : !strcasecmp(m, "RTTY") ? 9 : 1;
+    const int mode = potaQsoMode(s.mode);
     char note[25];
     snprintf(note, sizeof(note), "%s %s", s.sota ? "SOTA" : "POTA", s.ref);
     const int i = qsoAdd(s.act, s.freqHz / 1e6, mode, qsoRstFor(mode), qsoRstFor(mode), note, err, sizeof(err));
@@ -14294,14 +14341,14 @@ static void emgSection(int& y, const char* title, const char* const* head, int c
   lcd.drawString(title, 240, y);
   y += 12;
   lcd.setTextColor(green, TFT_BLACK);
-  for (int k = 0; k < cols; k++) lcd.drawString(head[k], X[k], y);
+  for (int k = 0; k < cols; k++) lcd.drawString(tr(head[k]), X[k], y);
   y += 11;
   lcd.drawFastHLine(20, y, 440, greenDim);
   y += 4;
   lcd.setTextSize(2);
   lcd.setTextColor(TFT_WHITE, TFT_BLACK);
   for (int r = 0; r < nrows; r++) {
-    for (int k = 0; k < cols; k++) lcd.drawString(rows[r * cols + k], X[k], y);
+    for (int k = 0; k < cols; k++) lcd.drawString(tr(rows[r * cols + k]), X[k], y);
     y += 20;
   }
   y += 5;
@@ -14384,6 +14431,7 @@ static void hamTap(int x, int y) {
         else if (i == HM_DX)    showScreen(SCR_DX_MENU);          // DX CLUSTER, POTA, LOGBOOK, PREFIX (78_kutu_menuler.ino)
         else if (i == HM_ONAIR) contestOpen();                    // NETS, CONTESTS, SWL sekmeleri (63_yarismalar.ino)
         else if (i == HM_TOOLS) showScreen(SCR_HAM_TOOLS);
+        else if (i == HM_WEB)   wrOpen();                         // internet radyosu (86_radyo.ino)
         else                    showScreen(SCR_HAM_EMG);          // frekanslar; QUAKES sekmesi deprem sayfasını açar
         break;
       }
@@ -14532,7 +14580,7 @@ static const char* dxcBandLabel(uint64_t hz) {
   if (hz >= 5650000000ULL && hz <= 5850000000ULL)   return "6cm";
   if (hz >= 10489000000ULL && hz <= 10490500000ULL) return "3cm / QO-100";
   if (hz >= 10000000000ULL && hz <= 10500000000ULL) return "3cm";
-  return "outside the amateur bands";
+  return tr("outside the amateur bands");
 }
 
 static const BandSeg* dxcSegOf(uint64_t hz) {
@@ -14863,11 +14911,11 @@ static void drawDxcStatus() {
   lcd.fillRect(15, 94, 450, 16, TFT_BLACK);
   lcd.setTextSize(1);
   lcd.setTextDatum(top_center);
-  const char* st = !cfgCall[0] ? "set your CALLSIGN in SETTINGS first" : WiFi.status() != WL_CONNECTED ? "no WiFi" :
-                   dxcState == DXC_CONNECTING ? "connecting..." : dxcState == DXC_LOGIN ? "logging in..." :
-                   dxcState == DXC_ONLINE ? (dxcSetupSent ? "connected" : "logged in") : dxcState == DXC_FAILED ? "no connection - retry soon" : "off";
+  const char* st = !cfgCall[0] ? tr("set your CALLSIGN in SETTINGS first") : WiFi.status() != WL_CONNECTED ? tr("no WiFi") :
+                   dxcState == DXC_CONNECTING ? tr("connecting...") : dxcState == DXC_LOGIN ? tr("logging in...") :
+                   dxcState == DXC_ONLINE ? (dxcSetupSent ? tr("connected") : tr("logged in")) : dxcState == DXC_FAILED ? tr("no connection - retry soon") : tr("off");
   lcd.setTextColor(dxcState == DXC_ONLINE ? green : (uint16_t)TFT_YELLOW, TFT_BLACK);
-  snprintf(buf, sizeof(buf), "%.22s:%u  %s  -  %d spots%s", host, (unsigned)port, st, dxcCount, dxcShownN != dxcCount ? " (filt)" : "");
+  snprintf(buf, sizeof(buf), tr("%.22s:%u  %s  -  %d spots%s"), host, (unsigned)port, st, dxcCount, dxcShownN != dxcCount ? tr(" (filt)") : "");
   lcd.drawString(buf, 240, 96);
 }
 
@@ -14875,7 +14923,7 @@ static void drawDxcButtons() {
   char b[16];
   snprintf(b, sizeof(b), "%s", dxcBandF < 0 ? tr("BANDS") : BANDS[dxcBandF].tab);
   uiButton(DXC_BAND_X, DXC_BTN_Y, DXC_BAND_W, DXC_BTN_H, b, dxcBandF >= 0);
-  uiButton(DXC_MODE_X, DXC_BTN_Y, DXC_MODE_W, DXC_BTN_H, dxcModeF == DXM_ALL ? tr("MODES") : DXM_NAME[dxcModeF], dxcModeF != DXM_ALL);
+  uiButton(DXC_MODE_X, DXC_BTN_Y, DXC_MODE_W, DXC_BTN_H, dxcModeF == DXM_ALL ? tr("MODES") : tr(DXM_NAME[dxcModeF]), dxcModeF != DXM_ALL);
   uiButton(DXC_RBN_X, DXC_BTN_Y, DXC_RBN_W, DXC_BTN_H, tr("RBN"), dxcRbn);
   uiButton(DXC_NEW_X, DXC_BTN_Y, DXC_NEW_W, DXC_BTN_H, tr("NEW"), dxcNewF);
   uiButton(DXC_WATCH_X, DXC_BTN_Y, DXC_WATCH_W, DXC_BTN_H, tr("WATCH"), hamWatch[0] != 0);
@@ -14907,13 +14955,13 @@ static void drawDxcList() {
     lcd.setTextDatum(top_left);
     lcd.setTextSize(2);
     lcd.setTextColor(watched ? gold : nw >= DXN_NEW_BAND ? dxnColor(nw) : s.rbn ? green : (uint16_t)TFT_WHITE, bg);
-    lcd.drawString(buf, 30, y + 6);
+    lcd.drawTablo(buf, 30, y + 6);
     lcd.setTextSize(1);
     lcd.setTextColor(watched ? (uint16_t)TFT_YELLOW : s.rbn ? greenDim : green, bg);
     snprintf(buf, sizeof(buf), "%.21s", s.comment);
     lcd.drawString(buf, 330, y + 4);
     const char* cty = pfxLookup(s.call, nullptr, 0);
-    const char* tag = nw == DXN_NEW_CTY ? "NEW " : nw == DXN_NEW_BAND ? "NEW BAND " : s.rbn && !watched ? "RBN " : "";
+    const char* tag = nw == DXN_NEW_CTY ? tr("NEW ") : nw == DXN_NEW_BAND ? tr("NEW BAND ") : s.rbn && !watched ? "RBN " : "";
     snprintf(buf, sizeof(buf), "%s%s%.*s", watched ? "* " : "", tag, 21 - (watched ? 2 : 0) - (int)strlen(tag), cty ? cty : "");
     if (nw >= DXN_NEW_BAND) lcd.setTextColor(dxnColor(nw), bg);
     lcd.drawString(buf, 330, y + 16);
@@ -14927,8 +14975,8 @@ static void drawDxcList() {
   lcd.setTextSize(1);
   lcd.setTextDatum(top_center);
   lcd.setTextColor(greenDim, TFT_BLACK);
-  if (qsoCount > 0) snprintf(buf, sizeof(buf), "page %d/%d - kHz (M=MHz), UTC - newest on top - NEW: not in your LOGBOOK", dxcPage + 1, pages);
-  else              snprintf(buf, sizeof(buf), "page %d/%d - kHz (M=MHz), UTC - newest on top - read only", dxcPage + 1, pages);
+  if (qsoCount > 0) snprintf(buf, sizeof(buf), tr("page %d/%d - kHz (M=MHz), UTC - newest on top - NEW: not in your LOGBOOK"), dxcPage + 1, pages);
+  else              snprintf(buf, sizeof(buf), tr("page %d/%d - kHz (M=MHz), UTC - newest on top - read only"), dxcPage + 1, pages);
   lcd.drawString(buf, 240, 394);
 }
 
@@ -14979,7 +15027,7 @@ static void drawDxcSpot() {
   const BandSeg* g = dxcSegOf(s.hz);
   if (g) {
     lcd.fillRect(60, 166, 360, 5, bpColor(g->kind));
-    snprintf(buf, sizeof(buf), "band plan: %.27s", g->name);
+    snprintf(buf, sizeof(buf), tr("band plan: %.44s"), tr(g->name));
     lcd.drawString(buf, 240, 178);
   }
   lcd.setTextColor(TFT_WHITE, TFT_BLACK);
@@ -14990,7 +15038,7 @@ static void drawDxcSpot() {
   snprintf(buf, sizeof(buf), "by %s%s%.16s%s", s.spotter[0] ? s.spotter : "?", sc ? " (" : "", sc ? sc : "", sc ? ")" : "");
   lcd.drawString(buf, 240, 250);
   snprintf(buf, sizeof(buf), tr("at %s UTC"), s.hhmm[0] ? s.hhmm : "--");
-  if (s.seen > 1) snprintf(buf, sizeof(buf), "at %s UTC - spotted %d times", s.hhmm[0] ? s.hhmm : "--", (int)s.seen);
+  if (s.seen > 1) snprintf(buf, sizeof(buf), tr("at %s UTC - spotted %d times"), s.hhmm[0] ? s.hhmm : "--", (int)s.seen);
   lcd.drawString(buf, 240, 276);
   lcd.setTextSize(1);
   lcd.setTextColor(green, TFT_BLACK);
@@ -15019,7 +15067,8 @@ static void dxcSaveSettings() {
 static void dxcTap(int x, int y) {
   if (screen == SCR_DXC_SPOT) {
     if (inRect(x, y, SP3_DOP_X, SATB_Y, SP3_W, SATB_H) && dxcHasCurSpot && dxcCurSpot.hz <= 30000000ULL) {
-      kwOpenAt((uint32_t)dxcCurSpot.hz, dxcInferQsoMode(dxcCurSpot));
+      kwSpotAt(dxcCurSpot.call, dxcCurSpot.spotter, 0, 0);
+      kwOpenAt((uint32_t)dxcCurSpot.hz, dxcInferQsoMode(dxcCurSpot), SCR_DXC_SPOT);
       return;
     }
     if (inRect(x, y, SP3_BACK_X, SATB_Y, SP3_W, SATB_H) && dxcHasCurSpot) {   // deftere yaz (sabit kopyadan)
@@ -15241,7 +15290,8 @@ static void rptStatusText(char* buf, size_t n) {
   else if (rptCount == 0)                       snprintf(buf, n, WiFi.status() == WL_CONNECTED ? tr("no list yet - tap UPDATE") : tr("no list yet - needs WiFi"));
   else if (rptCustom)                           snprintf(buf, n, tr("%d of %d shown - custom CSV - nearest first"), rptShown, rptCount);
   else {
-    char when[40] = "date unknown";
+    char when[40];
+    snprintf(when, sizeof(when), "%s", tr("date unknown"));
     if (rptFetchedUnix > 1700000000UL) {
       const time_t t = (time_t)rptFetchedUnix;
       struct tm tmv;
@@ -15285,12 +15335,12 @@ static void drawRptRows() {
     lcd.setTextSize(1);
     lcd.setTextDatum(top_left);
     lcd.setTextColor(green, TFT_BLACK);
-    char tone[20] = "no tone";
-    if (p.toneD) snprintf(tone, sizeof(tone), "tone %d.%d", p.toneD / 10, p.toneD % 10);
+    char tone[20];
+    if (p.toneD) snprintf(tone, sizeof(tone), tr("tone %d.%d"), p.toneD / 10, p.toneD % 10); else snprintf(tone, sizeof(tone), "%s", tr("no tone"));
     snprintf(buf, sizeof(buf), "%s%s%s - %s - %s%s%s%s", p.city, p.district[0] ? " / " : "", p.district, p.mode, tone,
-             p.status == RST_PASSIVE ? " - PASSIVE" : p.status == RST_MAINT ? " - MAINTENANCE" : p.status == RST_DISPUTED ? " - status disputed" : "",
+             p.status == RST_PASSIVE ? tr(" - PASSIVE") : p.status == RST_MAINT ? tr(" - MAINTENANCE") : p.status == RST_DISPUTED ? tr(" - status disputed") : "",
              p.distKm < 9000.0f ? " - " : "", p.distKm < 9000.0f ? compass16((float)p.brg) : "");
-    buf[74] = 0;
+    trCut(buf, 74);
     lcd.drawString(buf, 18, y + 19);
     lcd.drawFastHLine(18, y + RL_H - 5, 444, greenDark);
   }
@@ -15337,6 +15387,16 @@ static void rptRequest() {
   rptBusy = true;
   rptJob = true;
   xTaskNotifyGive(fetchTaskHandle);
+}
+
+// ACCOUNTS > SITE > REPEATER LIST değişti: liste sayfası açılınca yeni kaynaktan indirilir (elle yüklenen özel liste kalır)
+static void rptSourceChanged() {
+  rptFetchedUnix = 1;                                   // (0: "bilinmiyor" sayılır ve yenilenmez)
+  rptTriedUnix = 0;
+  Preferences prefs;
+  prefs.begin("airradar", false);
+  prefs.putULong("rptt", rptFetchedUnix);
+  prefs.end();
 }
 
 // Ana döngüden: biten indirmeyi işler, liste yoksa ya da eskidiyse yenisini ister
@@ -15462,11 +15522,11 @@ static void drawRptMap() {
   if (rptZoom == 1) {
     lcd.setTextSize(2);
     lcd.setTextColor(greenBright, TFT_BLACK);
-    snprintf(buf, sizeof(buf), tr("%s: %d repeaters"), rptProvF >= 0 ? TR_PROV_NAME[rptProvF] : "TURKEY", rptShown);
+    snprintf(buf, sizeof(buf), tr("%s: %d repeaters"), rptProvF >= 0 ? TR_PROV_NAME[rptProvF] : tr("TURKEY"), rptShown);
     lcd.drawString(buf, 240, RM_Y + TR_H + 14);
     lcd.setTextSize(1);
     lcd.setTextColor(green, TFT_BLACK);
-    snprintf(buf, sizeof(buf), tr("%d on the map (%s, %s) - yellow VHF, cyan UHF, cross: you"), shown, RPT_BAND_NAME[rptBandF], RPT_MODE_NAME[rptModeF]);
+    snprintf(buf, sizeof(buf), tr("%d on the map (%s, %s) - yellow VHF, cyan UHF, cross: you"), shown, tr(RPT_BAND_NAME[rptBandF]), tr(RPT_MODE_NAME[rptModeF]));
     lcd.drawString(buf, 240, RM_Y + TR_H + 40);
     lcd.setTextColor(TFT_WHITE, TFT_BLACK);
     lcd.drawString(tr("tap the map to zoom in, then tap a province to list its repeaters"), 240, RM_Y + TR_H + 56);
@@ -15665,22 +15725,22 @@ static void drawRptInfo() {
   bpFmt(f1, sizeof(f1), r.rxHz);
   bpFmt(f2, sizeof(f2), r.txHz);
   lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
-  snprintf(buf, sizeof(buf), "LISTEN %s MHz", f1);
+  snprintf(buf, sizeof(buf), tr("LISTEN %s MHz"), f1);
   lcd.drawString(buf, 240, y); y += 26;
   lcd.setTextColor(TFT_WHITE, TFT_BLACK);
   if (r.txHz) {
     const long sh = (long)r.txHz - (long)r.rxHz;
-    if (sh == 0) snprintf(buf, sizeof(buf), "SEND   %s (simplex)", f2);
+    if (sh == 0) snprintf(buf, sizeof(buf), tr("SEND   %s (simplex)"), f2);
     else {
       char shs[16];
       rptFmtShift(shs, sizeof(shs), sh);
-      snprintf(buf, sizeof(buf), "SEND   %s (%s)", f2, shs);
+      snprintf(buf, sizeof(buf), tr("SEND   %s (%s)"), f2, shs);
     }
   } else {
     snprintf(buf, sizeof(buf), tr("SEND   not known"));
   }
   lcd.drawString(buf, 240, y); y += 26;
-  if (r.toneD) snprintf(buf, sizeof(buf), "TONE %d.%d Hz%s", r.toneD / 10, r.toneD % 10, r.toneDir == 2 ? " (send+receive)" : r.toneDir == 3 ? " (receive)" : r.toneDir == 1 ? " (send)" : "");
+  if (r.toneD) snprintf(buf, sizeof(buf), tr("TONE %d.%d Hz%s"), r.toneD / 10, r.toneD % 10, r.toneDir == 2 ? tr(" (send+receive)") : r.toneDir == 3 ? tr(" (receive)") : r.toneDir == 1 ? tr(" (send)") : "");
   else         snprintf(buf, sizeof(buf), tr("TONE none listed"));
   lcd.drawString(buf, 240, y); y += 26;
   lcd.setTextColor(greenBright, TFT_BLACK);
@@ -15697,10 +15757,10 @@ static void drawRptInfo() {
   lcd.drawString(buf, 240, y); y += 30;
   lcd.setTextColor(TFT_WHITE, TFT_BLACK);
   if (r.distKm < 9000.0f) {
-    if (r.altM != -32768) snprintf(buf, sizeof(buf), "%s%d km  %s (%03d)  alt %d m", r.loc ? "" : "about ", (int)lroundf(r.distKm), compass16((float)r.brg), (int)r.brg, (int)r.altM);
-    else                  snprintf(buf, sizeof(buf), "%s%d km  %s (%03d)", r.loc ? "" : "about ", (int)lroundf(r.distKm), compass16((float)r.brg), (int)r.brg);
+    if (r.altM != -32768) snprintf(buf, sizeof(buf), tr("%s%d km  %s (%03d)  alt %d m"), r.loc ? "" : tr("about "), (int)lroundf(r.distKm), compass16((float)r.brg), (int)r.brg, (int)r.altM);
+    else                  snprintf(buf, sizeof(buf), "%s%d km  %s (%03d)", r.loc ? "" : tr("about "), (int)lroundf(r.distKm), compass16((float)r.brg), (int)r.brg);
   } else if (r.altM != -32768) {
-    snprintf(buf, sizeof(buf), "distance not known  alt %d m", (int)r.altM);
+    snprintf(buf, sizeof(buf), tr("distance not known  alt %d m"), (int)r.altM);
   } else {
     snprintf(buf, sizeof(buf), tr("distance not known"));
   }
@@ -15711,7 +15771,7 @@ static void drawRptInfo() {
     maidenhead(r.lat, r.lon, loc);
     snprintf(buf, sizeof(buf), "%.4f N  %.4f E  %s  -  %s", r.lat, r.lon, loc, r.loc == 'A' ? tr("position confirmed by two sources") : r.loc == 'B' ? tr("position from one source") : tr("position may be a town centre"));
   } else {
-    snprintf(buf, sizeof(buf), "no position in the list: the distance is to the centre of the province");
+    snprintf(buf, sizeof(buf), tr("no position in the list: the distance is to the centre of the province"));
   }
   lcd.drawString(buf, 240, y); y += 16;
   if (r.note[0]) {                                      // not iki satıra bölünür
@@ -15930,9 +15990,9 @@ static void drawHamLos() {
   snprintf(buf, sizeof(buf), tr("PATH TO %.20s"), r ? (r->place[0] ? r->place : r->call[0] ? r->call : r->city) : tr("REPEATER"));
   uiTitle(buf);
   uiButton(SET_BACK_X, SATB_Y, SET_BACK_W, SATB_H, tr("BACK"), false);
-  snprintf(buf, sizeof(buf), "MY ANT %d.%d m", LOS_MY_DM[losMyIdx] / 10, LOS_MY_DM[losMyIdx] % 10);
+  snprintf(buf, sizeof(buf), tr("MY ANT %d.%d m"), LOS_MY_DM[losMyIdx] / 10, LOS_MY_DM[losMyIdx] % 10);
   uiButton(20, LOS_BTN_Y, 210, LOS_BTN_H, buf, false);
-  snprintf(buf, sizeof(buf), "RPT ANT %d m", (int)LOS_RPT_M[losRptIdx]);
+  snprintf(buf, sizeof(buf), tr("RPT ANT %d m"), (int)LOS_RPT_M[losRptIdx]);
   uiButton(250, LOS_BTN_Y, 210, LOS_BTN_H, buf, false);
   lcd.setTextSize(1);
   lcd.setTextDatum(top_center);
@@ -15970,8 +16030,8 @@ static void drawHamLos() {
     lcd.drawString(tr("path profile and Fresnel zone skipped at zero distance"), 240, LOS_Y + LOS_H / 2 + 16);
     lcd.setTextDatum(top_center);
     lcd.setTextColor(green, TFT_BLACK);
-    if (r->altM != -32768) snprintf(buf, sizeof(buf), "ground %.0f m - RPT alt %d m (DEM %.0f m)", losElev[0], (int)r->altM, losElev[LOS_N - 1]);
-    else                   snprintf(buf, sizeof(buf), "ground %.0f m - antennas at %.0f m / %.0f m ASL", losElev[0], h0, h1);
+    if (r->altM != -32768) snprintf(buf, sizeof(buf), tr("ground %.0f m - RPT alt %d m (DEM %.0f m)"), losElev[0], (int)r->altM, losElev[LOS_N - 1]);
+    else                   snprintf(buf, sizeof(buf), tr("ground %.0f m - antennas at %.0f m / %.0f m ASL"), losElev[0], h0, h1);
     lcd.drawString(buf, 240, 316);
     return;
   }
@@ -16044,15 +16104,15 @@ static void drawHamLos() {
   if (minClear < 0) {
     lcd.setTextColor(uiRgb(255, 90, 90), TFT_BLACK);
     lcd.drawString(tr("BLOCKED BY TERRAIN"), 240, 268);
-    snprintf(buf, sizeof(buf), "ground %.0f m above line at %.1f km", -minClear, minKm);
+    snprintf(buf, sizeof(buf), tr("ground %.0f m above line at %.1f km"), -minClear, minKm);
   } else if (fres < 0) {
     lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
     lcd.drawString(tr("LINE OF SIGHT, FRESNEL CUT"), 240, 268);
-    snprintf(buf, sizeof(buf), "Fresnel %.0f%% at %.1f km (min %.0f m at %.1f km)", fresPct, fresKm, minClear, minKm);
+    snprintf(buf, sizeof(buf), tr("Fresnel %.0f%% at %.1f km (min %.0f m at %.1f km)"), fresPct, fresKm, minClear, minKm);
   } else {
     lcd.setTextColor(greenBright, TFT_BLACK);
     lcd.drawString(tr("CLEAR LINE OF SIGHT"), 240, 268);
-    snprintf(buf, sizeof(buf), "lowest %.0f m at %.1f km (Fresnel %.0f%% at %.1f km)", minClear, minKm, fresPct, fresKm);
+    snprintf(buf, sizeof(buf), tr("lowest %.0f m at %.1f km (Fresnel %.0f%% at %.1f km)"), minClear, minKm, fresPct, fresKm);
   }
   lcd.setTextSize(1);
   lcd.setTextColor(TFT_WHITE, TFT_BLACK);
@@ -16061,12 +16121,12 @@ static void drawHamLos() {
   const float fspl = hamFsplDb(km, fMhz);
   const float rxDbm = hamEstRxDbm(5.0f, 0.0f, 0.0f, fspl);
   lcd.setTextColor(cyan, TFT_BLACK);
-  snprintf(buf, sizeof(buf), "FSPL %.1f dB  -  est RX %.0f dBm (5 W, 0 dBi)", fspl, rxDbm);
+  snprintf(buf, sizeof(buf), tr("FSPL %.1f dB  -  est RX %.0f dBm (5 W, 0 dBi)"), fspl, rxDbm);
   lcd.drawString(buf, 240, 304);
   // Yükseklik (röle rakımı CSV'de varsa + DEM uç noktaları)
   lcd.setTextColor(green, TFT_BLACK);
-  if (r->altM != -32768) snprintf(buf, sizeof(buf), "ME %.0f m / RPT alt %d m (DEM %.0f m) - ant %.0f/%.0f m ASL", losElev[0], (int)r->altM, losElev[LOS_N - 1], h0, h1);
-  else                   snprintf(buf, sizeof(buf), "ground %.0f m / %.0f m - antennas %.0f m / %.0f m ASL", losElev[0], losElev[LOS_N - 1], h0, h1);
+  if (r->altM != -32768) snprintf(buf, sizeof(buf), tr("ME %.0f m / RPT alt %d m (DEM %.0f m) - ant %.0f/%.0f m ASL"), losElev[0], (int)r->altM, losElev[LOS_N - 1], h0, h1);
+  else                   snprintf(buf, sizeof(buf), tr("ground %.0f m / %.0f m - antennas %.0f m / %.0f m ASL"), losElev[0], losElev[LOS_N - 1], h0, h1);
   lcd.drawString(buf, 240, 317);
   lcd.setTextColor(greenDim, TFT_BLACK);
   lcd.drawString(r->loc == 'C' ? tr("repeater position may be a town centre - the result is a rough guide") : tr("from your LOCATION setting; antenna heights above ground below"), 240, 330);
@@ -16108,16 +16168,16 @@ static int propXrayLine(char* out, size_t cap) {
   if (r >= 1 && fresh) {
     double az, el;
     sunAzEl((double)unix, homeLat, homeLon, az, el);
-    if (r >= 2) snprintf(out, cap, "X-RAY %s %02d:%02d UTC (R%d): HF fade-out likely, sunlit side (%s here)", propXrNow, a.tm_hour, a.tm_min, r, el > 0 ? "day" : "night");
-    else        snprintf(out, cap, "X-RAY %s %02d:%02d UTC (R1): weak HF fade possible, sunlit side (%s here)", propXrNow, a.tm_hour, a.tm_min, el > 0 ? "day" : "night");
+    if (r >= 2) snprintf(out, cap, tr("X-RAY %s %02d:%02d UTC (R%d): HF fade-out likely, sunlit side (%s here)"), propXrNow, a.tm_hour, a.tm_min, r, el > 0 ? tr("day") : tr("night"));
+    else        snprintf(out, cap, tr("X-RAY %s %02d:%02d UTC (R1): weak HF fade possible, sunlit side (%s here)"), propXrNow, a.tm_hour, a.tm_min, el > 0 ? tr("day") : tr("night"));
     return r >= 2 ? 3 : 2;
   }
   if (propXrMax[0] && propXrMaxUnix != 0 && propXrTagUnix >= propXrMaxUnix && propXrTagUnix - propXrMaxUnix < 86400UL)
-    snprintf(out, cap, "X-RAY %s %02d:%02d UTC - last flare %s %02d:%02d UTC - guide: SFI / Kp / Bz", propXrNow, a.tm_hour, a.tm_min, propXrMax, b.tm_hour, b.tm_min);
+    snprintf(out, cap, tr("X-RAY %s %02d:%02d UTC - last flare %s %02d:%02d UTC - guide: SFI / Kp / Bz"), propXrNow, a.tm_hour, a.tm_min, propXrMax, b.tm_hour, b.tm_min);
   else if (propXrMax[0] && propXrMaxUnix != 0)
-    snprintf(out, cap, "X-RAY %s %02d:%02d UTC - last flare %s on %02d.%02d - guide: SFI / Kp / Bz", propXrNow, a.tm_hour, a.tm_min, propXrMax, b.tm_mday, b.tm_mon + 1);
+    snprintf(out, cap, tr("X-RAY %s %02d:%02d UTC - last flare %s on %02d.%02d - guide: SFI / Kp / Bz"), propXrNow, a.tm_hour, a.tm_min, propXrMax, b.tm_mday, b.tm_mon + 1);
   else
-    snprintf(out, cap, "X-RAY %s %02d:%02d UTC - band guide from SFI / Kp / Bz", propXrNow, a.tm_hour, a.tm_min);
+    snprintf(out, cap, tr("X-RAY %s %02d:%02d UTC - band guide from SFI / Kp / Bz"), propXrNow, a.tm_hour, a.tm_min);
   return 1;
 }
 
@@ -16127,10 +16187,10 @@ static int propXrayShort(char* out, size_t cap) {
   const int lv = propXrayLine(big, sizeof(big));
   out[0] = 0;
   if (lv == 0) return 0;
-  if (lv == 3)      snprintf(out, cap, "X-RAY %.6s: HF fade-out likely", propXrNow);
-  else if (lv == 2) snprintf(out, cap, "X-ray %.6s: weak HF fade possible", propXrNow);
+  if (lv == 3)      snprintf(out, cap, tr("X-RAY %.6s: HF fade-out likely"), propXrNow);
+  else if (lv == 2) snprintf(out, cap, tr("X-ray %.6s: weak HF fade possible"), propXrNow);
   else if (propXrMax[0] && propXrMaxUnix != 0 && propXrTagUnix >= propXrMaxUnix && propXrTagUnix - propXrMaxUnix < 86400UL)
-    snprintf(out, cap, "X-ray %.6s, last flare %.6s", propXrNow, propXrMax);
+    snprintf(out, cap, tr("X-ray %.6s, last flare %.6s"), propXrNow, propXrMax);
   else snprintf(out, cap, "X-ray %.6s", propXrNow);
   return lv;
 }
@@ -16147,8 +16207,8 @@ static void drawPropagation() {
   char buf[96];
   uiTitle(tr("PROPAGATION"));
   const float kp = propKpCount > 0 ? propKp[propKpCount - 1] : NAN;
-  lcd.drawRect(20, 48, 215, 92, greenDim);
-  lcd.drawRect(245, 48, 215, 92, greenDim);
+  uiKutu(20, 48, 215, 92, 0, greenDim);
+  uiKutu(245, 48, 215, 92, 0, greenDim);
   lcd.setTextDatum(top_center);
   lcd.setTextSize(1);
   lcd.setTextColor(greenDim, TFT_BLACK);
@@ -16170,7 +16230,7 @@ static void drawPropagation() {
   if (!isnan(propWind)) snprintf(w, sizeof(w), "%d", (int)lroundf(propWind));
   if (!isnan(propBz)) snprintf(bz, sizeof(bz), "%+.0f", propBz);
   if (!isnan(propBt)) snprintf(bt, sizeof(bt), "%.0f", propBt);
-  snprintf(buf, sizeof(buf), "WIND %s km/s  Bz %s  Bt %s nT", w, bz, bt);
+  snprintf(buf, sizeof(buf), tr("WIND %s km/s  Bz %s  Bt %s nT"), w, bz, bt);
   lcd.setTextColor(greenBright, TFT_BLACK);
   lcd.drawString(buf, 240, 146);
 
@@ -16192,7 +16252,7 @@ static void drawPropagation() {
 
   // HF bant durum matrisi (80m..10m, Gündüz / Gece) — src/ham_extras.h
   const int mx0 = 18, my0 = 248;
-  lcd.drawRect(mx0, my0, 444, 114, greenDark);
+  uiKutu(mx0, my0, 444, 114, 0, greenDark);
   lcd.drawFastVLine(240, my0 + 1, 112, greenDark);
   lcd.setTextSize(1);
   lcd.setTextColor(greenDim, TFT_BLACK);
@@ -16263,7 +16323,7 @@ static void drawPropagation() {
     else                                snprintf(buf, sizeof(buf), WiFi.status() == WL_CONNECTED ? tr("NOAA SWPC: waiting") : tr("NOAA SWPC: needs WiFi"));
   } else {
     const uint32_t ageMin = unix > propFetchedUnix ? (unix - propFetchedUnix) / 60 : 0;
-    if (propGot < 4 || propHttp != 0)   { snprintf(buf, sizeof(buf), "NOAA SWPC: %d of 4 values read (error %d) - %lu min ago", propGot, propHttp, (unsigned long)ageMin); color = TFT_YELLOW; }
+    if (propGot < 4 || propHttp != 0)   { snprintf(buf, sizeof(buf), tr("NOAA SWPC: %d of 4 values read (error %d) - %lu min ago"), propGot, propHttp, (unsigned long)ageMin); color = TFT_YELLOW; }
     else                                { snprintf(buf, sizeof(buf), tr("NOAA SWPC - Kp of %s UTC - downloaded %lu min ago"), propKpTime, (unsigned long)ageMin); if (ageMin > 90) color = TFT_YELLOW; }   // (5.34: eskiyen veri sarı)
   }
   lcd.setTextColor(color, TFT_BLACK);
@@ -16366,8 +16426,8 @@ static void drawAurora() {
   const float kp = auroraKp, edge = isnan(kp) ? NAN : auroraEdge(kp);
   const int lvl = auroraLevelFor(kp, gm);
   const bool south = homeLat < 0.0;
-  lcd.drawRect(20, 52, 215, 100, greenDim);
-  lcd.drawRect(245, 52, 215, 100, greenDim);
+  uiKutu(20, 52, 215, 100, 0, greenDim);
+  uiKutu(245, 52, 215, 100, 0, greenDim);
   lcd.setTextDatum(top_center);
   lcd.setTextSize(1);
   lcd.setTextColor(greenDim, TFT_BLACK);
@@ -16398,7 +16458,7 @@ static void drawAurora() {
   lcd.setTextColor(green, TFT_BLACK);
   for (int g = 30; g <= 70; g += 10) { lcd.setTextDatum(bottom_center); snprintf(buf, sizeof(buf), "%d", g); lcd.drawString(buf, xOf((float)g), by - 3); }
   lcd.setTextDatum(top_center);
-  snprintf(buf, sizeof(buf), "YOU %.0f", m);
+  snprintf(buf, sizeof(buf), tr("YOU %.0f"), m);
   lcd.setTextColor(TFT_WHITE, TFT_BLACK);
   lcd.drawString(buf, mx < 70 ? 70 : mx > 410 ? 410 : mx, by + bh + 17);
   lcd.setTextColor(greenDim, TFT_BLACK);
@@ -16415,7 +16475,7 @@ static void drawAurora() {
   char a[16], b[16];
   if (kVhf > 9.0f) snprintf(a, sizeof(a), tr("above 9")); else snprintf(a, sizeof(a), "%.1f", kVhf < 0 ? 0.0f : kVhf);
   if (kSee > 9.0f) snprintf(b, sizeof(b), tr("above 9")); else snprintf(b, sizeof(b), "%.1f", kSee < 0 ? 0.0f : kSee);
-  snprintf(buf, sizeof(buf), "here (geomagnetic %.1f): VHF aurora from Kp %s, visible from Kp %s", m, a, b);
+  snprintf(buf, sizeof(buf), tr("here (geomagnetic %.1f): VHF aurora from Kp %s, visible from Kp %s"), m, a, b);
   lcd.drawString(buf, 240, 314);
   lcd.setTextColor(greenDim, TFT_BLACK);
   lcd.drawString(tr("oval edge: NOAA G scale (Kp 5: 60, Kp 9: 40 deg) - rough guide only"), 240, 330);
@@ -16424,7 +16484,7 @@ static void drawAurora() {
   uint16_t color = green;
   if (auroraBusy)                      snprintf(buf, sizeof(buf), tr("NOAA SWPC: downloading..."));
   else if (auroraFetchedUnix == 0)     { if (auroraHttp) { snprintf(buf, sizeof(buf), tr("NOAA SWPC: no data (error %d)"), auroraHttp); color = TFT_YELLOW; } else snprintf(buf, sizeof(buf), WiFi.status() == WL_CONNECTED ? tr("NOAA SWPC: waiting") : tr("NOAA SWPC: needs WiFi")); }
-  else snprintf(buf, sizeof(buf), "NOAA SWPC Kp of %.16s UTC - %lu min ago%s", auroraTime, (unsigned long)(unix > auroraFetchedUnix ? (unix - auroraFetchedUnix) / 60 : 0), auroraHttp ? ", last try failed" : "");
+  else snprintf(buf, sizeof(buf), tr("NOAA SWPC Kp of %.16s UTC - %lu min ago%s"), auroraTime, (unsigned long)(unix > auroraFetchedUnix ? (unix - auroraFetchedUnix) / 60 : 0), auroraHttp ? tr(", last try failed") : "");
   lcd.setTextColor(color, TFT_BLACK);
   lcd.drawString(buf, 240, 380);
   uiButton(SP3_BACK_X, SATB_Y, SP3_W, SATB_H, tr(AURORA_ALERT_NAME[auroraAlert]), auroraAlert != 0);
@@ -16610,7 +16670,7 @@ static void openSave() {
 
 // ----- Meydan hava raporu sayfası (RADAR MENU > AIRPORT WEATHER) -----
 struct MetarInfo {
-  char wind[44], vis[44], wx[64], clouds[64], temp[32], press[32], time[12];
+  char wind[44], vis[44], wx[96], clouds[64], temp[32], press[32], time[12];
   int  ceilFt;                  // en alçak BKN/OVC/VV tabanı (ft); -1: yok
   float visSm;                  // görüş (statute mile); -1: bilinmiyor
   int  windDirDeg;              // 0..360, -1: VRB, -2: sakin / yok
@@ -16625,16 +16685,17 @@ static const char* metarWxWord(const char* code) {      // iki harfli hava olay�
     {"DZ", "drizzle"}, {"RA", "rain"}, {"SN", "snow"}, {"SG", "snow grains"}, {"IC", "ice crystals"}, {"PL", "ice pellets"}, {"GR", "hail"}, {"GS", "small hail"}, {"UP", "precipitation"},
     {"BR", "mist"}, {"FG", "fog"}, {"FU", "smoke"}, {"VA", "volcanic ash"}, {"DU", "dust"}, {"SA", "sand"}, {"HZ", "haze"}, {"PY", "spray"},
     {"PO", "dust whirls"}, {"SQ", "squalls"}, {"FC", "funnel cloud"}, {"SS", "sandstorm"}, {"DS", "duststorm"}};
-  for (size_t i = 0; i < sizeof(T) / sizeof(T[0]); i++) if (code[0] == T[i][0][0] && code[1] == T[i][0][1]) return T[i][1];
+  for (size_t i = 0; i < sizeof(T) / sizeof(T[0]); i++) if (code[0] == T[i][0][0] && code[1] == T[i][0][1]) return tr(T[i][1]);
   return nullptr;
 }
 
 // Hava olayı grubu mu (ör. -RA, +TSRA, VCSH, BR); öyleyse sözcüklere çevirip out'a ekler
 static bool metarWx(const char* t, char* out, size_t cap) {
   const char* p = t;
-  char words[48] = "";
-  if (*p == '-') { snprintf(words, sizeof(words), "light "); p++; }
-  else if (*p == '+') { snprintf(words, sizeof(words), "heavy "); p++; }
+  char words[64];
+  const char* lead = *p == '-' ? tr("light ") : *p == '+' ? tr("heavy ") : "";
+  if (*lead) p++;
+  snprintf(words, sizeof(words), "%s", lead);
   bool vc = false;
   if (p[0] == 'V' && p[1] == 'C') { vc = true; p += 2; }
   if (!*p || strlen(p) % 2) return false;
@@ -16648,13 +16709,12 @@ static bool metarWx(const char* t, char* out, size_t cap) {
     snprintf(words + n, sizeof(words) - n, "%s%s", (n && words[n - 1] != ' ') ? " " : "", w);
   }
   if (ts) {
-    char tmp[48];
-    const bool more = words[0] && strcmp(words, "light ") && strcmp(words, "heavy ");
-    const char* lead = !strncmp(words, "light ", 6) ? "light " : !strncmp(words, "heavy ", 6) ? "heavy " : "";
-    snprintf(tmp, sizeof(tmp), "%sthunderstorm%s%s", lead, more ? " with " : "", more ? words + strlen(lead) : "");
+    char tmp[64];
+    const bool more = strcmp(words, lead) != 0;
+    snprintf(tmp, sizeof(tmp), tr("%sthunderstorm%s%s"), lead, more ? tr(" with ") : "", more ? words + strlen(lead) : "");
     snprintf(words, sizeof(words), "%s", tmp);
   }
-  if (sh) { size_t n = strlen(words); snprintf(words + n, sizeof(words) - n, "%sshowers", (n && words[n - 1] != ' ') ? " " : ""); }
+  if (sh) { size_t n = strlen(words); snprintf(words + n, sizeof(words) - n, tr("%sshowers"), (n && words[n - 1] != ' ') ? " " : ""); }
   if (vc) { size_t n = strlen(words); snprintf(words + n, sizeof(words) - n, tr(" nearby")); }
   size_t n = strlen(out);
   snprintf(out + n, cap - n, "%s%s", n ? ", " : "", words);
@@ -16696,7 +16756,7 @@ static void metarDecode(const char* raw) {
     }
     if (!strcmp(t, "WS")) {                             // Rüzgâr kesmesi (Wind Shear)
       size_t k = strlen(m.wx);
-      snprintf(m.wx + k, sizeof(m.wx) - k, "%swind shear", k ? ", " : "");
+      snprintf(m.wx + k, sizeof(m.wx) - k, tr("%swind shear"), k ? ", " : "");
       wsCollect = 2;
       continue;
     }
@@ -16715,8 +16775,8 @@ static void metarDecode(const char* raw) {
       if (!vrb) dir = (t[0] - '0') * 100 + (t[1] - '0') * 10 + (t[2] - '0');
       m.windKt = isKt ? spd : isMps ? (int)lroundf(spd * 1.94384f) : (int)lroundf(spd / 1.852f);
       if (spd == 0 && !gst) { m.windDirDeg = -2; snprintf(m.wind, sizeof(m.wind), tr("calm")); }
-      else if (vrb)         { m.windDirDeg = -1; snprintf(m.wind, sizeof(m.wind), "variable %d %s", spd, u); }
-      else                  { m.windDirDeg = dir; snprintf(m.wind, sizeof(m.wind), "%03d deg %d %s", dir, spd, u); }
+      else if (vrb)         { m.windDirDeg = -1; snprintf(m.wind, sizeof(m.wind), tr("variable %d %s"), spd, u); }
+      else                  { m.windDirDeg = dir; snprintf(m.wind, sizeof(m.wind), tr("%03d deg %d %s"), dir, spd, u); }
       if (gst) { size_t k = strlen(m.wind); snprintf(m.wind + k, sizeof(m.wind) - k, " G%d", gst); }     // (G: hamle)
       continue;
     }
@@ -16784,7 +16844,7 @@ static void metarDecode(const char* raw) {
       const bool dewOk = isdigit((unsigned char)sl[1]) || (sl[1] == 'M' && isdigit((unsigned char)sl[2]));
       if (dewOk) {
         const int dc = (sl[1] == 'M' ? -1 : 1) * atoi(sl[1] == 'M' ? sl + 2 : sl + 1);
-        snprintf(m.temp, sizeof(m.temp), "%d C / dew point %d C", tc, dc);
+        snprintf(m.temp, sizeof(m.temp), tr("%d C / dew point %d C"), tc, dc);
       } else {
         snprintf(m.temp, sizeof(m.temp), "%d C", tc);   // "15///" gibi eksik çiy noktasını 0 C diye yazma
       }
@@ -16865,7 +16925,7 @@ static void drawMetarRwyBar() {
     lcd.drawString(tr("CALM (0 kt)"), 198, RWY_Y + RWY_H / 2);
   } else if (metarInfo.windDirDeg == -1 && metarInfo.windKt >= 0) {
     lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
-    snprintf(buf, sizeof(buf), "VRB %dkt (max XW)", metarInfo.windKt);
+    snprintf(buf, sizeof(buf), tr("VRB %dkt (max XW)"), metarInfo.windKt);
     lcd.drawString(buf, 198, RWY_Y + RWY_H / 2);
   } else if (metarInfo.windDirDeg >= 0 && metarInfo.windKt >= 0) {
     const float diff = (float)(metarInfo.windDirDeg - metarRwyDeg) * DEG_TO_RAD;
@@ -16934,8 +16994,8 @@ static void drawMetar() {
   lcd.setTextColor(greenDim, TFT_BLACK);
   if (metarFetchedUnix) {
     openAge(metarFetchedUnix, age, sizeof(age));
-    snprintf(buf, sizeof(buf), "NOAA AWC - checked %s%s - not for flight planning", age, metarHttp != 0 ? " (last try failed)" : "");
-  } else snprintf(buf, sizeof(buf), "NOAA Aviation Weather Center (aviationweather.gov) - not for flight planning");
+    snprintf(buf, sizeof(buf), tr("NOAA AWC - checked %s%s - not for flight planning"), age, metarHttp != 0 ? tr(" (last try failed)") : "");
+  } else snprintf(buf, sizeof(buf), tr("NOAA Aviation Weather Center (aviationweather.gov) - not for flight planning"));
   lcd.drawString(buf, 240, 386);
   uiButton(SP3_BACK_X, SATB_Y, SP3_W, SATB_H, tr("BACK"), false);
   uiButton(SP3_DOP_X, SATB_Y, SP3_W, SATB_H, tr("STATION"), false);
@@ -17078,7 +17138,7 @@ static void drawMetarList() {
     if (i >= aptCount) break;
     const AptRow& a = apts[i];
     const int y = APT_Y0 + r * APT_DY;
-    lcd.drawRect(12, y, 456, APT_DY - 4, greenDim);
+    uiKutu(12, y, 456, APT_DY - 4, 0, greenDim);
     lcd.setTextDatum(middle_left);
     lcd.setTextSize(2);
     lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
@@ -17106,7 +17166,7 @@ static void drawMetarList() {
     snprintf(buf, sizeof(buf), tr("METAR download failed (%d) - tries again in 2 minutes"), aptHttp);
   } else if (aptMetarUnix) {
     openAge(aptMetarUnix, age, sizeof(age));
-    snprintf(buf, sizeof(buf), "within 400 km - METAR checked %s%s - tap an airport for details", age, aptHttp != 0 ? " (failed)" : "");
+    snprintf(buf, sizeof(buf), tr("within 400 km - METAR checked %s%s - tap an airport for details"), age, aptHttp != 0 ? tr(" (failed)") : "");
   } else snprintf(buf, sizeof(buf), tr("airports within 400 km of your location - aviationweather.gov"));
   lcd.drawString(buf, 240, 374);
   if (pages > 1) { snprintf(buf, sizeof(buf), tr("page %d / %d"), aptPage + 1, pages); lcd.drawString(buf, 240, 388); }
@@ -17637,13 +17697,13 @@ static void meshStoreService(uint32_t now) {
 }
 
 static const char* meshPortName(uint8_t port, bool enc) {
-  if (enc) return "ENCRYPTED";
+  if (enc) return tr("ENCRYPTED");
   switch (port) {
-    case 1: return "TEXT";        case 3: return "POSITION";   case 4: return "NODE INFO";  case 5: return "ROUTING/ACK";
-    case 6: return "ADMIN";       case 7: return "TEXT (COMPR)"; case 8: return "WAYPOINT"; case 10: return "SENSOR";
-    case 11: return "ALERT";      case 32: return "REPLY";     case 34: return "PAX COUNT";  case 65: return "STORE+FWD";
-    case 66: return "RANGE TEST"; case 67: return "TELEMETRY"; case 70: return "TRACEROUTE"; case 71: return "NEIGHBORS";
-    case 73: return "MAP REPORT"; default: return nullptr;
+    case 1: return tr("TEXT");        case 3: return tr("POSITION");   case 4: return tr("NODE INFO");  case 5: return tr("ROUTING/ACK");
+    case 6: return tr("ADMIN");       case 7: return tr("TEXT (COMPR)"); case 8: return tr("WAYPOINT"); case 10: return tr("SENSOR");
+    case 11: return tr("ALERT");      case 32: return tr("REPLY");     case 34: return tr("PAX COUNT");  case 65: return tr("STORE+FWD");
+    case 66: return tr("RANGE TEST"); case 67: return tr("TELEMETRY"); case 70: return tr("TRACEROUTE"); case 71: return tr("NEIGHBORS");
+    case 73: return tr("MAP REPORT"); default: return nullptr;
   }
 }
 
@@ -18274,10 +18334,10 @@ static void drawMeshStatus() {
   uint16_t color = greenBright;
   if (!meshHost[0])                         { snprintf(buf, sizeof(buf), tr("SET SERVER: MENU > MESH SETTINGS")); color = TFT_YELLOW; }
   else if (WiFi.status() != WL_CONNECTED)   { snprintf(buf, sizeof(buf), tr("no WiFi")); color = uiRgb(255, 80, 80); }
-  else if (meshRefused)                     { snprintf(buf, sizeof(buf), "login refused (code %d): check user/pass in MESH SETTINGS", meshRefused); color = TFT_YELLOW; }
+  else if (meshRefused)                     { snprintf(buf, sizeof(buf), tr("login refused (code %d): check user/pass in MESH SETTINGS"), meshRefused); color = TFT_YELLOW; }
   else if (meshState == MESH_ONLINE) {
-    if (msgUnread() > 0) { snprintf(buf, sizeof(buf), "online - %lu packets - %d nodes - APRS: %d NEW MESSAGE%s", (unsigned long)meshPackets, meshNodeCount, msgUnread(), msgUnread() > 1 ? "S" : ""); color = TFT_YELLOW; }
-    else                 snprintf(buf, sizeof(buf), "online%s - %lu pkts - %d nodes - %.24s", meshTls ? " (TLS)" : "", (unsigned long)meshPackets, meshNodeCount, meshHost);
+    if (msgUnread() > 0) { snprintf(buf, sizeof(buf), tr("online - %lu packets - %d nodes - APRS: %d NEW MESSAGE%s"), (unsigned long)meshPackets, meshNodeCount, msgUnread(), (msgUnread() > 1 && uiLang == LANG_EN ? "S" : "")); color = TFT_YELLOW; }
+    else                 snprintf(buf, sizeof(buf), tr("online%s - %lu pkts - %d nodes - %.24s"), meshTls ? " (TLS)" : "", (unsigned long)meshPackets, meshNodeCount, meshHost);
   }
   else                                      { snprintf(buf, sizeof(buf), meshState == MESH_WAIT_ACK ? tr("logging in to %.36s:%u...") : tr("connecting to %.36s:%u..."), meshHost, (unsigned)meshPort); color = TFT_YELLOW; }
   lcd.setTextSize(1);
@@ -18292,17 +18352,17 @@ static void drawMeshStatus() {
 static const char* meshAckText(int index) {              // (dizin alır: Arduino ön bildirimleri yapı türünü tanımaz)
   if (index < 0 || index >= meshMsgCount) return "";
   const MeshMsg& m = meshMsgs[index];
-  if (m.state == MESH_ACK_OK)   return "DELIVERED";
-  if (m.state == MESH_ACK_FAIL) return "FAILED";
+  if (m.state == MESH_ACK_OK)   return tr("DELIVERED");
+  if (m.state == MESH_ACK_FAIL) return tr("FAILED");
   if (m.state != MESH_ACK_WAIT) return "";
   const time_t now = time(nullptr);
   if (m.unixTime != 0 && now > 1700000000) {
-    return (uint32_t)now > m.unixTime + MESH_ACK_WAIT_S ? "NO ACK" : "waiting";
+    return (uint32_t)now > m.unixTime + MESH_ACK_WAIT_S ? tr("NO ACK") : tr("waiting");
   }
   // Saat yoksa (unixTime == 0) veya yeniden başlatmadan kalma kayıtsa millis() ile 120 sn zaman aşımı uygula
   const uint32_t sentMs = meshMsgSentMs[index];
-  if (sentMs == 0 || (uint32_t)(millis() - sentMs) > MESH_ACK_WAIT_S * 1000UL) return "NO ACK";
-  return "waiting";
+  if (sentMs == 0 || (uint32_t)(millis() - sentMs) > MESH_ACK_WAIT_S * 1000UL) return tr("NO ACK");
+  return tr("waiting");
 }
 
 static void drawMeshRows() {
@@ -18380,7 +18440,7 @@ static void drawMeshRows() {
 
 static void drawMeshScreen() {
   lcd.fillScreen(TFT_BLACK);
-  lcd.drawRect(MARGIN, MARGIN, 470, 470, green);
+  uiCerceve();
   lcd.setTextDatum(middle_left);
   lcd.setTextSize(2);
   lcd.setTextColor(greenBright, TFT_BLACK);
@@ -18449,7 +18509,7 @@ static void drawMeshMsg() {
   lcd.setTextSize(1);
   lcd.setTextDatum(top_center);
   lcd.setTextColor(greenDim, TFT_BLACK);
-  snprintf(buf, sizeof(buf), "channel %s - node !%08lx", m.chan[0] ? m.chan : "?", (unsigned long)m.from);
+  snprintf(buf, sizeof(buf), tr("channel %s - node !%08lx"), m.chan[0] ? m.chan : "?", (unsigned long)m.from);
   if (m.from != meshMyId && m.hops >= 0) {              // paketi MQTT'ye aktaran geçide kadar
     const size_t bl = strlen(buf);
     if (m.hops == 0) snprintf(buf + bl, sizeof(buf) - bl, " - %s", tr("direct to the gateway"));
@@ -18459,7 +18519,7 @@ static void drawMeshMsg() {
   if (m.state != MESH_ACK_NONE) {                       // doğrudan mesajımız: alıcı onayladı mı
     lcd.setTextSize(2);
     lcd.setTextColor(m.state == MESH_ACK_OK ? greenBright : (uint16_t)TFT_YELLOW, TFT_BLACK);
-    snprintf(buf, sizeof(buf), "%s", m.state == MESH_ACK_OK ? tr("DELIVERED: the node confirmed") : m.state == MESH_ACK_FAIL ? tr("FAILED: the network reported an error") : !strcmp(meshAckText(meshSelMsg), "NO ACK") ? tr("NO ACK: no confirmation came") : tr("waiting for confirmation..."));
+    snprintf(buf, sizeof(buf), "%s", m.state == MESH_ACK_OK ? tr("DELIVERED: the node confirmed") : m.state == MESH_ACK_FAIL ? tr("FAILED: the network reported an error") : !strcmp(meshAckText(meshSelMsg), tr("NO ACK")) ? tr("NO ACK: no confirmation came") : tr("waiting for confirmation..."));
     lcd.drawString(buf, 240, 360);
   } else if (m.from == meshMyId && m.to == 0xFFFFFFFFUL) {
     lcd.drawString(tr("channel messages are not confirmed by the network"), 240, 372);
@@ -18500,14 +18560,15 @@ static void drawMeshNodes() {
     lcd.setTextDatum(top_right);
     lcd.setTextColor(greenBright, TFT_BLACK);
     lcd.drawString(when, 462, y + 2);
-    char where[32] = "no position", bat[20] = "";
+    char where[32], bat[24] = "";
+    snprintf(where, sizeof(where), "%s", tr("no position"));
     if (nd.hasPos) {
       double km, brg;
       greatCircle(homeLat, homeLon, nd.lat, nd.lon, km, brg);
       snprintf(where, sizeof(where), "%d km %s", (int)lround(km), compass16((float)brg));
     }
     if (nd.battery >= 0) snprintf(bat, sizeof(bat), nd.battery > 100 ? tr(" - powered") : tr(" - battery %d%%"), (int)nd.battery);
-    snprintf(buf, sizeof(buf), "!%08lx - %s%s - %lu packets", (unsigned long)nd.id, where, bat, (unsigned long)nd.packets);
+    snprintf(buf, sizeof(buf), tr("!%08lx - %s%s - %lu packets"), (unsigned long)nd.id, where, bat, (unsigned long)nd.packets);
     lcd.setTextSize(1);
     lcd.setTextDatum(top_left);
     lcd.setTextColor(green, TFT_BLACK);
@@ -18557,7 +18618,7 @@ static void drawMeshFeed() {
     lcd.drawString(when, 462, y + 4);
     if (pk.hasSnr || pk.hops >= 0) {
       buf[0] = 0;
-      if (pk.hops >= 0) snprintf(buf, sizeof(buf), "%d hop ", (int)pk.hops);
+      if (pk.hops >= 0) snprintf(buf, sizeof(buf), tr("%d hop "), (int)pk.hops);
       const size_t bl = strlen(buf);
       if (pk.hasSnr) snprintf(buf + bl, sizeof(buf) - bl, "%+.0f dB", pk.snr);
       lcd.setTextSize(1);
@@ -18590,7 +18651,7 @@ static void drawMeshNode() {
   lcd.drawString(buf, 240, y); y += 30;
   meshAge(nd.lastUnix, when, sizeof(when));
   lcd.setTextColor(greenBright, TFT_BLACK);
-  snprintf(buf, sizeof(buf), "heard %s - %lu packets", when, (unsigned long)nd.packets);
+  snprintf(buf, sizeof(buf), tr("heard %s - %lu packets"), when, (unsigned long)nd.packets);
   lcd.drawString(buf, 240, y); y += 30;
   lcd.setTextColor(TFT_WHITE, TFT_BLACK);
   if (nd.hasPos) {
@@ -18607,13 +18668,13 @@ static void drawMeshNode() {
     lcd.drawString(tr("no position heard"), 240, y); y += 30;
   }
   if (nd.battery >= 0) {
-    if (nd.battery > 100) snprintf(buf, sizeof(buf), "powered  %.2f V", nd.voltage);
-    else                  snprintf(buf, sizeof(buf), "battery %d%%  %.2f V", (int)nd.battery, nd.voltage);
+    if (nd.battery > 100) snprintf(buf, sizeof(buf), tr("powered  %.2f V"), nd.voltage);
+    else                  snprintf(buf, sizeof(buf), tr("battery %d%%  %.2f V"), (int)nd.battery, nd.voltage);
     lcd.drawString(buf, 240, y); y += 26;
   }
   if (nd.hasTemp) { snprintf(buf, sizeof(buf), tr("temperature %.1f C"), nd.tempC); lcd.drawString(buf, 240, y); y += 26; }
   lcd.setTextColor(green, TFT_BLACK);
-  if (nd.hasSnr) { snprintf(buf, sizeof(buf), "SNR %.1f dB at the gateway", nd.snr); lcd.drawString(buf, 240, y); y += 26; }
+  if (nd.hasSnr) { snprintf(buf, sizeof(buf), tr("SNR %.1f dB at the gateway"), nd.snr); lcd.drawString(buf, 240, y); y += 26; }
   if (nd.gateway[0]) { snprintf(buf, sizeof(buf), tr("via gateway %s"), nd.gateway); lcd.drawString(buf, 240, y); y += 26; }
   lcd.setTextSize(1);
   lcd.setTextColor(greenDim, TFT_BLACK);
@@ -19109,7 +19170,7 @@ static void drawHomeStatus() {
     char wx[40];
     fcHomeText(wx, sizeof(wx));                         // hava durumu (76_hava.ino; yoksa boş)
     snprintf(buf, sizeof(buf), "%02d.%02d.%04d  %02d:%02d:%02d   %s%s%.16s   %s", tmv.tm_mday, tmv.tm_mon + 1, tmv.tm_year + 1900, tmv.tm_hour, tmv.tm_min, tmv.tm_sec,
-             fcStormNow(nullptr) ? "" : wx, fcStormNow(nullptr) || !wx[0] ? "" : "   ", homeName, cfgCall[0] ? cfgCall : "no callsign");
+             fcStormNow(nullptr) ? "" : wx, fcStormNow(nullptr) || !wx[0] ? "" : "   ", homeName, cfgCall[0] ? cfgCall : tr("no callsign"));
     lcd.drawString(buf, 240, 432);
   }
   char bl[64];
@@ -19122,8 +19183,14 @@ static void drawHomeStatus() {
   } else if (qkHomeLine(buf, sizeof(buf))) {            // son bir saatte uyarılan deprem (61_deprem.ino)
     lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
     lcd.drawString(buf, 240, 452);
+  } else if (fwHomeLine(buf, sizeof(buf))) {            // tahminden hava uyarısı (76_hava_uyari.ino)
+    lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
+    lcd.drawString(buf, 240, 452);
   } else if (stStatusText(bl, sizeof(bl))) {            // izlenen balon (67_balon_takip.ino): sürüm yazısının yerine
-    snprintf(buf, sizeof(buf), "BALLOON %s", bl);
+    snprintf(buf, sizeof(buf), tr("BALLOON %s"), bl);
+    lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
+    lcd.drawString(buf, 240, 452);
+  } else if (syHomeLine(buf, sizeof(buf))) {            // sitede daha yeni sürüm yazıyor (87_site_yedek.ino)
     lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
     lcd.drawString(buf, 240, 452);
   } else {
@@ -19160,9 +19227,10 @@ static void drawHome() {
   uiTitle(tr("HOME"));
   for (int i = 0; i < HOME_TILES; i++) {
     const int x = homeTileX(i), y = homeTileY(i);
-    if (ICON[i] < 0) { lcd.drawRoundRect(x, y, HOME_W, HOME_H, 8, greenDim); continue; }      // boş kutu
+    if (ICON[i] < 0) { uiBosKutucuk(x, y, HOME_W, HOME_H); continue; }      // boş kutu
     const uint16_t c = (i == HT_SETTINGS) ? green : greenBright;        // ayarlar kutusu biraz daha sönük
-    lcd.drawRoundRect(x, y, HOME_W, HOME_H, 8, c);
+    uiKutucuk(x, y, HOME_W, HOME_H, c);
+    ary.ince = true;
     if (ICON[i] == 11) {                                // GPS: nişangâh
       const int cx = x + HOME_W / 2, cy = y + 46;
       lcd.drawCircle(cx, cy, 13, c);
@@ -19173,10 +19241,8 @@ static void drawHome() {
     }
     else if (ICON[i] == 10) drawHamIcon(0, x + HOME_W / 2, y + 46, c);
     else               drawHomeIcon(ICON[i], x + HOME_W / 2, y + 46, c);
-    lcd.setTextDatum(middle_center);
-    lcd.setTextSize(2);
-    lcd.setTextColor(c, TFT_BLACK);
-    lcd.drawString(tr(NAMES[i]), x + HOME_W / 2, y + 88);
+    ary.ince = false;
+    uiKutucukYazi(x, y, HOME_W, tr(NAMES[i]), nullptr, c, c);
   }
   drawHomeCounts();
   drawHomeStatus();
@@ -19239,17 +19305,17 @@ static void drawSysInfoBody() {
   row(1, "UPTIME / RESET", buf, TFT_WHITE);
 
   if (WiFi.status() == WL_CONNECTED) {
-    snprintf(buf, sizeof(buf), "%s  %d dBm  drops:%lu", WiFi.localIP().toString().c_str(), (int)WiFi.RSSI(), (unsigned long)wifiDrops);
+    snprintf(buf, sizeof(buf), tr("%s  %d dBm  drops:%lu"), WiFi.localIP().toString().c_str(), (int)WiFi.RSSI(), (unsigned long)wifiDrops);
     row(2, "WIFI", buf, greenBright);
   } else {
-    snprintf(buf, sizeof(buf), "DISCONNECTED  drops:%lu", (unsigned long)wifiDrops);
+    snprintf(buf, sizeof(buf), tr("DISCONNECTED  drops:%lu"), (unsigned long)wifiDrops);
     row(2, "WIFI", buf, uiRgb(255, 80, 80));
   }
 
-  snprintf(buf, sizeof(buf), "%sfree %uK  min %uK  DMA blk %uK", memLow ? "LOW  " : "", (unsigned)(intFree / 1024), (unsigned)(intMin / 1024), (unsigned)(dmaBlk / 1024));
+  snprintf(buf, sizeof(buf), tr("%sfree %uK  min %uK  DMA blk %uK"), memLow ? tr("LOW  ") : "", (unsigned)(intFree / 1024), (unsigned)(intMin / 1024), (unsigned)(dmaBlk / 1024));
   row(3, "INT HEAP / DMA", buf, memLow ? uiRgb(255, 80, 80) : (dmaBlk < 24576 || intMin < MEM_LOW_FREE) ? (uint16_t)TFT_YELLOW : (uint16_t)TFT_WHITE);      // sarı: bu açılışta bir ara azalmış
 
-  snprintf(buf, sizeof(buf), "free %uK / %uK  blk %uK", (unsigned)(psFree / 1024), (unsigned)(psTot / 1024), (unsigned)(psBlk / 1024));
+  snprintf(buf, sizeof(buf), tr("free %uK / %uK  blk %uK"), (unsigned)(psFree / 1024), (unsigned)(psTot / 1024), (unsigned)(psBlk / 1024));
   row(4, "PSRAM", buf, TFT_WHITE);
 
   snprintf(buf, sizeof(buf), "fetch:%lu  audio:%lu  ambe:%lu B", (unsigned long)stFetch, (unsigned long)stAudio, (unsigned long)stAmbe);
@@ -19259,9 +19325,9 @@ static void drawSysInfoBody() {
     snprintf(buf, sizeof(buf), "OK  %u / %u KB (%d%%)", (unsigned)(fsUsed / 1024), (unsigned)(fsTot / 1024), (int)((uint64_t)fsUsed * 100 / fsTot));
     row(6, "FFAT STORAGE", buf, greenBright);
   } else if (fsBroken) {
-    row(6, "FFAT STORAGE", "BROKEN (use FACTORY RESET)", uiRgb(255, 80, 80));
+    row(6, "FFAT STORAGE", tr("BROKEN (use FACTORY RESET)"), uiRgb(255, 80, 80));
   } else {
-    row(6, "FFAT STORAGE", "NOT MOUNTED YET", TFT_YELLOW);
+    row(6, "FFAT STORAGE", tr("NOT MOUNTED YET"), TFT_YELLOW);
   }
 
   if (gpsOn) {
@@ -19290,11 +19356,12 @@ static uint32_t lastFetchReqMs = 0;       // son veri isteğinin zamanı
 // (Web paneli ve Web OTA kodu 80_web.ino dosyasındadır)
 
 static void showScreen(int id) {
+  hpClose(false);                                       // hızlı ayar paneli açıksa kapanır (05_arayuz.ino)
   if (screen == SCR_SLEEP && id != SCR_SLEEP) lastActivityMs = millis();      // başka bir yoldan uyandı
   if (id == SCR_RADAR) radarCanvasEnsure();
   else radarCanvasFree();                               // 5.58: radar tuvali yalnızca radar ekranında bellekte
   screen = id;
-  const bool quiet = htFlashQuiet() || kwLive();                    // 5.59: bağlantıdan ses akarken flaşa yazma ertelenir (58_yardimci_ses.ino)
+  const bool quiet = htFlashQuiet() || kwLive() || (wrLive() && wrPageOpen());                    // 5.59: bağlantıdan ses akarken flaşa yazma ertelenir (58_yardimci_ses.ino)
   if (!quiet && msgNeedsSave()) {                       // mesajlar değişti: ekran zaten yeniden çizilecek, şimdi sakla
     lcd.fillScreen(TFT_BLACK);
     msgSave();
@@ -19320,6 +19387,10 @@ static void showScreen(int id) {
   if (kwSaveDue(id)) {                                  // 5.67: KiwiSDR listesi, son frekans (85_kiwisdr.ino)
     lcd.fillScreen(TFT_BLACK);
     kwSave();
+  }
+  if (wrSaveDue(id)) {                                  // 5.69: radyo favorileri ve ses düzeyi (86_radyo.ino)
+    lcd.fillScreen(TFT_BLACK);
+    wrSave();
   }
   if (id == SCR_SLEEP) {                                // uyku: siyah ekran (bekleyen kayıtlar yukarıda yapıldı)
     uiTitledScreen = -1;
@@ -19403,8 +19474,15 @@ static void showScreen(int id) {
   else if (id == SCR_RADIO_CHANS) drawRadioChans();
   else if (id == SCR_KIWI_LIST)  drawKiwiList();
   else if (id == SCR_KIWI)       drawKiwi();
+  else if (id == SCR_WEBRADIO_LIST) drawWebRadioList();
+  else if (id == SCR_WEBRADIO)   drawWebRadio();
+  else if (id == SCR_WEBRADIO_FIND) drawWebRadioFind();
   else if (id == SCR_HAM_OPEN_DET) drawOpenDetail();
   else if (id == SCR_AIR_XTRA)   drawAirXtra();
+  else if (id == SCR_GLIDERS)    drawGliders();
+  else if (id == SCR_SITE)       drawSite();
+  else if (id == SCR_SITE_MORE)  drawSiteMore();
+  else if (id == SCR_LOOK)       drawLook();            // 05_arayuz.ino
   else if (id == SCR_SONDE_TRACK) drawSondeTrack();
   else if (id == SCR_HAM_TOOLS)  drawHamTools();
   else if (id == SCR_HAM_GRID)   drawHamGrid();
@@ -19483,6 +19561,7 @@ static void kbPress(int k) {
     if (kbPurpose >= KB_LOG_CALL && kbPurpose <= KB_LOG_FIND) { logKeyboardDone(ok); return; }    // LOGBOOK girişleri
     if (kbPurpose == KB_PREFIX || kbPurpose == KB_MORSE_TEXT) { tools2KeyboardDone(ok); return; }  // PREFIX LOOKUP, MORSE TRAINER
     if (kbPurpose == KB_METAR) { metarKeyboardDone(ok); return; }
+    if (kbPurpose >= KB_SITE_HOST && kbPurpose <= KB_SITE_PASS) { siteKeyboardDone(ok); return; }      // ACCOUNTS > SITE (83_site_gunluk.ino)
     if (kbPurpose == KB_LOC_ALT) { altKeyboardDone(ok); return; }
     if (kbPurpose == KB_SAT_DX) { satDxKeyboardDone(ok); return; }                                  // LOCATION > ALTITUDE
     if (kbPurpose == KB_DXC_HOST || kbPurpose == KB_DXC_WATCH) { dxcKeyboardDone(ok); return; }    // DX CLUSTER / WATCHLIST
@@ -19593,6 +19672,8 @@ static void kbPress(int k) {
     if (kbPurpose == KB_KEYER) { keyerKeyboardDone(ok); return; }                         // 56_keyer.ino
     if (kbPurpose == KB_RADIO_NAME || kbPurpose == KB_RADIO_FREQ) { radioKeyboardDone(ok); return; }      // 58_yardimci_telsiz.ino
     if (kbPurpose == KB_KIWI_FREQ) { kwKeyboardDone(ok); return; }                        // 85_kiwisdr.ino
+    if (kbPurpose == KB_KIWI_HOST) { kwHostKeyboardDone(ok); return; }
+    if (kbPurpose == KB_RADIO_FIND) { wrKeyboardDone(ok); return; }                       // 86_radyo.ino
     if ((kbPurpose >= KB_MESH_HOST && kbPurpose <= KB_MESH_CHAN) || kbPurpose == KB_MESH_PORT || kbPurpose == KB_MESH_PSK) { meshKeyboardDone(ok); return; }
     if (kbPurpose == KB_APRS_SERVER || kbPurpose == KB_APRS_PORT) {
       if (ok) {
@@ -19676,10 +19757,11 @@ static void kbPress(int k) {
 
   const int len = (int)strlen(kbText);
   if (code == KEY_DEL) {
-    if (len > 0) kbText[len - 1] = '\0';
-  } else if (len < kbMaxLen) {
-    kbText[len] = (char)code;
-    kbText[len + 1] = '\0';
+    int at = len > 0 ? len - 1 : 0;
+    while (at > 0 && ((uint8_t)kbText[at] & 0xC0) == 0x80) at--;           // Türkçe harf iki bayttır: bütünüyle silinir
+    kbText[at] = '\0';
+  } else if (len + (code > 0x7F ? 2 : 1) <= kbMaxLen) {
+    kbText[len + kbPutChar(kbText + len, code)] = '\0';
   }
   kbDrawText();
 
@@ -19775,7 +19857,7 @@ static void settingTap(int row) {
     if (row == SSET_CUST1 || row == SSET_CUST2) {
       char prompt[24], now[16] = "";
       satEditCustIdx = row - SSET_CUST1;
-      snprintf(prompt, sizeof(prompt), "CUSTOM SAT %d CATNR", satEditCustIdx + 1);
+      snprintf(prompt, sizeof(prompt), tr("CUSTOM SAT %d CATNR"), satEditCustIdx + 1);
       if (satCustom[satEditCustIdx].catnr) snprintf(now, sizeof(now), "%lu", (unsigned long)satCustom[satEditCustIdx].catnr);
       openKeyboard(KB_SAT_CATNR, prompt, "NORAD ID (e.g. 43700), empty = off", now, 6, 2);
       return;
@@ -19954,7 +20036,9 @@ static void handleTap(int x, int y) {
         if (fcStormNow(nullptr))               stationWeather(SCR_HOME);      // yıldırım: hava sayfası (76_hava.ino)
         else if (memLow)                       showScreen(SCR_SYSINFO);       // iç bellek az
         else if (qkHomeLine(hl, sizeof(hl)))   showScreen(SCR_QUAKE);         // deprem (61_deprem.ino)
+        else if (fwHomeLine(hl, sizeof(hl)))   stationWeather(SCR_HOME);      // tahminden hava uyarısı
         else if (stTrackedIndex() >= 0)        { setMode(MODE_RADAR); stOpenTracked(); }   // izlenen balon: TRACK sayfası (67_balon_takip.ino)
+        else if (syHomeLine(hl, sizeof(hl)))   showScreen(SCR_SITE_MORE);     // yeni sürüm (87_site_yedek.ino)
       }
       break;
 
@@ -20117,7 +20201,8 @@ static void handleTap(int x, int y) {
         else if (ids[i] == MI_MESSAGES) showScreen(SCR_MESSAGES);
         else if (ids[i] == MI_PACKETS)  { meshFeedPage = 0; showScreen(SCR_MESH_FEED); }
         else if (ids[i] == MI_METAR)    showScreen(SCR_METAR_LIST);
-        else if (ids[i] == MI_XTRA)     showScreen(SCR_AIR_XTRA);
+        else if (ids[i] == MI_GLIDERS)  showScreen(SCR_GLIDERS);
+        else if (ids[i] == MI_BALLOONS) showScreen(SCR_AIR_XTRA);
         else if (ids[i] == MI_AFSK)     showScreen(SCR_APRS_RF);
         else if (ids[i] == MI_RFLINKS)  aprsNetOpen();           // NETWORK: RF LINKS ve öteki ağ sayfaları (73_aprs_ag.ino)
         else                            showScreen(homeScreen());
@@ -20265,6 +20350,10 @@ static void handleTap(int x, int y) {
       airXtraTap(x, y);
       break;
 
+    case SCR_GLIDERS:
+      glidersTap(x, y);
+      break;
+
     case SCR_SONDE_TRACK:
       sondeTrackTap(x, y);
       break;
@@ -20289,6 +20378,17 @@ static void handleTap(int x, int y) {
       accountsTap(x, y);
       break;
 
+    case SCR_SITE:
+      siteTap(x, y);
+      break;
+
+    case SCR_LOOK:
+      lookTap(x, y);
+      break;
+    case SCR_SITE_MORE:
+      siteMoreTap(x, y);
+      break;
+
     case SCR_RADIO:
       radioTap(x, y);                                     // 58_yardimci_telsiz.ino
       break;
@@ -20307,6 +20407,18 @@ static void handleTap(int x, int y) {
 
     case SCR_KIWI:
       kiwiTap(x, y);                                      // 85_kiwisdr.ino
+      break;
+
+    case SCR_WEBRADIO_LIST:
+      webRadioListTap(x, y);                              // 86_radyo.ino
+      break;
+
+    case SCR_WEBRADIO:
+      webRadioTap(x, y);                                  // 86_radyo.ino
+      break;
+
+    case SCR_WEBRADIO_FIND:
+      webRadioFindTap(x, y);                              // 86_radyo.ino
       break;
 
     case SCR_HELPER_TEST:
@@ -20610,10 +20722,11 @@ static void pollInput(uint32_t now) {
     if (!wasDown && now - lastUpMs > 40) {
       Serial.printf("Dokunma: x=%d y=%d (ekran %d)\n", x, y, screen);
       if (screen == SCR_SLEEP) screenWake();            // ilk dokunuş yalnızca ekranı açar
-      else                     handleTap(x, y);
-    }
+      else if (!hpInput(true, true, x, y)) handleTap(x, y);      // üst kenardan çekme: hızlı ayar paneli (05_arayuz.ino)
+    } else hpInput(true, false, x, y);
   } else if (wasDown) {
     lastUpMs = now;
+    hpInput(false, false, 0, 0);
   }
   wasDown = down;
 
@@ -20733,10 +20846,27 @@ static void memAllocFailed(size_t size, uint32_t caps, const char* fn) {
   esp_rom_printf("BELLEK ALINAMADI: %u bayt, tur 0x%x, isteyen %s, ic bos %u\n", (unsigned)size, (unsigned)caps, fn ? fn : "?", (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
 }
 
+// Çökmede çekirdeğin flaşa (coredump bölümü) yazdığı özet: hangi görev, nerede. Seri günlük o anda açık olmasa da neden görülür.
+static void memCrashReport() {
+#if defined(CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH) && defined(CONFIG_ESP_COREDUMP_DATA_FORMAT_ELF)
+  if (esp_core_dump_image_check() != ESP_OK) return;
+  char why[120] = "";
+  if (esp_core_dump_get_panic_reason(why, sizeof(why)) != ESP_OK) why[0] = 0;
+  esp_core_dump_summary_t* s = (esp_core_dump_summary_t*)calloc(1, sizeof(esp_core_dump_summary_t));
+  if (s != nullptr && esp_core_dump_get_summary(s) == ESP_OK) {
+    Serial.printf("Son cokme kaydi: gorev %.15s, PC 0x%08lx, yazilim %.8s %s\nSon cokme izi:", s->exc_task, (unsigned long)s->exc_pc, (const char*)s->app_elf_sha256, why);
+    for (uint32_t i = 0; i < s->exc_bt_info.depth && i < 16; i++) Serial.printf(" 0x%08lx", (unsigned long)s->exc_bt_info.bt[i]);
+    Serial.println();
+  }
+  free(s);
+#endif
+}
+
 static void memBootReport() {
   heap_caps_register_failed_alloc_callback(memAllocFailed);
   const esp_reset_reason_t r = esp_reset_reason();
   Serial.printf("Onceki yeniden baslama: %s%s\n", resetReasonName(r), (r == ESP_RST_PANIC || r == ESP_RST_INT_WDT || r == ESP_RST_TASK_WDT || r == ESP_RST_WDT || r == ESP_RST_BROWNOUT) ? "  <-- BEKLENMEDIK" : "");
+  if (r == ESP_RST_PANIC || r == ESP_RST_INT_WDT || r == ESP_RST_TASK_WDT || r == ESP_RST_WDT) memCrashReport();
 }
 
 // Ana döngüden: bellek alınamadıysa bir kez düzgün satır yazar
@@ -20750,6 +20880,7 @@ static void memFailService() {
 
 static void memInitAll() {
   memInit_EVBoard_AirRadar();
+  memInit_05_arayuz();
   memInit_57_aprs_rf();
   memInit_58_yardimci_kart();
   memInit_58_yardimci_ses();
@@ -20768,6 +20899,10 @@ static void memInitAll() {
   memInit_77_yakinlik();
   memInit_80_web();
   memInit_82_dil();
+  memInit_83_site_gunluk();
+  memInit_76_hava_uyari();
+  memInit_87_site_yedek();
+  memInit_85_kiwisdr();
   Serial.printf("Bellek: %d tablo PSRAM'de, %u bayt\n", memTabCount, (unsigned)memTabBytes);
 }
 
@@ -20785,6 +20920,7 @@ void setup() {
       delay(2000);
     }
   }
+  { const esp_reset_reason_t rr = esp_reset_reason(); konsol.ac(rr == ESP_RST_PANIC || rr == ESP_RST_INT_WDT || rr == ESP_RST_TASK_WDT || rr == ESP_RST_WDT); }      // 5.74: gönderme kapalıysa slgLoad bırakır
   memBootReport();                                      // 5.58: önceki yeniden başlamanın nedeni; bellek alınamazsa kim istedi
   memMark("acilis");
   memInitAll();                                         // 5.52: tablolar (başka her şeyden önce)
@@ -20807,6 +20943,7 @@ void setup() {
   langLoad();
 
   setupLayout(subBoard == 3);
+  lookLoad();                                           // görünüm: biçim, köşe, yazı tipi (05_arayuz.ino)
   themeLoad();                                          // (renklerden önce: kayıtlı tema)
   setupColors();
   pinMode(PIN_BOOT_BTN, INPUT_PULLUP);
@@ -20839,6 +20976,8 @@ void setup() {
   loadSettings();
   msgLoad();                                            // saklanan APRS mesajları
   meshLoadSettings();
+  slgLoad();
+  syLoad();
   if (splitScreen) displayRotation = 0;   // 800x480: döndürme yok
   applyRotation();
   memMark("ayarlar");
@@ -20889,6 +21028,7 @@ void loop() {
   loopTurns++;
 
   pollInput(now);
+  hpService(now);                                       // hızlı ayar paneli (05_arayuz.ino)
   audioService(now);
   sleepService(now);
   ledService(now);
@@ -20909,6 +21049,7 @@ void loop() {
   rdService(now);                                       // telsize gönderme (58_yardimci_telsiz.ino)
   rlService(now);                                       // telsiz kaydı ve günlüğü (58_yardimci_telsiz_kayit.ino)
   kwService(now);                                       // KiwiSDR dinleme (85_kiwisdr.ino)
+  wrService(now);                                       // internet radyosu (86_radyo.ino)
   accService(now);                                      // ACCOUNTS sayfası açıkken durumları yeniler (59_hesaplar.ino)
   cwService(now);
   wxService(now);
@@ -20935,6 +21076,8 @@ void loop() {
 
   aprsService(now);
   siteService(now);
+  slgService(now);                                      // konsol günlüğünü siteye gönderme (83_site_gunluk.ino)
+  syService(now);                                       // sürüm bildirimi, yedek, favoriler (87_site_yedek.ino)
   dmrService(now);
   otService(now);
   dmrReplayService();

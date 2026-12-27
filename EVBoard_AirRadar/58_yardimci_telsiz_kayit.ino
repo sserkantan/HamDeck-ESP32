@@ -14,7 +14,7 @@
 // ana döngü ekler. Dinleme durunca açık kalan kaydı ana döngü kapatır: o sırada okuma görevi rlFeed'i çağırmaz.
 //
 // Dışarıdan çağrılanlar: rlBegin / rlFeed / rlMuted (58_yardimci_ses.ino), rlService (ana döngü), rlSaveDue / rlSave (showScreen),
-// drawRadioLog / radioLogTap (SCR_RADIO_LOG), memInit_58_yardimci_telsiz_kayit (setup).
+// rlWebJson / rlWebWav (80_web.ino), drawRadioLog / radioLogTap (SCR_RADIO_LOG), memInit_58_yardimci_telsiz_kayit (setup).
 
 struct RlRow {                                           // dosyadaki biçim: değişirse RLG_VER artar
   uint32_t unix;                                         // başlangıç (UTC); 0: saat ayarlı değildi
@@ -362,7 +362,7 @@ static void drawRadioLogRows() {
     if (r >= rlN) break;
     const bool audio = rlHasAudio(r), on = rlPlaying && rlPlayRow == r;
     const uint16_t c = on ? (uint16_t)TFT_YELLOW : audio ? greenBright : greenDim;
-    lcd.drawRect(16, y, 448, RLG_H, on ? (uint16_t)TFT_YELLOW : audio ? greenDim : greenDark);
+    uiKutu(16, y, 448, RLG_H, 0, on ? (uint16_t)TFT_YELLOW : audio ? greenDim : greenDark);
     lcd.setTextSize(2);
     lcd.setTextColor(c, TFT_BLACK);
     lcd.setTextDatum(middle_left);
@@ -406,6 +406,55 @@ static void radioLogTap(int x, int y) {
   else rlPlay(r);
   drawRadioLogRows();
   drawRadioLogStatus();
+}
+
+// ---------- web paneli (80_web.ino) ----------
+// {"ok":true,"rate":8000,"n":57,"rows":[{"t":unix,"ds":123,"ch":5,"name":"..","id":4711,"len":98400},..]}
+// Günlüğün en yeni satırları (sığdığı kadar); id yalnızca sesi duran satırda vardır: halkadaki yeri
+static size_t rlWebJson(char* out, size_t cap) {
+  rlFinish();
+  rlLoad();
+  size_t n = (size_t)snprintf(out, cap, "{\"ok\":true,\"rate\":%lu,\"n\":%d,\"rows\":[", (unsigned long)RLG_RATE, rlN);
+  for (int i = 0; i < rlN && n < cap - 160; i++) {
+    const RlRow& r = rlRow[i];
+    char nm[20];
+    size_t k = 0;
+    if (r.ch >= 1 && r.ch <= lk::RADIO_CHANNELS) for (const char* p = rdChans[r.ch - 1].name; *p && k < sizeof(nm) - 1; p++) if (*p != '"' && *p != '\\' && (unsigned char)*p >= 32) nm[k++] = *p;
+    nm[k] = 0;
+    n += (size_t)snprintf(out + n, cap - n, "%s{\"t\":%lu,\"ds\":%u,\"ch\":%u,\"name\":\"%s\"", i ? "," : "", (unsigned long)r.unix, (unsigned)r.ds, (unsigned)r.ch, nm);
+    if (rlHasAudio(i)) n += (size_t)snprintf(out + n, cap - n, ",\"id\":%lu,\"len\":%lu", (unsigned long)rlAt[i], (unsigned long)rlLen[i]);
+    n += (size_t)snprintf(out + n, cap - n, "}");
+  }
+  n += (size_t)snprintf(out + n, cap - n, "]}");
+  return n;
+}
+
+// Bir konuşmayı WAV dosyası olarak yollar (8 kHz, mono, mu-law: ses halkadaki gibi, yalnızca başlık eklenir). false: öyle bir kayıt yok
+static bool rlWebWav(WiFiClient& c, uint32_t id, bool headOnly) {
+  int row = -1;
+  for (int i = 0; i < rlN && i < RLG_KEEP; i++) if (rlHasAudio(i) && rlAt[i] == id) { row = i; break; }
+  if (row < 0) return false;
+  const uint32_t len = rlLen[row], pad = len & 1;
+  uint8_t w[58] = {'R', 'I', 'F', 'F', 0, 0, 0, 0, 'W', 'A', 'V', 'E', 'f', 'm', 't', ' ', 18, 0, 0, 0, 7, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 8, 0, 0, 0, 'f', 'a', 'c', 't', 4, 0, 0, 0, 0, 0, 0, 0, 'd', 'a', 't', 'a', 0, 0, 0, 0};
+  const uint32_t at[5] = {4, 24, 28, 46, 54}, val[5] = {50 + len + pad, RLG_RATE, RLG_RATE, len, len};
+  for (int i = 0; i < 5; i++) for (int k = 0; k < 4; k++) w[at[i] + k] = (uint8_t)(val[i] >> (8 * k));
+  char head[240];
+  const int hn = snprintf(head, sizeof(head), "HTTP/1.1 200 OK\r\nContent-Type: audio/wav\r\nContent-Length: %lu\r\nConnection: close\r\nCache-Control: no-store\r\n"
+                          "Content-Disposition: attachment; filename=\"hamdeck-radio.wav\"\r\n\r\n", (unsigned long)(sizeof(w) + len + pad));
+  bool ok = webWriteAll(c, (const uint8_t*)head, (size_t)hn);
+  if (headOnly) return true;
+  ok = ok && webWriteAll(c, w, sizeof(w));
+  for (uint32_t done = 0; ok && done < len; ) {            // halkanın sonunda ikiye bölünür
+    const uint32_t from = (id + done) & (rlCap - 1);
+    uint32_t k = rlCap - from;
+    if (k > len - done) k = len - done;
+    if (k > 8192) k = 8192;
+    ok = webWriteAll(c, rlBuf + from, k);
+    done += k;
+  }
+  const uint8_t zero = 0;
+  if (ok && pad) webWriteAll(c, &zero, 1);
+  return true;
 }
 
 // RADIO sayfasındaki LOG düğmesi: liste en yeniden açılır

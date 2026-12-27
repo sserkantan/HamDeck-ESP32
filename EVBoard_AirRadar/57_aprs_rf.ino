@@ -315,7 +315,7 @@ static void drawAprsRf() {
   drawAprsRfStatus();
   drawAprsRfList();
   uiButton(SP3_BACK_X, SATB_Y, SP3_W, SATB_H, tr("BACK"), false);
-  snprintf(buf, sizeof(buf), "GAIN %u dB", (unsigned)MIC_GAIN_DB[micGainIdx]);
+  snprintf(buf, sizeof(buf), tr("GAIN %u dB"), (unsigned)MIC_GAIN_DB[micGainIdx]);
   uiButton(SP3_DOP_X, SATB_Y, SP3_W, SATB_H, buf, false);
   uiButton(SP3_ALARM_X, SATB_Y, SP3_W, SATB_H, tr("CLEAR"), false);
 }

@@ -360,7 +360,7 @@ static void drawKeyerRow(int m) {
   const uint16_t c = on ? (uint16_t)TFT_YELLOW : greenBright;
   char t[KY_TEXT_MAX + 1], v[40];
   lcd.fillRect(KY_X, y, KY_W, KY_H, TFT_BLACK);
-  lcd.drawRect(KY_X, y, KY_W - KY_BTN_W - 6, KY_H, on ? (uint16_t)TFT_YELLOW : greenDim);
+  uiKutu(KY_X, y, KY_W - KY_BTN_W - 6, KY_H, 0, on ? (uint16_t)TFT_YELLOW : greenDim);
   lcd.setTextDatum(middle_left);
   lcd.setTextSize(2);
   lcd.setTextColor(c, TFT_BLACK);
@@ -396,7 +396,7 @@ static void drawKeyerStatus() {
   lcd.fillRect(15, 340, 450, 56, TFT_BLACK);
   if (kyState != KY_IDLE) snprintf(s, sizeof(s), tr("SENDING M%d - tap any memory to stop"), (int)kySel + 1);
   else if (kyNote[0]) snprintf(s, sizeof(s), "%s", kyNote);
-  else if (kyView == 0) snprintf(s, sizeof(s), "%d WPM, %d Hz - tap a memory to send", (int)kyWpm, (int)MORSE_HZ[morseToneIdx]);
+  else if (kyView == 0) snprintf(s, sizeof(s), tr("%d WPM, %d Hz - tap a memory to send"), (int)kyWpm, (int)MORSE_HZ[morseToneIdx]);
   else snprintf(s, sizeof(s), tr("tap a recording to send"));
   lcd.setTextDatum(middle_center);
   lcd.setTextSize(2);

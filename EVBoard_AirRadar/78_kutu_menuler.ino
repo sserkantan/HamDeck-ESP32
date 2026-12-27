@@ -3,7 +3,7 @@
 // HOME, HAM RADIO ve HAM TOOLS'taki 3 sütunlu simgeli kutu düzeni üç menüye daha uygulanır:
 //   PROPAGATION (SCR_PROP_MENU): INDICES, OPENINGS, VHF DX, AURORA; boş kutular yeni sayfalar içindir
 //   SETTINGS    (SCR_COMMON):    dokuz kutu; her kutunun altında o ayarın şimdiki değeri
-//   Mod menüsü  (SCR_MENU):      HOME, o modun ayarları, moda özgü sayfalar; BACK altta düğme
+//   Mod menüsü  (SCR_MENU):      moda özgü sayfalar; BACK, HOME ve o modun SETTINGS'i altta düğme (5.72)
 // Değer gösteren ayar listeleri (APRS SETTINGS, SOUND...) satır düzeninde kalır: kutuda değer okunmaz.
 //
 // Ana dosyayla bağlantısı: drawCommon -> drawCommonTiles, drawCommonRow -> drawCommonTile,
@@ -114,6 +114,11 @@ static void tileIcon(int kind, int cx, int cy, uint16_t c) {
       lcd.fillCircle(cx, cy, 16, c);
       lcd.fillCircle(cx + 8, cy - 4, 14, TFT_BLACK);
       break;
+    case TI_BALLOON:                                    // balon, ipi ve sondası
+      lcd.drawCircle(cx, cy - 6, 12, c); lcd.drawCircle(cx, cy - 6, 11, c);
+      lcd.drawFastVLine(cx, cy + 6, 8, c);
+      lcd.fillRect(cx - 4, cy + 13, 8, 6, c);
+      break;
     default:                                            // TI_AURORA: perdeler
       for (int k = 0; k < 5; k++) { const int x = cx - 18 + k * 9; lcd.drawLine(x, cy - 14 + (k & 1) * 4, x + 3, cy + 14 - (k % 3) * 3, c); lcd.drawLine(x + 1, cy - 14 + (k & 1) * 4, x + 4, cy + 14 - (k % 3) * 3, c); }
       lcd.drawArc(cx, cy + 34, 38, 36, 245, 295, c);
@@ -125,18 +130,13 @@ static void tileIcon(int kind, int cx, int cy, uint16_t c) {
 static void tileBox(int i, int y0, int icon, const char* name, const char* hint, uint16_t hintCol, bool lit) {
   const int x = hamTileX(i), y = y0 + (i / HAM_COLS) * HAM_DY;
   lcd.fillRect(x, y, HAM_W, HAM_H, TFT_BLACK);
-  if (icon < 0) { lcd.drawRoundRect(x, y, HAM_W, HAM_H, 8, greenDim); return; }                 // boş kutu
+  if (icon < 0) { uiBosKutucuk(x, y, HAM_W, HAM_H); return; }                 // boş kutu
   const uint16_t c = lit ? (uint16_t)TFT_YELLOW : greenBright;
-  lcd.drawRoundRect(x, y, HAM_W, HAM_H, 8, c);
+  uiKutucuk(x, y, HAM_W, HAM_H, c);
+  ary.ince = true;
   tileIcon(icon, x + HAM_W / 2, y + 34, c);
-  lcd.setTextDatum(middle_center);
-  lcd.setTextSize(2);
-  lcd.setTextColor(c, TFT_BLACK);
-  if (lcd.textWidth(name) > HAM_W - 4) lcd.setTextSize(1);
-  lcd.drawString(name, x + HAM_W / 2, y + 72);
-  lcd.setTextSize(1);
-  lcd.setTextColor(hintCol, TFT_BLACK);
-  lcd.drawString(hint, x + HAM_W / 2, y + 94);
+  ary.ince = false;
+  uiKutucukYazi(x, y, HAM_W, name, hint, c, hintCol);
 }
 
 static int tileAt(int x, int y, int y0, int count) {
@@ -154,7 +154,7 @@ static void drawPropMenu() {
   if (!isnan(propSfi) && !isnan(kp)) snprintf(h, sizeof(h), "SFI %.0f  Kp %.1f", propSfi, kp); else snprintf(h, sizeof(h), tr("SFI, Kp, HF bands"));
   tileBox(0, HAM_Y0, TI_ALL, tr("ALL VIEW"), tr("everything on one page"), green, false);
   { char xr[112];                                       // X-ışını patlaması (M5 ve üstü, son bir saat): kutu sarı
-    if (propXrayLine(xr, sizeof(xr)) >= 3) { snprintf(h, sizeof(h), "X-RAY %s: HF fade-out", propXrNow); tileBox(1, HAM_Y0, TI_SUN, tr("HF INDICES"), h, TFT_YELLOW, true); }
+    if (propXrayLine(xr, sizeof(xr)) >= 3) { snprintf(h, sizeof(h), tr("X-RAY %s: HF fade-out"), propXrNow); tileBox(1, HAM_Y0, TI_SUN, tr("HF INDICES"), h, TFT_YELLOW, true); }
     else tileBox(1, HAM_Y0, TI_SUN, tr("HF INDICES"), h, green, false); }
   tileBox(2, HAM_Y0, TI_WAVE, tr("BEACONS"), tr("NCDXF / IARU beacons"), green, false);
   const bool openNow = openRecentNear();
@@ -193,21 +193,17 @@ static void drawDxMenu() {
   uiTitle(tr("DX & LOG"));
   for (int i = 0; i < 9; i++) {
     const int x = hamTileX(i), y = hamTileY(i);
-    if (i >= DXMENU_ITEMS) { lcd.drawRoundRect(x, y, HAM_W, HAM_H, 8, greenDim); continue; }   // boş kutu
-    lcd.drawRoundRect(x, y, HAM_W, HAM_H, 8, greenBright);
+    if (i >= DXMENU_ITEMS) { uiBosKutucuk(x, y, HAM_W, HAM_H); continue; }   // boş kutu
+    uiKutucuk(x, y, HAM_W, HAM_H, greenBright);
+    ary.ince = true;
     const int cx = x + HAM_W / 2, cy = y + 34;
     if (i == 0)      drawHamIcon(9, cx, cy, greenBright);
     else if (i == 1) drawPotaIcon(cx, cy, greenBright);
     else if (i == 2) drawHamIcon(6, cx, cy, greenBright);
     else if (i == 3) drawToolIcon(5, cx, cy, greenBright);
     else             tileIcon(TI_WAVE, cx, cy, greenBright);
-    lcd.setTextDatum(middle_center);
-    lcd.setTextSize(2);
-    lcd.setTextColor(greenBright, TFT_BLACK);
-    lcd.drawString(tr(NAMES[i]), cx, y + 72);
-    lcd.setTextSize(1);
-    lcd.setTextColor(green, TFT_BLACK);
-    lcd.drawString(tr(HINT[i]), cx, y + 94);
+    ary.ince = false;
+    uiKutucukYazi(x, y, HAM_W, tr(NAMES[i]), tr(HINT[i]), greenBright, green);
   }
   uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, tr("BACK"), false);
 }
@@ -277,40 +273,46 @@ static void commonTilesTap(int x, int y) {
 // ---------- Mod menüsü ----------
 const int MT_Y0 = 142;                                  // WiFi durum satırlarının altı; iki sıra kutu (en çok altı)
 
-// menuItems() listesindeki i. öğe (MI_BACK hariç) i. kutudur; BACK alttaki düğmedir.
+// menuItems() listesindeki sayfalar kutu; BACK, HOME ve SETTINGS alttaki üç düğmedir (5.72; ondan önce HOME ve SETTINGS da kutuydu).
+// Kendi sayfası olmayan modlarda (DMR, uydu) boş kutu çizilmez.
+static bool menuIsTile(int id) {
+  return id != MI_BACK && id != MI_HOME && id != MI_SETTINGS;
+}
+
 static void drawMenuTiles() {
   int ids[6];
   char h[32];
   const int n = menuItems(ids);
   int t = 0;
   for (int i = 0; i < n; i++) {
-    if (ids[i] == MI_BACK) continue;
+    if (!menuIsTile(ids[i])) continue;
     switch (ids[i]) {
-      case MI_HOME:     tileBox(t, MT_Y0, TI_HOME, tr("HOME"), tr("all modes"), green, false); break;
-      case MI_SETTINGS: snprintf(h, sizeof(h), tr("%s settings"), appMode == MODE_APRS ? "APRS" : appMode == MODE_DMR ? "DMR" : appMode == MODE_SAT ? tr("satellite") : appMode == MODE_MESH ? "MESH" : "radar");
-                        tileBox(t, MT_Y0, TI_GEAR, tr("SETTINGS"), h, green, false); break;
       case MI_MESSAGES: { const int u = msgUnread(); if (u > 0) snprintf(h, sizeof(h), tr("%d new"), u); else snprintf(h, sizeof(h), tr("inbox and sent"));
                         tileBox(t, MT_Y0, TI_MAIL, tr("MESSAGES"), h, u > 0 ? (uint16_t)TFT_YELLOW : green, u > 0); break; }
       case MI_AFSK:     tileBox(t, MT_Y0, TI_WAVE, tr("RF DECODER"), tr("AFSK from the radio"), green, false); break;
       case MI_RFLINKS:  { int farN, lg; rfLinksStats(farN, lg); aprsNetTileHint(h, sizeof(h)); tileBox(t, MT_Y0, TI_LINK, tr("NETWORK"), h, farN ? (uint16_t)TFT_YELLOW : green, false); break; }
       case MI_PACKETS:  tileBox(t, MT_Y0, TI_LIST, tr("PACKET LOG"), tr("what the mesh sends"), green, false); break;
-      case MI_XTRA:     xtTileHint(h, sizeof(h)); tileBox(t, MT_Y0, TI_VHF, tr("GLIDERS"), h, green, false); break;
+      case MI_GLIDERS:  ognTileHint(h, sizeof(h)); tileBox(t, MT_Y0, TI_VHF, tr("GLIDERS"), h, green, false); break;
+      case MI_BALLOONS: sondeTileHint(h, sizeof(h)); tileBox(t, MT_Y0, TI_BALLOON, tr("BALLOONS"), h, green, false); break;
       default:          tileBox(t, MT_Y0, TI_CLOUD, tr("AIRPORT WX"), tr("METAR and TAF"), green, false); break;
     }
     t++;
   }
-  for (; t < 6; t++) tileBox(t, MT_Y0, -1, "", "", green, false);
-  uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, tr("BACK"), false);
+  for (; t > 0 && t < 6; t++) tileBox(t, MT_Y0, -1, "", "", green, false);
+  uiButton(SP3_BACK_X, MB_Y, SP3_W, MB_H, tr("BACK"), false);
+  uiButton(SP3_DOP_X, MB_Y, SP3_W, MB_H, tr("HOME"), false);
+  uiButton(SP3_ALARM_X, MB_Y, SP3_W, MB_H, tr("SETTINGS"), false);
 }
 
 // Dokunulan öğenin menuItems() listesindeki sırası (yoksa -1)
 static int menuTileAt(int x, int y) {
   int ids[6];
   const int n = menuItems(ids);
-  if (inRect(x, y, SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H)) { for (int i = 0; i < n; i++) if (ids[i] == MI_BACK) return i; return -1; }
+  const int btn = inRect(x, y, SP3_BACK_X, MB_Y, SP3_W, MB_H) ? MI_BACK : inRect(x, y, SP3_DOP_X, MB_Y, SP3_W, MB_H) ? MI_HOME : inRect(x, y, SP3_ALARM_X, MB_Y, SP3_W, MB_H) ? MI_SETTINGS : -1;
+  if (btn >= 0) { for (int i = 0; i < n; i++) if (ids[i] == btn) return i; return -1; }
   const int hit = tileAt(x, y, MT_Y0, 6);
   if (hit < 0) return -1;
   int t = 0;
-  for (int i = 0; i < n; i++) { if (ids[i] == MI_BACK) continue; if (t == hit) return i; t++; }
+  for (int i = 0; i < n; i++) { if (!menuIsTile(ids[i])) continue; if (t == hit) return i; t++; }
   return -1;
 }

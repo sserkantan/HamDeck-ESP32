@@ -177,8 +177,8 @@ static void drawLocationRow(int row) {
   else if (row == LOC_LAT)  { snprintf(v, sizeof(v), "%.4f", homeLat);   drawValueRow(row, tr("LATITUDE"), v); }
   else if (row == LOC_LON)  { snprintf(v, sizeof(v), "%.4f", homeLon);   drawValueRow(row, tr("LONGITUDE"), v); }
   else {
-    if (homeAltSrc == ALT_NONE || isnan(homeAltM)) snprintf(v, sizeof(v), "%s", altBusy ? tr("looking up...") : gpsHasFix() ? tr("GPS averaging...") : WiFi.status() == WL_CONNECTED ? (altHttp ? tr("not found, retrying") : "unknown") : "unknown (no WiFi)");
-    else snprintf(v, sizeof(v), "%.0f m %s", homeAltM, homeAltSrc == ALT_MANUAL ? "MANUAL" : homeAltSrc == ALT_GPS ? "(GPS)" : "(terrain)");
+    if (homeAltSrc == ALT_NONE || isnan(homeAltM)) snprintf(v, sizeof(v), "%s", altBusy ? tr("looking up...") : gpsHasFix() ? tr("GPS averaging...") : WiFi.status() == WL_CONNECTED ? (altHttp ? tr("not found, retrying") : tr("unknown")) : tr("unknown (no WiFi)"));
+    else snprintf(v, sizeof(v), "%.0f m %s", homeAltM, homeAltSrc == ALT_MANUAL ? tr("MANUAL") : homeAltSrc == ALT_GPS ? "(GPS)" : tr("(terrain)"));
     drawValueRow(row, tr("ALTITUDE"), v);
   }
 }

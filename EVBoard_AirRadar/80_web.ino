@@ -12,7 +12,7 @@ static const char WEB_PAGE[] PROGMEM =
   "h2{font-size:15px;color:#ff0;margin:20px 0 4px}\n"
   "input,select{background:#010;color:#ff0;border:1px solid #063;font:15px monospace;padding:6px;box-sizing:border-box;width:100%}\n"
   "label{display:block;color:#3a5;font-size:12px;margin-top:6px}\n"
-  ".r{display:flex;gap:6px}.r>div{flex:1}\n"
+  ".r{display:flex;gap:6px}.r>div{flex:1;min-width:0}.w{flex-wrap:wrap}.w>div{min-width:80px}\n"
   "button{background:#010;color:#3f6;border:1px solid #3f6;font:15px monospace;padding:10px 14px;margin:10px 6px 0 0}\n"
   "#m{color:#ff0;min-height:20px;margin:12px 0}\n"
   "small{color:#285}\n"
@@ -23,7 +23,12 @@ static const char WEB_PAGE[] PROGMEM =
   "<div id=L><label>PIN shown on the device screen</label><input id=pin inputmode=numeric maxlength=6 autocomplete=off><button onclick='login()'>SIGN IN</button></div>\n"
   "<div id=A style='display:none'></div><div id=m></div>\n"
   "<script>\n"
-  "var T='',C=null;\n"
+  "var T='',C=null,D=null;\n"
+  "function tk(k){if(D[k]!=null)return D[k];var n=[],i=0,a,b,q=k.replace(/\\d+(\\.\\d+)?/g,function(x){n.push(x);return '#'});if(n.length&&D[q]!=null)return D[q].replace(/#/g,function(){return n[i++]});i=k.indexOf(': ');if(i<1)return null;a=tk(k.slice(0,i));b=tk(k.slice(i+2));return a==null&&b==null?null:(a==null?k.slice(0,i):a)+': '+(b==null?k.slice(i+2):b)}\n"
+  "function tt(s){if(!D||!s)return s;var k=s.trim(),r=k?tk(k):null;return r==null?s:s.replace(k,function(){return r})}\n"
+  "function trAll(e){if(e.nodeType==3){var p=e.parentNode,r;if(p&&!/^(TD|PRE|SCRIPT|STYLE)$/.test(p.nodeName)&&p.className!='d'){r=tt(e.data);if(r!=e.data)e.data=r}}else for(var c=e.firstChild;c;c=c.nextSibling)trAll(c)}\n"
+  "function lang(d){D=d;document.documentElement.lang='tr';document.title='HamDeck ESP32';trAll(document.body);new MutationObserver(function(l){l.forEach(function(m){if(m.type=='characterData')trAll(m.target);else m.addedNodes.forEach(trAll)})}).observe(document.body,{childList:true,subtree:true,characterData:true})}\n"
+  "function ask(s){return confirm(tt(s))}\n"
   "var TZP=[['UTC+3 (Turkey)','<+03>-3'],['UTC (GMT)','UTC0'],['CET/CEST (Europe)','CET-1CEST,M3.5.0,M10.5.0/3'],['GMT/BST (UK)','GMT0BST,M3.5.0/1,M10.5.0'],['EST/EDT (US East)','EST5EDT,M3.2.0,M11.1.0'],['CST/CDT (US Central)','CST6CDT,M3.2.0,M11.1.0'],['MST/MDT (US Mountain)','MST7MDT,M3.2.0,M11.1.0'],['PST/PDT (US Pacific)','PST8PDT,M3.2.0,M11.1.0'],['JST (Japan)','JST-9'],['AEST/AEDT (Australia)','AEST-10AEDT,M10.1.0,M4.1.0/3']];\n"
   "function $(i){return document.getElementById(i)}\n"
   "function msg(s){$('m').textContent=s}\n"
@@ -49,7 +54,7 @@ static const char WEB_PAGE[] PROGMEM =
   "for(i=0;i<C.quickTo.length;i++)h+='<div class=r><div>'+inp('qc'+i,'callsign '+(i+1),C.quickTo[i].call,9)+'</div><div>'+inp('qp'+i,'prefix',C.quickTo[i].prefix,21)+'</div></div>';\n"
   "h+='<h2>APRS QUICK TEXTS</h2>';\n"
   "for(i=0;i<C.quickText.length;i++)h+=inp('qt'+i,'text '+(i+1),C.quickText[i],43);\n"
-  "var F=C.friends||{alert:1,calls:[]};h+='<h2>APRS FRIEND ALERT</h2><small>A sound when one of these call signs is heard after 30 minutes of silence. TA1ABC = every SSID, TA1ABC-9 = only that one.</small>'+sel('fra','alert',['off','sound','silent (screen only)'],F.alert)+'<div class=r>';\n"
+  "var F=C.friends||{alert:1,calls:[]};h+='<h2>APRS FRIEND ALERT</h2><small>A sound when one of these call signs is heard after 30 minutes of silence. TA1ABC = every SSID, TA1ABC-9 = only that one.</small>'+sel('fra','alert',['off','sound','silent (screen only)'],F.alert)+'<div class=\"r w\">';\n"
   "for(i=0;i<8;i++)h+='<div>'+inp('fr'+i,'call sign '+(i+1),F.calls[i]||'',9)+'</div>';\n"
   "h+='</div>';\n"
   "h+=\"<h2>DMR TALKGROUPS</h2><label><input type=checkbox id=dt style='width:auto'\"+(C.dmr.turkey?' checked':'')+'> all groups starting with 286 (Turkey)</label><div class=r>';\n"
@@ -59,16 +64,17 @@ static const char WEB_PAGE[] PROGMEM =
   "h+='<h2>CUSTOM REPEATER CSV</h2><small>Active list: '+(C.rptCustom?'custom uploaded CSV':'default list')+'. Upload a CSV (max 256 KB) with header starting with city,... and ,rx, column.</small><input type=file id=rptf accept=\".csv,text/csv\"><button onclick=rptUp()>UPLOAD CSV</button><button onclick=rptRst()>RESET DEFAULT</button>';\n"
   "h+='<h2>MESH (MQTT)</h2><div class=r><div>'+inp('mh','server',C.mesh.host,39)+'</div><div>'+inp('mport','port',C.mesh.port||1883,5)+'</div></div><label><input type=checkbox id=mtls style=width:auto onchange=\"if(this.checked&&v(\\'mport\\')==\\'1883\\')$(\\'mport\\').value=\\'8883\\';else if(!this.checked&&v(\\'mport\\')==\\'8883\\')$(\\'mport\\').value=\\'1883\\'\"'+(C.mesh.tls?' checked':'')+'> use TLS (usually port 8883)</label>'+inp('mu','user name (empty: anonymous broker)',C.mesh.user,31)+'<div class=r><div>'+inp('mr','root topic',C.mesh.root,23)+'</div><div>'+inp('mc','channel',C.mesh.channel,13)+'</div></div>'+'<p><small>Channel key (PSK) is set only on the device (HOME &gt; SETTINGS &gt; MESH): it is never shown, changed or exported here.</small></p>';\n"
   "h+='<h2>SOUND</h2><div class=r><div>'+sel('sv','volume',['muted',1,2,3,4,5,6],S.volume)+'</div><div>'+sel('sa','APRS message',TN,S.aprs)+'</div><div>'+sel('sm','MESH message',TN,S.mesh)+'</div></div><div class=r><div>'+sel('satalm','satellite alarm',OO,S.satellite?1:0)+'</div><div>'+sel('se','emergency alarm',['off','on','on, also in quiet hours'],S.emergency)+'</div></div><div class=r><div>'+sel('sk','key click',OO,S.click?1:0)+'</div><div>'+sel('sq','quiet hours',['off','22:00 - 07:00','23:00 - 07:00','00:00 - 08:00'],S.quiet)+'</div></div>';\n"
-  "h+='<p><small>Saved WiFi networks: '+esc(C.wifi.join(', ')||'none')+'. Passwords (WiFi, MQTT, DMR) and the MESH channel key are never shown here, cannot be changed here and are not part of the backup (schema 2).</small></p>';\n"
+  "h+='<p><small>Saved WiFi networks: '+(C.wifi.length?'<span class=d>'+esc(C.wifi.join(', '))+'</span>':'<span>none</span>')+'<span>. Passwords (WiFi, MQTT, DMR) and the MESH channel key are never shown here, cannot be changed here and are not part of the backup (schema 2).</span></small></p>';\n"
   "h+=\"<button onclick='save()'>SAVE TO DEVICE</button><button onclick='bk()'>DOWNLOAD BACKUP</button><button onclick=\\\"$('f').click()\\\">RESTORE BACKUP</button><input type=file id=f style='display:none' onchange='rs(this)'>\";\n"
   "h+='<h2>LOGBOOK</h2><small>'+G.count+' of '+G.max+' contacts on the device. Times are UTC; a new contact gets the current time. These buttons act at once, without SAVE.</small><div class=r><div>'+inp('gc','callsign worked','',11)+'</div><div>'+inp('gf','MHz',G.lastFreq,10)+'</div><div>'+sel('gm','mode',G.modes,G.lastMode)+'</div></div><div class=r><div>'+inp('gs','RST sent','59',3)+'</div><div>'+inp('gr','RST received','59',3)+'</div><div>'+inp('gn','note','',24)+'</div></div>';\n"
   "h+=\"<button onclick='addq()'>ADD CONTACT</button><button onclick='adif()'>DOWNLOAD ADIF</button><button onclick='sstv()'>LAST SSTV PICTURE</button><button onclick='clr()'>CLEAR LOGBOOK</button>\";\n"
   "if(G.recent.length){h+='<table>';for(i=0;i<G.recent.length;i++){var q=G.recent[i];h+='<tr><td>'+esc(q.time)+'<td>'+esc(q.call)+'<td>'+esc(q.freq)+'<td>'+esc(q.mode)+'<td>'+esc(q.sent)+' / '+esc(q.rcvd)+'<td>'+esc(q.note)}h+='</table><small>The newest '+G.recent.length+'. The ADIF file has them all. Edit or delete a contact on the device.</small>'}\n"
   "h+='<h2>SSTV PICTURES</h2><div id=sstvgal>loading...</div>';\n"
   "h+='<h2>KEYER MEMORIES</h2><div id=kyd>loading...</div>';\n"
+  "h+='<h2>RADIO RECORDINGS</h2><div id=rld>loading...</div>';\n"
   "h+='<h2>FIRMWARE UPDATE (OTA)</h2><small>Tap ARM OTA on the device screen first (armed for 120 s), then choose the compiled .bin file and upload.</small><input type=file id=otaf accept=\".bin\"><button onclick=otaUp()>UPLOAD FIRMWARE</button><div id=otap></div>';\n"
   "h+='<h2>SYSTEM DIAGNOSTICS</h2><button onclick=diagLoad()>REFRESH</button><pre id=diag>loading...</pre>';\n"
-  "$('A').innerHTML=h;$('A').style.display='';$('L').style.display='none';ssLoad();kyLoad();diagLoad()}\n"
+  "$('A').innerHTML=h;$('A').style.display='';$('L').style.display='none';ssLoad();kyLoad();rlLoad();diagLoad()}\n"
   "function v(i){return $(i).value.trim()}\n"
   "function num(i){var s=v(i).replace(',','.');return s===''?null:parseFloat(s)}\n"
   "function collect(){var i,o={schema:2,location:{name:v('ln'),lat:num('la'),lon:num('lo')},timezone:v('tz'),callsign:v('cs'),radar:{localUrl:v('alu')},sat:{dopStepIdx:+$('sdop').value,custom:[]},aprs:{server:v('asrv'),port:parseInt(v('aprt'))||14580},beacon:{comment:v('bc'),status:v('bs')},quickTo:[],quickText:[],dmr:{turkey:$('dt').checked,groups:[]},repeaters:[],mesh:{host:v('mh'),port:parseInt(v('mport'))||1883,tls:$('mtls').checked,user:v('mu'),root:v('mr'),channel:v('mc')},sound:{volume:+$('sv').value,aprs:+$('sa').value,mesh:+$('sm').value,satellite:$('satalm').value=='1',emergency:+$('se').value,click:$('sk').value=='1',quiet:+$('sq').value}};\n"
@@ -85,24 +91,24 @@ static const char WEB_PAGE[] PROGMEM =
   "function addq(){act('/api/log',JSON.stringify({call:v('gc'),freq:num('gf'),mode:+$('gm').value,sent:v('gs'),rcvd:v('gr'),note:v('gn')}),'Contact added.')}\n"
   "function adif(){location='/api/log.adi?t='+T}\n"
   "function sstv(){location='/api/sstv.bmp?t='+T}\n"
-  "function clr(){if(confirm('Erase ALL contacts on the device? Download the ADIF file first.'))act('/api/log/clear','CLEAR','Logbook cleared.')}\n"
+  "function clr(){if(ask('Erase ALL contacts on the device? Download the ADIF file first.'))act('/api/log/clear','CLEAR','Logbook cleared.')}\n"
   "function bk(){location='/api/backup?t='+T}\n"
   "function rs(e){if(!e.files.length)return;var r=new FileReader();r.onload=function(){post(r.result,'Backup restored.','/api/restore')};r.readAsText(e.files[0]);e.value=''}\n"
   "function rptUp(){var f=$('rptf').files[0];if(!f){msg('Choose a CSV file first.');return}if(f.size>260000){msg('CSV too large (max 256 KB).');return}msg('uploading repeater CSV...');api('/api/repeaters/up',{method:'POST',body:f}).then(function(j){if(j.ok){msg('Custom repeaters loaded ('+j.count+' entries).');load()}else msg('CSV refused: '+j.error)}).catch(gone)}\n"
-  "function rptRst(){if(confirm('Remove custom repeater CSV and revert to default?'))act('/api/repeaters/reset','RESET','Reverted to default repeater list.')}\n"
-  "function otaUp(){var f=$('otaf').files[0];if(!f){msg('Choose a firmware .bin file first.');return}if(!confirm('Flash firmware '+f.name+' ('+f.size+' bytes)?'))return;var x=new XMLHttpRequest();x.open('POST','/api/ota');x.setRequestHeader('X-Token',T);x.upload.onprogress=function(e){if(e.lengthComputable)$('otap').textContent='Uploading '+Math.round(e.loaded*100/e.total)+'%'};x.onload=function(){try{var j=JSON.parse(x.responseText);if(j.ok){$('otap').textContent='Update OK! Device rebooting...';msg('Firmware updated. Device is rebooting.')}else{$('otap').textContent='Error: '+j.error;msg('OTA failed: '+j.error)}}catch(e){msg('OTA error: '+x.status)}};x.onerror=gone;x.send(f)}\n"
+  "function rptRst(){if(ask('Remove custom repeater CSV and revert to default?'))act('/api/repeaters/reset','RESET','Reverted to default repeater list.')}\n"
+  "function otaUp(){var f=$('otaf').files[0];if(!f){msg('Choose a firmware .bin file first.');return}if(!confirm(tt('Flash this firmware to the device?')+' '+f.name+' ('+f.size+')'))return;var x=new XMLHttpRequest();x.open('POST','/api/ota');x.setRequestHeader('X-Token',T);x.upload.onprogress=function(e){if(e.lengthComputable)$('otap').textContent='Uploading '+Math.round(e.loaded*100/e.total)+'%'};x.onload=function(){try{var j=JSON.parse(x.responseText);if(j.ok){$('otap').textContent='Update OK! Device rebooting...';msg('Firmware updated. Device is rebooting.')}else{$('otap').textContent='Error: '+j.error;msg('OTA failed: '+j.error)}}catch(e){msg('OTA error: '+x.status)}};x.onerror=gone;x.send(f)}\n"
   "function diagLoad(){api('/api/diag').then(function(j){$('diag').textContent=JSON.stringify(j,null,2)}).catch(function(){$('diag').textContent='unavailable'})}\n"
   "var S2=null;\n"
   "function ssLoad(){api('/api/sstv/list').then(function(j){if(j.ok===false){$('sstvgal').textContent=j.error;return}S2=j;ssDraw()}).catch(gone)}\n"
-  "function ssDraw(){var j=S2,i,h='<small>Device: '+esc(j.tx)+'. A send request is confirmed on the device: HAM TOOLS &gt; SSTV &gt; SEND &gt; START (the radio sends on VOX). Green: received, yellow: to send.</small>';\n"
+  "function ssDraw(){var j=S2,i,h='<small>Device: <span class=d>'+esc(j.tx)+'</span>. A send request is confirmed on the device: HAM TOOLS &gt; SSTV &gt; SEND &gt; START (the radio sends on VOX). Green: received, yellow: to send.</small>';\n"
   "h+='<div class=r><div>'+sel('ssm','mode for sending',j.modes,j.mode)+'</div><div>'+inp('ssn','name of an uploaded picture','',18)+'</div></div>';\n"
   "h+=\"<input type=file id=ssf accept='image/*'><button onclick='ssUp()'>UPLOAD PICTURE</button><button onclick='ssSend(-1)'>SEND CQ CARD</button><button onclick='ssSend(-2)'>SEND TEST BARS</button><canvas id=ssc width=320 height=256 style='display:none'></canvas><div>\";\n"
-  "for(i=0;i<j.items.length;i++){var t=j.items[i];h+=\"<div style='display:inline-block;margin:6px;vertical-align:top;width:172px'><img src='/api/sstv/bmp?t=\"+T+'&id='+t.id+\"&th=1' width=160 height=128 style='image-rendering:pixelated;border:2px solid \"+(t.rx?'#3f6':'#fc0')+\"'><br><small>\"+(t.rx?'RX ':'TX ')+esc(t.time)+' '+esc(t.mode)+'<br>'+esc(t.note)+(t.sent?' - sent '+t.sent:'')+\"</small><br><button onclick='ssSend(\"+t.id+\")'>SEND</button><button onclick='ssBmp(\"+t.id+\")'>BMP</button><button onclick='ssDel(\"+t.id+\")'>DEL</button></div>\"}\n"
+  "for(i=0;i<j.items.length;i++){var t=j.items[i];h+=\"<div style='display:inline-block;margin:6px;vertical-align:top;width:172px'><img src='/api/sstv/bmp?t=\"+T+'&id='+t.id+\"&th=1' width=160 height=128 style='image-rendering:pixelated;border:2px solid \"+(t.rx?'#3f6':'#fc0')+\"'><br><small class=d>\"+(t.rx?'RX ':'TX ')+esc(t.time)+' '+esc(t.mode)+'<br>'+esc(t.note)+(t.sent?tt(' - sent')+' '+t.sent:'')+\"</small><br><button onclick='ssSend(\"+t.id+\")'>SEND</button><button onclick='ssBmp(\"+t.id+\")'>BMP</button><button onclick='ssDel(\"+t.id+\")'>DEL</button></div>\"}\n"
   "$('sstvgal').innerHTML=h+'</div>'}\n"
   "function ssBmp(id){location='/api/sstv/bmp?t='+T+'&id='+id}\n"
   "function ssAct(p,b,ok){msg('working...');api(p,{method:'POST',body:b}).then(function(j){if(j.ok){msg(ok);ssLoad()}else msg('NOT done: '+j.error)}).catch(gone)}\n"
   "function ssSend(id){ssAct('/api/sstv/send?id='+id+'&mode='+$('ssm').value,'','Request sent. On the device open HAM TOOLS > SSTV > SEND and tap START.')}\n"
-  "function ssDel(id){if(confirm('Delete this picture on the device?'))ssAct('/api/sstv/del?id='+id,'','Picture deleted.')}\n"
+  "function ssDel(id){if(ask('Delete this picture on the device?'))ssAct('/api/sstv/del?id='+id,'','Picture deleted.')}\n"
   "function ssUp(){var f=$('ssf').files[0];if(!f){msg('Choose a picture first.');return}var im=new Image();im.onload=function(){var c=$('ssc'),x=c.getContext('2d'),k=Math.max(320/im.width,256/im.height),w=im.width*k,hh=im.height*k,i;x.fillStyle='#000';x.fillRect(0,0,320,256);x.drawImage(im,(320-w)/2,(256-hh)/2,w,hh);var d=x.getImageData(0,0,320,256).data,b=new Uint8Array(163840);for(i=0;i<81920;i++){var q=((d[4*i]&248)<<8)|((d[4*i+1]&252)<<3)|(d[4*i+2]>>3);b[2*i]=q&255;b[2*i+1]=q>>8}ssPart(b,0)};im.onerror=function(){msg('This picture cannot be read by the browser.')};im.src=URL.createObjectURL(f)}\n"
   "var KY=null;\n"
   "function kyLoad(){api('/api/keyer').then(function(j){if(j.ok===false){$('kyd').textContent=j.error;return}KY=j;kyDraw()}).catch(gone)}\n"
@@ -111,13 +117,25 @@ static const char WEB_PAGE[] PROGMEM =
   "h+='<button onclick=kySave()>SAVE CW MEMORIES</button><br><small>Voice: any audio file your browser can play; it is converted here to 16 kHz mono 8 bit and cut at '+Math.round(j.max/j.rate)+' s.</small>';\n"
   "for(i=0;i<5;i++)h+='<div class=r><div><label>voice memory '+(i+1)+': '+(j.voice[i]?(j.voice[i]/j.rate).toFixed(1)+' s on the device':'empty')+\"</label><input type=file id=kyf\"+i+\" accept='audio/*'></div><div><button onclick='kyUp(\"+i+\")'>UPLOAD</button>\"+(j.voice[i]?\"<button onclick='kyDel(\"+i+\")'>DELETE</button>\":'')+'</div></div>';\n"
   "$('kyd').innerHTML=h}\n"
+  "var RL=null;\n"
+  "function rlLoad(){api('/api/radio').then(function(j){if(j.ok===false){$('rld').textContent=j.error;return}RL=j;rlDraw()}).catch(gone)}\n"
+  "function rlDraw(){var j=RL,i,h='<small>Conversations heard by the radio on the C6 board (HOME &gt; RADIO), newest first. Only the last ones still have sound; it is lost when the device is switched off, so download what you want to keep.</small><br><button onclick=rlLoad()>REFRESH</button><audio id=rla controls style=\"display:none;width:100%\"></audio>';\n"
+  "if(!j.rows.length)h+='<p>nothing heard yet</p>';else{h+='<table>';for(i=0;i<j.rows.length;i++){var r=j.rows[i];h+='<tr><td>'+(r.t?new Date(r.t*1000).toLocaleString():'-')+'<td>'+(r.ch?'CH '+r.ch+' '+esc(r.name):'-')+'<td>'+(r.ds/10).toFixed(1)+' s<td>'+(r.id==null?'':'<button onclick=\"rlGet('+i+',0)\">PLAY</button><button onclick=\"rlGet('+i+',1)\">WAV</button>')}h+='</table>'}\n"
+  "$('rld').innerHTML=h}\n"
+  "function rlWav(u){var n=u.length-58,b=new ArrayBuffer(44+2*n),d=new DataView(b),i,s='RIFF....WAVEfmt ....................data....';for(i=0;i<44;i++)d.setUint8(i,s.charCodeAt(i));d.setUint32(4,36+2*n,true);d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,1,true);d.setUint32(24,8000,true);d.setUint32(28,16000,true);d.setUint16(32,2,true);d.setUint16(34,16,true);d.setUint32(40,2*n,true);for(i=0;i<n;i++){var c=~u[58+i]&255,x=((((c&15)<<3)+132)<<((c>>4)&7))-132;d.setInt16(44+2*i,c&128?-x:x,true)}return new Blob([b],{type:'audio/wav'})}\n"
+  "function rlGet(i,save){var r=RL.rows[i];msg('loading...');fetch('/api/radio/wav?id='+r.id,{headers:{'X-Token':T}}).then(function(q){if(!q.ok)throw 0;return q.arrayBuffer()}).then(function(b){msg('');var o=URL.createObjectURL(rlWav(new Uint8Array(b,0,58+r.len)));if(save){var a=document.createElement('a'),t=r.t?new Date(r.t*1000-new Date().getTimezoneOffset()*60000).toISOString().slice(0,19).replace(/[:T]/g,'-'):'unknown';a.href=o;a.download='hamdeck-radio-'+t+(r.ch?'-ch'+r.ch:'')+'.wav';document.body.appendChild(a);a.click();a.remove()}else{var p=$('rla');p.style.display='';p.src=o;p.play()}}).catch(function(){msg('This recording is no longer on the device.');rlLoad()})}\n"
   "function kyPost(p,b){return api(p,{method:'POST',body:b})}\n"
   "function kySave(){msg('working...');var c=kyPost('/api/keyer/wpm?v='+encodeURIComponent(v('kyw')),''),bad='';function nx(i){if(i>=5){msg(bad?'NOT saved: '+bad:'CW memories saved.');kyLoad();return}kyPost('/api/keyer/cw?m='+i,v('kyt'+i)).then(function(j){if(!j.ok)bad='memory '+(i+1)+': '+j.error;nx(i+1)}).catch(gone)}c.then(function(j){if(!j.ok)bad=j.error;nx(0)}).catch(gone)}\n"
-  "function kyDel(i){if(confirm('Delete voice memory '+(i+1)+' on the device?'))kyPost('/api/keyer/del?m='+i,'').then(function(j){msg(j.ok?'Voice memory deleted.':'NOT deleted: '+j.error);kyLoad()}).catch(gone)}\n"
+  "function kyDel(i){if(ask('Delete voice memory '+(i+1)+' on the device?'))kyPost('/api/keyer/del?m='+i,'').then(function(j){msg(j.ok?'Voice memory deleted.':'NOT deleted: '+j.error);kyLoad()}).catch(gone)}\n"
   "function kyUp(i){var f=$('kyf'+i).files[0];if(!f){msg('Choose an audio file first.');return}var AC=window.AudioContext||window.webkitAudioContext,OC=window.OfflineAudioContext||window.webkitOfflineAudioContext;if(!AC||!OC){msg('This browser cannot convert audio.');return}msg('converting...');var r=new FileReader();r.onload=function(){var ac=new AC();ac.decodeAudioData(r.result,function(buf){var n=Math.min(Math.ceil(buf.duration*KY.rate),KY.max),oc=new OC(1,n,KY.rate),s=oc.createBufferSource();s.buffer=buf;s.connect(oc.destination);s.start(0);oc.oncomplete=function(e){var d=e.renderedBuffer.getChannelData(0),b=new Uint8Array(n),k,pk=0;for(k=0;k<n;k++)if(Math.abs(d[k])>pk)pk=Math.abs(d[k]);var g=pk>0.01?0.95/pk:1;for(k=0;k<n;k++){var q=Math.round(d[k]*g*127)+128;b[k]=q<0?0:q>255?255:q}if(ac.close)ac.close();kyPart(i,b,0)};oc.startRendering()},function(){msg('NOT uploaded: the browser could not read this audio file.')})};r.readAsArrayBuffer(f)}\n"
   "function kyPart(i,b,o){if(o>=b.length){kyPost('/api/keyer/up?m='+i+'&done=1&len='+b.length,'').then(function(j){if(j.ok){msg('Voice memory '+(i+1)+' uploaded ('+(b.length/KY.rate).toFixed(1)+' s).');kyLoad()}else msg('NOT uploaded: '+j.error)}).catch(gone);return}msg('uploading '+Math.round(o*100/b.length)+'%');kyPost('/api/keyer/up?m='+i+'&off='+o,b.slice(o,o+8192)).then(function(j){if(j.ok)kyPart(i,b,o+8192);else msg('NOT uploaded: '+j.error)}).catch(gone)}\n"
   "function ssPart(b,o){if(o>=b.length){api('/api/sstv/up?done=1',{method:'POST',body:v('ssn')||'upload'}).then(function(j){if(j.ok){msg('Picture uploaded.');ssLoad()}else msg('NOT uploaded: '+j.error)}).catch(gone);return}msg('uploading '+Math.round(o*100/b.length)+'%');api('/api/sstv/up?off='+o,{method:'POST',body:b.slice(o,o+8192)}).then(function(j){if(j.ok)ssPart(b,o+8192);else msg('NOT uploaded: '+j.error)}).catch(gone)}\n"
-  "</script></body></html>\n";
+  "</script>\n";
+// Arayüz dili Türkçeyse WEB_PAGE'in ardından gönderilir: lang({"English":"Türkçe",...}). Sözlük: src/web_tr.h.
+static const char WEB_PAGE_TR[] PROGMEM =
+#include "src/web_tr.h"
+;
+static const char WEB_PAGE_END[] PROGMEM = "</body></html>\n";
 
 // ============================================================================
 // Web yönetim paneli (HOME > SETTINGS > WIFI > WEB)
@@ -133,7 +151,7 @@ static bool     webOn = false, webLocked = false, webNoteDirty = false;
 static char     webPin[8] = "", webToken[20] = "";
 static int      webFails = 0;
 static uint32_t webRequests = 0, webSaves = 0;
-static char     webNote[48] = "";
+static char     webNote[64] = "";
 static char*    webBuf = nullptr;                       // PSRAM: istek ve yanıt gövdesi
 const size_t    WEB_BUF = 24576, WEB_BODY_MAX = 16384;
 
@@ -381,6 +399,14 @@ static size_t webConfigJson(bool pretty) {
   if (!friendLoaded) friendLoad();                      // arkadaş uyarısı (74_arkadas.ino)
   doc["friends"]["alert"] = friendAlert;
   for (int i = 0; i < FR_MAX; i++) doc["friends"]["calls"][i] = i < friendN ? friends[i].call : "";
+  if (!kyLoaded) kyLoad();                              // keyer (56_keyer.ino): boş metin = hazır metin
+  doc["keyer"]["wpm"] = kyWpm;
+  for (int i = 0; i < KY_MEMS; i++) doc["keyer"]["cw"][i] = kyCustom & (1 << i) ? (const char*)kyTextOf(i) : "";
+  for (int i = 0; i < KW_OWN; i++) {                    // kendi KiwiSDR alıcıların (85_kiwisdr.ino)
+    char t[64];
+    kwOwnText(i, t, sizeof(t));
+    doc["kiwi"][i] = t;
+  }
   doc["dmr"]["turkey"] = dmrTurkey;
   doc["dmr"]["volIdx"] = dmrVolIdx;
   doc["dmr"]["listenTg"] = dmrListenTg;
@@ -486,6 +512,8 @@ static bool webApply(const char* body, size_t len, char* err, size_t en) {
   const bool hTz   = doc["timezone"].is<const char*>(), hRad  = doc["radar"].is<JsonObject>(),     hDis = doc["display"].is<JsonObject>();
   const bool hAprs = doc["aprs"].is<JsonObject>(),      hSat  = doc["sat"].is<JsonObject>(),       hGps = doc["gps"].is<JsonObject>();
   const bool hAud  = doc["audio"].is<JsonObject>(),     hFr   = doc["friends"].is<JsonObject>();
+  const bool hKy   = doc["keyer"].is<JsonObject>(),     hKw   = doc["kiwi"].is<JsonArray>();
+  char nKw[KW_OWN * 64] = "";
   char nFr[FR_MAX][10];
   memset(nFr, 0, sizeof(nFr));
   uint8_t nFrAl = friendAlert;
@@ -504,7 +532,7 @@ static bool webApply(const char* body, size_t len, char* err, size_t en) {
     }
   }
   if (!hLoc && !hCall && !hBcn && !hTo && !hText && !hDmr && !hRpt && !hMesh && !hSnd &&
-      !hTz && !hRad && !hDis && !hAprs && !hSat && !hGps && !hAud && !hFr) {
+      !hTz && !hRad && !hDis && !hAprs && !hSat && !hGps && !hAud && !hFr && !hKy && !hKw) {
     snprintf(err, en, "nothing to apply: not a settings file");
     return false;
   }
@@ -592,6 +620,26 @@ static bool webApply(const char* body, size_t len, char* err, size_t en) {
         snprintf(nFr[i], sizeof(nFr[i]), "%.9s", call);
       }
     } else for (int i = 0; i < friendN; i++) snprintf(nFr[i], sizeof(nFr[i]), "%s", friends[i].call);
+  }
+  if (hKy) {                                            // keyer metinleri ve hızı: önce hepsi denetlenir
+    if (!doc["keyer"]["wpm"].isNull()) {
+      const int w = doc["keyer"]["wpm"] | 0;
+      if (w < KY_WPM_MIN || w > KY_WPM_MAX) { snprintf(err, en, "keyer speed: 5 to 40 WPM"); return false; }
+    }
+    for (int i = 0; i < KY_MEMS && i < (int)doc["keyer"]["cw"].size(); i++) {
+      char t[KY_TEXT_MAX + 1];
+      if (!kyNormalize(doc["keyer"]["cw"][i] | "", t, sizeof(t))) { snprintf(err, en, "keyer memory %d: only A-Z 0-9 / ? . , = and [AR], 60 at most", i + 1); return false; }
+    }
+  }
+  if (hKw) {
+    size_t n = 0;
+    for (int i = 0; i < (int)doc["kiwi"].size(); i++) {
+      char t[64];
+      if (i >= KW_OWN || !webText(doc["kiwi"][i] | "", t, sizeof(t) - 1)) { snprintf(err, en, "KiwiSDR receivers: 4 addresses at most, 62 characters each"); return false; }
+      n += (size_t)snprintf(nKw + n, sizeof(nKw) - n, "%s\n", t);
+    }
+    const int bad = kwOwnSet(nKw, false);
+    if (bad) { snprintf(err, en, "KiwiSDR receiver %d: use name:port, no https, no kiwisdr.com proxy", bad); return false; }
   }
   if (hText) {
     memset(nText, 0, sizeof(nText));
@@ -783,6 +831,15 @@ static bool webApply(const char* body, size_t len, char* err, size_t en) {
   if (hText) memcpy(quickText, nText, sizeof(quickText));
   if (hTo || hText) quickSave();
   if (hFr) friendSetAll(nFr, FR_MAX, nFrAl);
+  if (hKy) {
+    if (!kyLoaded) kyLoad();
+    if (!doc["keyer"]["wpm"].isNull() && (doc["keyer"]["wpm"] | 0) != kyWpm) { kyWpm = (uint8_t)(doc["keyer"]["wpm"] | 20); kySaveWpm(); }
+    for (int i = 0; i < KY_MEMS && i < (int)doc["keyer"]["cw"].size(); i++) {
+      const char* t = doc["keyer"]["cw"][i] | "";
+      if (strcmp(t, kyCustom & (1 << i) ? kyTextOf(i) : "") != 0) kySetText(i, t);
+    }
+  }
+  if (hKw) kwOwnSet(nKw, true);
   if (hRpt) {
     memcpy(rptUser, nRpt, (sizeof(RptUser) * (RPT_USER_MAX)));
     rptUserCount = nRptCount;
@@ -846,10 +903,10 @@ static void drawWebStatus() {
   lcd.setTextSize(2);
   lcd.setTextPadding(450);
   lcd.setTextColor(webLocked ? uiRgb(255, 80, 80) : (uint16_t)TFT_WHITE, TFT_BLACK);
-  lcd.drawString(webNote, 240, 232);
+  lcd.drawString(tr(webNote), 240, 232);
   lcd.setTextSize(1);
   lcd.setTextColor(green, TFT_BLACK);
-  snprintf(buf, sizeof(buf), "requests %lu - saved %lu", (unsigned long)webRequests, (unsigned long)webSaves);
+  snprintf(buf, sizeof(buf), tr("requests %lu - saved %lu"), (unsigned long)webRequests, (unsigned long)webSaves);
   lcd.drawString(buf, 240, 258);
   lcd.setTextPadding(0);
 }
@@ -899,6 +956,7 @@ static void webHandleOta(WiFiClient& c, long want) {
     return;
   }
   otaArmedUntil = 0;
+  if (wrLive()) wrEnd("");                                // güncelleme sırasında internet radyosu çalmaz
   audioSetPa(false);
   meshStoreFlush();                                     // 5.60.5: ertelenmiş mesh düğüm kaydı güncellemeden önce
   if (!Update.begin((size_t)want, U_FLASH)) {
@@ -932,8 +990,8 @@ static void webHandleOta(WiFiClient& c, long want) {
     const int pct = (int)((uint64_t)done * 100 / (uint64_t)want);
     if (pct >= lastPct + 5 || pct == 100) {
       lastPct = pct;
-      char pmsg[32];
-      snprintf(pmsg, sizeof(pmsg), "%d %% - do not power off", pct);
+      char pmsg[48];
+      snprintf(pmsg, sizeof(pmsg), tr("%d %% - do not power off"), pct);
       showMessage(tr("FIRMWARE UPDATE"), pmsg);
     }
     yield();
@@ -950,7 +1008,7 @@ static void webHandleOta(WiFiClient& c, long want) {
   char msg[96];
   snprintf(msg, sizeof(msg), "OTA failed: %s", Update.errorString());
   webError(c, 500, msg);
-  snprintf(webNote, sizeof(webNote), "OTA update failed");
+  snprintf(webNote, sizeof(webNote), tr("OTA update failed"));
   if (screen == SCR_WEB) drawWeb();
 }
 
@@ -1009,7 +1067,7 @@ static void webHandleRepeaterUp(WiFiClient& c, long want) {
   const int bn = snprintf(body, sizeof(body), "{\"ok\":true,\"count\":%d}", parsed);
   webSaves++;
   webSend(c, 200, "application/json", body, (size_t)bn, nullptr);
-  snprintf(webNote, sizeof(webNote), "custom repeaters: %d loaded", parsed);
+  snprintf(webNote, sizeof(webNote), tr("custom repeaters: %d loaded"), parsed);
   if (screen == SCR_WEB) drawWeb();
 }
 
@@ -1110,7 +1168,9 @@ static void webHandle(WiFiClient& c) {
   webNoteDirty = true;
 
   if (!isPost && (strcmp(path, "/") == 0 || strcmp(path, "/index.html") == 0)) {
-    webSend(c, 200, "text/html; charset=utf-8", WEB_PAGE, strlen(WEB_PAGE), nullptr, isHead);
+    const char* const part[3] = {WEB_PAGE, uiLang == LANG_TR ? WEB_PAGE_TR : "", WEB_PAGE_END};
+    webSend(c, 200, "text/html; charset=utf-8", nullptr, strlen(part[0]) + strlen(part[1]) + strlen(part[2]), nullptr, true);      // yalnızca başlık
+    for (int i = 0; i < 3 && !isHead; i++) if (!webWriteAll(c, (const uint8_t*)part[i], strlen(part[i]))) break;
   } else if (isPost && strcmp(path, "/api/login") == 0) {
     // Kesin 6 haneli PIN kontrolü (sessiz kırpma yok)
     size_t s0 = 0, s1 = blen;
@@ -1230,6 +1290,13 @@ static void webHandle(WiFiClient& c) {
         webSend(c, 200, "application/json", "{\"ok\":true}", 11, nullptr);
       }
     }
+  } else if (!isPost && strcmp(path, "/api/radio") == 0) {             // telsiz günlüğü ve kayıtları (58_yardimci_telsiz_kayit.ino)
+    const size_t n2 = rlWebJson(webBuf, WEB_BUF);
+    webSend(c, 200, "application/json", webBuf, n2, nullptr, isHead);
+  } else if (!isPost && strcmp(path, "/api/radio/wav") == 0) {
+    const char* ids = webQ(qs, "id");
+    if (!isdigit((unsigned char)ids[0]) || !rlWebWav(c, (uint32_t)strtoul(ids, nullptr, 10), isHead)) webError(c, 404, "No such recording.", isHead);
+    else if (!isHead) webSetNote("radio recording downloaded");
   } else if (!isPost && strcmp(path, "/api/keyer") == 0) {             // hafızalı keyer (56_keyer.ino)
     const size_t n2 = kyWebJson(webBuf, WEB_BUF);
     webSend(c, 200, "application/json", webBuf, n2, nullptr);
@@ -1253,7 +1320,7 @@ static void webHandle(WiFiClient& c) {
       const long total = atol(webQ(qs, "len"));
       lcd.fillScreen(TFT_BLACK);                            // büyük FFat yazımında RGB LCD kaymasını önle
       const int r = total > 0 ? kyWebDone(mi, (size_t)total) : 1;
-      if (r == 0) { webSend(c, 200, "application/json", "{\"ok\":true}", 11, nullptr); snprintf(webNote, sizeof(webNote), "keyer voice memory %d uploaded", mi + 1); webNoteDirty = true; }
+      if (r == 0) { webSend(c, 200, "application/json", "{\"ok\":true}", 11, nullptr); snprintf(webNote, sizeof(webNote), tr("keyer voice memory %d uploaded"), mi + 1); webNoteDirty = true; }
       else webError(c, r == 1 ? 400 : 507, r == 1 ? "recording incomplete" : "could not store the recording (storage full?)");
       c.stop();
       showScreen(screen);
@@ -1286,7 +1353,7 @@ static void webHandle(WiFiClient& c) {
       if (sstvTxModeIdx != (uint8_t)mi) { sstvTxModeIdx = (uint8_t)mi; sstvTxSaveSettings(); }
       sstvTxFromWeb = true;
       webSend(c, 200, "application/json", "{\"ok\":true}", 11, nullptr);
-      webSetNote("SSTV send request: confirm on the SSTV SEND page");
+      webSetNote("SSTV: confirm on the SSTV SEND page");
     }
   } else if (isPost && strcmp(path, "/api/repeaters/reset") == 0) {
     if (meshFsReady()) {
