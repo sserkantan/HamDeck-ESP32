@@ -19,6 +19,7 @@ HamDeck ESP32 (eski adı EVBoard AirRadar) v5.68.0 için. Cihazdaki yazılar İn
         - [GPS alıcısı C6'da](#gps-alıcısı-c6da-sürüm-555-c6-030)
         - [Hat üzerinden ses sınaması](#hat-üzerinden-ses-sınaması-sürüm-557-c6-040)
         - [RADIO: telsizle konuşma](#radio-telsizle-konuşma-sürüm-565-c6-060)
+        - [Telsizin bağlantı şeması](#telsizin-bağlantı-şeması)
         - [RADIO CHANNELS: kanal listesi](#radio-channels-kanal-listesi-sürüm-568)
         - [RADIO KEYER: hafızalı keyer telsizden](#radio-keyer-hafızalı-keyer-telsizden-sürüm-568-c6-070)
         - [RADIO LOG: gelen konuşmaların kaydı](#radio-log-gelen-konuşmaların-kaydı-sürüm-566)
@@ -87,7 +88,7 @@ Cihaz her açılışta HOME ekranıyla başlar. Bir kutuya dokunmak o bölümü 
 
 ### Menü ağacı (sürüm 5.49)
 
-Hiçbir menüde yediden fazla seçenek yoktur; ilgili sayfalar aynı kutuda toplanmıştır. Köşeli parantezdekiler sayfa içindeki sekme ya da düğmelerdir.
+HOME'da dokuz kutu vardır, öteki menülerin hiçbirinde sekizden fazla kutu yoktur; ilgili sayfalar aynı kutuda toplanmıştır. Köşeli parantezdekiler sayfa içindeki sekme ya da düğmelerdir.
 
 ```
 HOME
@@ -246,7 +247,7 @@ SETTINGS > **ACCOUNTS**. Giriş bilgisi isteyen her şey tek sayfada; ayarlar si
 
 ### C6 BOARD (yardımcı kart, sürüm 5.53)
 
-SETTINGS > **C6 BOARD**. Telsiz modülü, GPS ve ölçüm gibi donanımlar ikinci bir işlemciye (ESP32-C6-DevKitC-1) bağlanacak; bu sayfa iki kart arasındaki bağlantıyı açar ve izler. Şimdilik bağlantı (tanışma, saniyede bir nabız, C6'nın günlük satırları) ve C6'nın bu bağlantı üzerinden güncellenmesi var. Modüller sonraki sürümlerde gelecek.
+SETTINGS > **C6 BOARD**. [Telsiz](#telsizin-bağlantı-şeması) ve [GPS alıcısı](#gps-alıcısı-c6da-sürüm-555-c6-030) ikinci bir işlemciye (ESP32-C6-DevKitC-1) bağlanır; bu sayfa iki kart arasındaki bağlantıyı açar ve izler, C6'yı da bu bağlantı üzerinden günceller.
 
 Bağlantı üç teldir (iki kart da 3,3 V):
 
@@ -298,7 +299,7 @@ SETTINGS > C6 BOARD > **TEST**. Telsiz daha bağlı değilken iki kart arasında
 - **LISTEN** (sürüm 5.61, C6 0.5.0): C6'nın IO0 girişine bağlı telsizin sesi ekran kartının hoparlöründen canlı çalınır. Süre sınırı yoktur; STOP, BACK ya da sayfadan çıkmak durdurur. Yalnızca alımdır, verici hiçbir zaman istenmez. Ses yaklaşık 0,2 saniye geriden gelir. `LEVEL` satırı girişteki ses gerilimini gösterir: `good level` uygun, `quiet` sessiz, `TOO LOUD` kırpılıyor (telsizin sesini kısın). Sürüm 5.64'ten beri ses 20 mV'nin altındayken hoparlör susar ve satırda `speaker muted` yazar: girişteki zayıf ton konuşma yokken duyulmaz. Konuşma gelince kendiliğinden açılır; açılmıyorsa telsizin sesini yükseltin.
 - Çalışırken aynı düğme **STOP** olur.
 
-> Telsizin hoparlör çıkışını IO0'a doğrudan bağlamayın: ayırıcı trafo, 1,65 V orta gerilim, 1 kΩ seri direnç ve iki koruma diyodu gerekir.
+> Telsizin hoparlör çıkışını IO0'a doğrudan bağlamayın: ayırıcı trafo, 1,65 V orta gerilim, 1 kΩ seri direnç ve iki koruma diyodu gerekir ([şema](#telsizin-bağlantı-şeması)).
 
 | Satırda | Anlamı |
 |---|---|
@@ -332,7 +333,7 @@ HOME > **RADIO** (sürüm 5.66'ya kadar SETTINGS > C6 BOARD içindeydi). C6'ya b
 - **LOG:** gelen konuşmaların listesi (aşağıda).
 - C6'nın LED'i gönderirken kırmızı yanar.
 
-Verici, ses yarım saniye kesilirse ya da ekran kartı 2 saniye susarsa C6 tarafından bırakılır. 74HC595'in OE ucu ile 3V3 arasındaki 10 kΩ direnç şarttır: C6 açılırken ve yeniden başlarken vericiyi o kapalı tutar.
+Verici, ses yarım saniye kesilirse ya da ekran kartı 2 saniye susarsa C6 tarafından bırakılır. 74HC595'in OE ucu ile 3V3 arasındaki 10 kΩ direnç şarttır: C6 açılırken ve yeniden başlarken vericiyi o kapalı tutar. Bağlantılar ve devrenin nasıl çalıştığı: [Telsizin bağlantı şeması](#telsizin-bağlantı-şeması).
 
 > Düğme telsizi gerçekten yayına geçirir. Yayın sizin sorumluluğunuzdadır: çağrı işaretinizi söyleyin, denemeyi yapay yükle ya da düşük güçte yapın.
 
@@ -344,6 +345,70 @@ Verici, ses yarım saniye kesilirse ya da ekran kartı 2 saniye susarsa C6 taraf
 <td align="center"><img src="img/manual/radio-channels.png" width="240" alt="Kanal listesi"><br>RADIO CHANNELS</td>
 <td align="center"><img src="img/manual/radio-keyer.png" width="240" alt="Telsiz keyer"><br>RADIO KEYER</td>
 </tr></table>
+
+#### Telsizin bağlantı şeması
+
+Telsiz C6'ya doğrudan değil, küçük bir arayüz devresiyle bağlanır. Devre TYT-5000 el telsizine göredir. Ses iki trafodan, kanal ve PTT beş optokuplörden geçer; C6 ile telsiz arasında bakır bağlantı yoktur. Başka bir telsizde devrenin mantığı aynıdır, ama tel sırası, mikrofon düzeyi ve kanal tablosu değişebilir.
+
+| C6 ucu | Yön | Nereye gider | Görevi |
+|---|---|---|---|
+| GPIO0 | ← | T1 trafosu, telsizin hoparlör çıkışı | Gelen ses |
+| GPIO18 | → | Süzgeç, T2 trafosu, telsizin mikrofon girişi | Giden ses |
+| GPIO19 | → | 74HC595 bacak 14 (SER) | Kanal ve PTT verisi |
+| GPIO20 | → | 74HC595 bacak 11 (SRCLK) | Veri saati |
+| GPIO21 | → | 74HC595 bacak 12 (RCLK) | Veriyi çıkışlara aktarır |
+| GPIO11 | → | 74HC595 bacak 13 (OE) ve 10 kΩ ile 3V3 | Çıkışları açar; açılışta kapalı tutar |
+| 3V3 | — | 74HC595 bacak 16 ve 10, R5, R11, D1 | Besleme (5V değil) |
+| GND | — | 74HC595 bacak 8 ve C6 tarafındaki bütün GND'ler | Telsizin şasesine **bağlanmaz** |
+
+Ekran kartıyla C6 arasındaki üç tel [C6 BOARD](#c6-board-yardımcı-kart-sürüm-553), GPS'in telleri [GPS alıcısı C6'da](#gps-alıcısı-c6da-sürüm-555-c6-030) başlığındadır.
+
+**1. Dinleme: telsizin hoparlörü > GPIO0**
+
+![Dinleme devresi](img/manual/radio-schematic-listen-tr.png)
+
+Telsizin sesi R13 ile zayıflatılır ve T1 trafosundan geçer. C6 eksi gerilim okuyamaz; R11 ile R12 sesi 3,3 V'un ortasına, 1,65 V'a oturtur. R14, D1 ve D2 yüksek gerilimde C6'nın girişini korur. C6 sesi saniyede 16 000 örnek olarak ekran kartına yollar, hoparlörden ekran kartı çalar.
+
+**2. Mikrofon: GPIO18 > telsizin mikrofon girişi**
+
+![Mikrofon devresi](img/manual/radio-schematic-mic-tr.png)
+
+Konuşma ekran kartının mikrofonundan alınıp C6'ya gelir. GPIO18 sesi çok hızlı darbeler olarak verir; R1, C1, R2 ve C2 bunları yeniden sese çevirir. T2'den sonra R3 ile R4 sesi mikrofon düzeyine, yaklaşık yirmide bire indirir. C4 telsizin mikrofon ucundaki gerilimi devreden ayırır; artı bacağı telsiz tarafındadır. GPIO18 yalnızca gönderirken çalışır.
+
+**3. Kanal ve PTT: 74HC595 ve optokuplörler**
+
+![Kanal ve PTT devresi](img/manual/radio-schematic-channel-tr.png)
+
+C6 üç telle 74HC595'e hangi çıkışların açılacağını yazar. Açılan çıkış bir optokuplörün (PC817 ya da EL817) LED'ini yakar, optokuplör de telsiz tarafındaki iki ucu birbirine bağlar. O5 PTT tuşunun yerine geçer. O1 - O4, telsizin kanal anahtarının dört hattını (K1 - K4) ortak uca çeker; C6'nın kullandığı tablo budur:
+
+| Kanal | Ortak uca bağlanan | Kanal | Ortak uca bağlanan |
+|---|---|---|---|
+| 1 | hiçbiri | 9 | K1 + K3 |
+| 2 | K2 | 10 | K1 + K2 + K3 |
+| 3 | K2 + K4 | 11 | K1 + K2 + K3 + K4 |
+| 4 | K4 | 12 | K1 + K3 + K4 |
+| 5 | K3 + K4 | 13 | K1 + K4 |
+| 6 | K2 + K3 + K4 | 14 | K1 + K2 + K4 |
+| 7 | K2 + K3 | 15 | K1 + K2 |
+| 8 | K3 | 16 | K1 |
+
+Telsizin kendi anahtarı 1. konumda, yani dört hat da açıkken bu tablo doğru çalışır. Anahtarı farklı olan telsizde `HamDeckC6.ino` içindeki `CH_TO_MASK` tablosu değiştirilir.
+
+**Gönderirken sırayla ne olur**
+
+1. HOLD TO TALK'a basınca ekran kartı mikrofon sesini 5 ms'lik parçalarla C6'ya yollar. Her parçada "gönder" işareti vardır.
+2. C6 bağlantının ayakta olduğuna bakar, GPIO18'i açar, 74HC595'in Q4 çıkışıyla PTT'ye basar ve LED'ini kırmızı yakar.
+3. Parmağınızı kaldırınca kalan ses çalınır, PTT bırakılır, GPIO18 kapanır.
+4. Ses yarım saniye, bağlantı 2 saniye kesilirse ya da süre dolarsa (konuşmada 10, KEYER'da 30 saniye) C6 PTT'yi kendisi bırakır. C6'nın yazılımı takılırsa kart yeniden başlar ve R5 çıkışları kapatır.
+
+**Telsizi bağlamadan önce**
+
+- **R5'i (10 kΩ, OE ile 3V3 arası) atlamayın.** O olmadan C6 açılırken telsiz kendiliğinden göndermeye geçebilir.
+- Telsiz bağlı değilken enerji verin: GPIO0'da 1,6 V civarı ölçmelisiniz.
+- PTT + ile PTT − arasında kısa devre olmamalı; olursa telsiz sürekli gönderir.
+- Optokuplörün 4. bacağı (PTT +, K1 - K4) gerilimi yüksek olan uca gelir. Telsizin tellerini rengine göre değil, ölçerek bulun.
+- C6 GND'sini telsizin hoparlör, mikrofon ya da kanal şasesine bağlamayın; trafo ve optokuplörlerin ayırması boşa gider.
+- Önce C6 BOARD > TEST > LISTEN ile dinlemeyi, sonra yapay yükle ya da düşük güçte göndermeyi deneyin.
 
 #### RADIO CHANNELS: kanal listesi (sürüm 5.68)
 

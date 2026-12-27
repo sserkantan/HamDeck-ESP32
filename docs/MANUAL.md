@@ -19,6 +19,7 @@ For HamDeck ESP32 (formerly EVBoard AirRadar) v5.68.0. Button and row names are 
         - [The GPS receiver is on the C6](#the-gps-receiver-is-on-the-c6-version-555-c6-030)
         - [Audio test over the link](#audio-test-over-the-link-version-557-c6-040)
         - [RADIO: talking through the radio](#radio-talking-through-the-radio-version-565-c6-060)
+        - [Wiring diagram of the radio](#wiring-diagram-of-the-radio)
         - [RADIO CHANNELS: the channel list](#radio-channels-the-channel-list-version-568)
         - [RADIO KEYER: the memory keyer through the radio](#radio-keyer-the-memory-keyer-through-the-radio-version-568-c6-070)
         - [RADIO LOG: received conversations](#radio-log-received-conversations-version-566)
@@ -87,7 +88,7 @@ The device always starts on the HOME screen. Tapping a tile opens that section. 
 
 ### Menu tree (version 5.49)
 
-No menu has more than seven choices; related pages share a tile. Square brackets are tabs or buttons inside a page.
+HOME has nine tiles, no other menu has more than eight; related pages share a tile. Square brackets are tabs or buttons inside a page.
 
 ```
 HOME
@@ -246,7 +247,7 @@ SETTINGS > **ACCOUNTS**. Everything that needs a login is on one page; when the 
 
 ### C6 BOARD (helper board, version 5.53)
 
-SETTINGS > **C6 BOARD**. Hardware such as the radio module, the GPS and measurement will be connected to a second processor (ESP32-C6-DevKitC-1); this page turns the link between the two boards on and watches it. For now there is the link (handshake, a pulse once a second, the log lines of the C6) and updating the C6 over that link. Modules come in later versions.
+SETTINGS > **C6 BOARD**. The [radio](#wiring-diagram-of-the-radio) and the [GPS receiver](#the-gps-receiver-is-on-the-c6-version-555-c6-030) are connected to a second processor (ESP32-C6-DevKitC-1); this page turns the link between the two boards on, watches it, and updates the C6 over it.
 
 The link is three wires (both boards are 3.3 V):
 
@@ -298,7 +299,7 @@ SETTINGS > C6 BOARD > **TEST**. Measures the audio path between the two boards b
 - **LISTEN** (version 5.61, C6 0.5.0): the sound of a radio connected to the IO0 input of the C6 is played live on the speaker of the display board. There is no time limit; STOP, BACK or leaving the page ends it. Receive only: the transmitter is never requested. The sound is about 0.2 seconds behind. The `LEVEL` row shows the audio voltage at the input: `good level` is right, `quiet` is silence, `TOO LOUD` is clipping (turn the radio down). Since version 5.64 the speaker is silent while the input is below 20 mV and the row says `speaker muted`: a weak steady tone at the input is not heard between calls. Speech opens it by itself; if it does not, turn the radio up.
 - While running, the same button is **STOP**.
 
-> Do not connect the speaker output of a radio straight to IO0: it needs an isolating transformer, a 1.65 V bias, a 1 kΩ series resistor and two protection diodes.
+> Do not connect the speaker output of a radio straight to IO0: it needs an isolating transformer, a 1.65 V bias, a 1 kΩ series resistor and two protection diodes ([diagram](#wiring-diagram-of-the-radio)).
 
 | On the row | Meaning |
 |---|---|
@@ -332,7 +333,7 @@ HOME > **RADIO** (inside SETTINGS > C6 BOARD until version 5.66). Selects the ch
 - **LOG:** the list of received conversations (below).
 - The LED of the C6 is red while transmitting.
 
-The C6 releases the transmitter if the audio stops for half a second or the display board is silent for 2 seconds. The 10 kΩ resistor between the OE pin of the 74HC595 and 3V3 is required: it keeps the transmitter off while the C6 starts or restarts.
+The C6 releases the transmitter if the audio stops for half a second or the display board is silent for 2 seconds. The 10 kΩ resistor between the OE pin of the 74HC595 and 3V3 is required: it keeps the transmitter off while the C6 starts or restarts. For the connections and how the circuit works see [Wiring diagram of the radio](#wiring-diagram-of-the-radio).
 
 > The button really puts the radio on the air. The transmission is your responsibility: give your callsign, and test with a dummy load or at low power.
 
@@ -344,6 +345,70 @@ The C6 releases the transmitter if the audio stops for half a second or the disp
 <td align="center"><img src="img/manual/radio-channels.png" width="240" alt="Channel list"><br>RADIO CHANNELS</td>
 <td align="center"><img src="img/manual/radio-keyer.png" width="240" alt="Radio keyer"><br>RADIO KEYER</td>
 </tr></table>
+
+#### Wiring diagram of the radio
+
+The radio is not connected straight to the C6 but through a small interface circuit. The circuit is made for the TYT-5000 handheld. Audio passes through two transformers, channel and PTT through five optocouplers; there is no copper connection between the C6 and the radio. The idea is the same for another radio, but the order of its wires, the microphone level and the channel table may differ.
+
+| C6 pin | Direction | Goes to | Purpose |
+|---|---|---|---|
+| GPIO0 | ← | Transformer T1, speaker output of the radio | Received audio |
+| GPIO18 | → | Filter, transformer T2, microphone input of the radio | Transmitted audio |
+| GPIO19 | → | 74HC595 pin 14 (SER) | Channel and PTT data |
+| GPIO20 | → | 74HC595 pin 11 (SRCLK) | Data clock |
+| GPIO21 | → | 74HC595 pin 12 (RCLK) | Moves the data to the outputs |
+| GPIO11 | → | 74HC595 pin 13 (OE), and 3V3 through 10 kΩ | Enables the outputs; keeps them off at start-up |
+| 3V3 | — | 74HC595 pins 16 and 10, R5, R11, D1 | Supply (not 5V) |
+| GND | — | 74HC595 pin 8 and every GND on the C6 side | **Not** connected to the ground of the radio |
+
+The three wires between the display board and the C6 are under [C6 BOARD](#c6-board-helper-board-version-553), those of the GPS under [The GPS receiver is on the C6](#the-gps-receiver-is-on-the-c6-version-555-c6-030).
+
+**1. Listening: speaker of the radio > GPIO0**
+
+![Listening circuit](img/manual/radio-schematic-listen-en.png)
+
+The sound of the radio is reduced by R13 and passes through transformer T1. The C6 cannot read a negative voltage; R11 and R12 place the audio at the middle of 3.3 V, at 1.65 V. R14, D1 and D2 protect the input of the C6 when the voltage is too high. The C6 sends the audio to the display board at 16,000 samples a second, and the display board plays it on its speaker.
+
+**2. Microphone: GPIO18 > microphone input of the radio**
+
+![Microphone circuit](img/manual/radio-schematic-mic-en.png)
+
+Your speech is picked up by the microphone of the display board and sent to the C6. GPIO18 gives the audio as very fast pulses; R1, C1, R2 and C2 turn them back into sound. After T2, R3 and R4 bring it down to microphone level, to about one twentieth. C4 keeps the voltage on the microphone wire of the radio out of the circuit; its positive leg is on the radio side. GPIO18 is active only while transmitting.
+
+**3. Channel and PTT: 74HC595 and optocouplers**
+
+![Channel and PTT circuit](img/manual/radio-schematic-channel-en.png)
+
+Over three wires the C6 tells the 74HC595 which outputs to switch on. An output that is on lights the LED of an optocoupler (PC817 or EL817), and the optocoupler joins two wires on the radio side. O5 takes the place of the PTT button. O1 - O4 pull the four lines of the radio's channel knob (K1 - K4) to the common wire; this is the table the C6 uses:
+
+| Channel | Joined to common | Channel | Joined to common |
+|---|---|---|---|
+| 1 | none | 9 | K1 + K3 |
+| 2 | K2 | 10 | K1 + K2 + K3 |
+| 3 | K2 + K4 | 11 | K1 + K2 + K3 + K4 |
+| 4 | K4 | 12 | K1 + K3 + K4 |
+| 5 | K3 + K4 | 13 | K1 + K4 |
+| 6 | K2 + K3 + K4 | 14 | K1 + K2 + K4 |
+| 7 | K2 + K3 | 15 | K1 + K2 |
+| 8 | K3 | 16 | K1 |
+
+The table is right only while the knob of the radio itself is at position 1, where all four lines are open. For a radio with a different knob, change the `CH_TO_MASK` table in `HamDeckC6.ino`.
+
+**What happens when you transmit**
+
+1. When you press HOLD TO TALK the display board sends the microphone audio to the C6 in parts of 5 ms. Each part carries a "transmit" flag.
+2. The C6 checks that the link is alive, starts GPIO18, presses the PTT with output Q4 of the 74HC595 and turns its LED red.
+3. When you lift your finger the remaining audio is played, the PTT is released and GPIO18 stops.
+4. If the audio stops for half a second, the link for 2 seconds, or the time runs out (10 seconds for speech, 30 for the KEYER), the C6 releases the PTT by itself. If the software of the C6 hangs, the board restarts and R5 switches the outputs off.
+
+**Before you connect the radio**
+
+- **Do not leave out R5 (10 kΩ between OE and 3V3).** Without it the radio may start transmitting by itself while the C6 starts.
+- Power up without the radio: you should measure about 1.6 V at GPIO0.
+- There must be no short between PTT + and PTT −; with one the radio transmits all the time.
+- Pin 4 of the optocoupler (PTT +, K1 - K4) goes to the wire with the higher voltage. Find the wires of the radio by measuring, not by colour.
+- Do not join the GND of the C6 to the speaker, microphone or channel ground of the radio; that defeats the isolation of the transformers and optocouplers.
+- Try listening first with C6 BOARD > TEST > LISTEN, then transmitting with a dummy load or at low power.
 
 #### RADIO CHANNELS: the channel list (version 5.68)
 
@@ -1146,7 +1211,7 @@ Offline calculators and reference cards. Seven tiles: GRID, ANTENNA/RF, REFERENC
 
 HAM RADIO > TOOLS > **KEYER**. Sends the calls you repeat (POTA, contests, CQ) with one tap: five **CW** texts and five **voice** recordings. The idea comes from TA3OPS's ESP32-S3 memory keyer.
 
-> **In this version the only output is the speaker / audio output; the radio sends on VOX.** The device does not key the radio and does not press PTT: CW goes out as an audio tone (in SSB or FM), not through the radio's CW mode. The KEY and PTT lines and the paddle input will come with the helper board (ESP32-C6).
+> **The output of this page is the speaker / audio output** (to send through the radio on the helper board use HOME > RADIO > KEYER); the radio sends on VOX. The device does not key the radio and does not press PTT: CW goes out as an audio tone (in SSB or FM), not through the radio's CW mode. The KEY and PTT lines and the paddle input will come with the helper board (ESP32-C6).
 
 - **CW tab:** a tap on a memory (M1 - M5) plays its text as Morse. While sending, a tap on any memory stops it. **WPM -** / **WPM +** set the speed from 5 to 40; the tone is the one of the MORSE page.
 - **EDIT** changes the text on the keyboard (60 characters at most): letters, digits, `/ ? . , =` and prosigns in square brackets (`[AR]`, `[SK]`, `[KN]`, `[BK]`; sent without a gap between the letters). An empty text brings the default back.
