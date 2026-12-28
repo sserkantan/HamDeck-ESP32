@@ -7,11 +7,11 @@ Uçak radarının altında harita, daha doğru güzergâhlar ve ekran kaymasına
 - **Radar haritası:** kıyılar ve göller, ülke sınırları, Türkiye il sınırları, meydanlar (ICAO kodu) ve pistler. Veri yazılımın içindedir, internetten bir şey istenmez. RADAR SETTINGS > MAP: MAP + AIRPORTS (ilk hâli) / ON / OFF.
 - **Yağış katmanı (kapalı gelir):** RADAR SETTINGS ikinci sayfa > RAIN (SATELLITE). EUMETSAT'ın uydudan yağış tahmini haritanın altına noktalı çizilir: seyrek mavi hafif, sık mavi orta, sarı kuvvetli, kırmızı çok kuvvetli. Sol altta görüntünün saati yazar. Açıkken 10 dakikada bir, yalnızca radar ekranında indirilir. Hava radarı ölçümü değildir; en son görüntü yaklaşık 20 dakika öncesine aittir.
 - **Güzergâh:** önce VRS listesine (CC0, adsb.lol sunuyor), orada yoksa ya da uçağın yönüyle bağdaşmıyorsa adsbdb'ye sorulur. Aktarmalı uçuşta bütün meydanlar yazılır (ör. `DXB > IST > CGN`). Listeye ulaşılamadığında artık "kayıt yok" yerine "sorgu başarısız" yazar.
-- **Bellek denetimi:** "en büyük boş blok" sorgusu belleği kilitleyip baştan sona geziyordu; 5 saniyede bir ve şifreli bağlantıların her bellek isteğinde yapılıyordu. Yerine kısa bir deneme isteği kondu. Ara sıra görülen ekran kaymasını azaltıp azaltmadığı kartta görülecek.
+- **Bellek denetimi:** "en büyük boş blok" sorgusu belleği kilitleyip baştan sona geziyordu; 5 saniyede bir ve şifreli bağlantıların her bellek isteğinde yapılıyordu. Yerine kısa bir deneme isteği kondu. Ara sıra görülen ekran kaymasına karşı; kart denemesinde kayma sorunu görülmedi.
 - Tarama izinin tonu 7'den 6'ya indi (boşalan renk kıyı çizgisinin).
 - Fikirler: delphicchen/esp32_flight_radar (CC BY-NC-SA; kod alınmadı). Harita verisi: Natural Earth ve OurAirports (kamu malı); flaşta yaklaşık 142 kB.
 - Simülasyon: 2900 denetim geçti (46'sı yeni).
-- Gerçek derleme: burada derlenmedi; Actions'ta denetlenecek.
+- Gerçek derleme: Actions'ta derlendi (SUB2 ve SUB3).
 - **Kartta denendi (kullanıcı, 2026-12-28, 5.79.0 ile):** açılış, radar haritası, güzergâh, ekran kayması ve yağış katmanı sorunsuz.
 
 ## 5.78.0
