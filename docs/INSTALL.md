@@ -47,6 +47,7 @@ EVBoard_AirRadar/
 ├── 62_gunun_bilgisi.ino  (tip-of-the-hour strip and the ISS on the STATION CLOCK map)
 ├── 63_yarismalar.ino     (contest calendar from the WA7BNM RSS feed, Turkish nets from Code/cevrimler.csv, Turkish shortwave broadcasts from Code/yayinlar.csv; HAM RADIO > ON AIR)
 ├── 64_gzip.ino           (opens gzip answers: inflate with CRC-32 check; SondeHub's predictions always come compressed)
+├── 64_sstv_etkinlik.ino (announced SSTV events from the project site or Code/sstv_etkinlik.csv; TOOLS > SSTV > EVENTS)
 ├── 65_qr.ino             (small QR code generator: version 3-L, up to 53 characters)
 ├── 66_planor_balon.ino   (gliders from the Open Glider Network and balloons from SondeHub and APRS on the aircraft radar)
 ├── 67_balon_takip.ino    (following one balloon live: SondeHub MQTT over WebSocket, flight record, wind profile, landing estimate, SondeHub's own prediction, air profile and ducting hint, status line, radar track, graph, alerts, map QR)

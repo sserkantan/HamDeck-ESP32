@@ -1,6 +1,6 @@
 # User manual
 
-For HamDeck ESP32 (formerly EVBoard AirRadar) v5.79.0. The screen texts can be English or Turkish: the **ENGLISH / TÜRKÇE** button on the [SETTINGS > DISPLAY](#display-screen--led) page switches the language. Button and row names in this manual are written as they appear in the English interface.
+For HamDeck ESP32 (formerly EVBoard AirRadar) v5.80.0. The screen texts can be English or Turkish: the **ENGLISH / TÜRKÇE** button on the [SETTINGS > DISPLAY](#display-screen--led) page switches the language. Button and row names in this manual are written as they appear in the English interface.
 
 [Home](../README.en.md) · [Türkçe kılavuz](KULLANIM.md) · [Changelog](../CHANGELOG.md)
 
@@ -1257,7 +1257,7 @@ Offline calculators and reference cards. Seven tiles: GRID, ANTENNA/RF, REFERENC
 <td align="center"><img src="img/manual/ham-tools.png" width="240" alt="Tools"><br>TOOLS</td>
 </tr></table>
 
-**SSTV (version 5.18, sending and gallery 5.19, 10 modes + manual RX 5.20.0):** three tabs: RECEIVE, GALLERY, SEND.
+**SSTV (version 5.18, sending and gallery 5.19, 10 modes + manual RX 5.20.0):** four tabs: RECEIVE, GALLERY, SEND, EVENTS.
 
 *RECEIVE* — decodes slow-scan TV pictures from the board's microphone. Hold the radio's speaker close to the board's microphone.
 
@@ -1284,6 +1284,13 @@ Offline calculators and reference cards. Seven tiles: GRID, ANTENNA/RF, REFERENC
 - **START:** a 3-second countdown (for the radio's VOX and for you), then short tones that open VOX, the VIS code, the picture and optionally the CW ID. The top line shows the time left. **STOP** ends it. Leaving the SSTV pages also stops sending.
 - A gallery picture that was sent is marked "sent N".
 
+*EVENTS* (version 5.80) — SSTV transmissions announced from satellites and the ISS.
+
+- A row gives the name, frequency, mode, the satellite's short name, the dates (UTC) and the source. A running event is yellow and on top; an event that is over leaves the list.
+- `hours not known`: the dates are announced but the hours are not known. On those days the row says `THESE DAYS`, without a countdown.
+- You hear it only while the satellite passes over you; see the SATELLITES mode for pass times. Plans can change.
+- The list updates itself: every 6 hours the project's site merges the [BackToSSTV](https://backtosstv.org) list (CC BY 4.0) with the file `Code/sstv_etkinlik.csv` in the repository. If the site does not answer, the device reads the file in the repository. It is downloaded only while this tab is open, every 12 hours; UPDATE works at most once an hour.
+
 *Web panel* — with HOME > SETTINGS > WIFI > WEB open, the browser has an **SSTV PICTURES** section:
 
 - Received and to-send pictures are listed with thumbnails. **BMP** downloads, **DEL** deletes.
@@ -1294,7 +1301,9 @@ Offline calculators and reference cards. Seven tiles: GRID, ANTENNA/RF, REFERENC
 <table><tr>
 <td align="center"><img src="img/manual/ham-sstv.png" width="240" alt="SSTV"><br>RECEIVE (simulation: Martin M1)</td>
 <td align="center"><img src="img/manual/ham-sstv-gallery.png" width="240" alt="Gallery"><br>GALLERY</td>
-<td align="center"><img src="img/manual/ham-sstv-send.png" width="240" alt="Sending"><br>SEND (sending)</td>
+<td align="center"><img src="img/manual/ham-sstv-send.png" width="240" alt="Sending"><br>SEND</td>
+</tr><tr>
+<td align="center"><img src="img/manual/ham-sstv-events.png" width="240" alt="SSTV events"><br>EVENTS</td>
 </tr></table>
 
 <table><tr>

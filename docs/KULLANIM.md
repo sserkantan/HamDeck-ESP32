@@ -1,6 +1,6 @@
 # Kullanım kılavuzu
 
-HamDeck ESP32 (eski adı EVBoard AirRadar) v5.79.0 için. Cihazdaki yazılar İngilizce ya da Türkçe olabilir: dili [SETTINGS > DISPLAY](#display-screen--led) sayfasındaki **ENGLISH / TÜRKÇE** düğmesi değiştirir. Bu kılavuzda düğme ve satır adları İngilizce arayüzde göründüğü gibi yazılmıştır.
+HamDeck ESP32 (eski adı EVBoard AirRadar) v5.80.0 için. Cihazdaki yazılar İngilizce ya da Türkçe olabilir: dili [SETTINGS > DISPLAY](#display-screen--led) sayfasındaki **ENGLISH / TÜRKÇE** düğmesi değiştirir. Bu kılavuzda düğme ve satır adları İngilizce arayüzde göründüğü gibi yazılmıştır.
 
 [Ana sayfa](../README.md) · [English manual](MANUAL.md) · [Sürüm geçmişi](../CHANGELOG.md)
 
@@ -1256,7 +1256,7 @@ PROPAGATION kutusu önce kutulu bir seçim sayfası açar: **ALL VIEW** (hepsini
 <td align="center"><img src="img/manual/ham-tools.png" width="240" alt="Araçlar"><br>TOOLS</td>
 </tr></table>
 
-**SSTV (sürüm 5.18, gönderme ve galeri 5.19, 10 mod + elle RX 5.20.0):** üç sekme vardır: RECEIVE, GALLERY, SEND.
+**SSTV (sürüm 5.18, gönderme ve galeri 5.19, 10 mod + elle RX 5.20.0):** dört sekme vardır: RECEIVE, GALLERY, SEND, EVENTS.
 
 *RECEIVE* — yavaş taramalı TV resimlerini kartın mikrofonundan çözer. Telsizin hoparlörünü kartın mikrofonuna yakın tutun.
 
@@ -1283,6 +1283,13 @@ PROPAGATION kutusu önce kutulu bir seçim sayfası açar: **ALL VIEW** (hepsini
 - **START:** 3 saniye geri sayım (telsizin VOX'u ve sizin hazırlığınız için), sonra önce VOX'u açan kısa tonlar, VIS, resim ve açıksa CW ID gelir. Gönderirken üst satırda kalan süre görünür. **STOP** gönderimi keser. SSTV sayfalarından çıkmak da gönderimi durdurur.
 - Gönderilen galeri resmi "sent N" olarak işaretlenir.
 
+*EVENTS* (sürüm 5.80) — uydulardan ve ISS'ten duyurulan SSTV yayınları.
+
+- Satırda ad, frekans, mod, uydunun kısa adı, tarih (UTC) ve bilginin kaynağı yazar. Süren etkinlik sarı ve en üsttedir; biten etkinlik listeden düşer.
+- `hours not known`: tarih duyurulmuş ama saat bilinmiyor. O günlerde `THESE DAYS` yazar, geri sayım yapılmaz.
+- Yayın yalnızca uydu üstünüzden geçerken duyulur; geçiş saatlerine SATELLITES modundan bakın. Planlar değişebilir.
+- Liste kendiliğinden güncellenir: projenin sitesi 6 saatte bir [BackToSSTV](https://backtosstv.org) listesini (CC BY 4.0) ve depodaki `Code/sstv_etkinlik.csv` dosyasını birleştirir. Site yanıt vermezse cihaz depodaki dosyayı okur. Yalnızca bu sekme açıkken, 12 saatte bir indirilir; UPDATE en çok saatte bir çalışır.
+
 *Web paneli* — HOME > SETTINGS > WIFI > WEB açıkken tarayıcıda **SSTV PICTURES** bölümü vardır:
 
 - Alınan ve gönderilecek resimler küçük resimleriyle listelenir. **BMP** indirir, **DEL** siler.
@@ -1293,7 +1300,9 @@ PROPAGATION kutusu önce kutulu bir seçim sayfası açar: **ALL VIEW** (hepsini
 <table><tr>
 <td align="center"><img src="img/manual/ham-sstv.png" width="240" alt="SSTV"><br>RECEIVE (simülasyon: Martin M1)</td>
 <td align="center"><img src="img/manual/ham-sstv-gallery.png" width="240" alt="Galeri"><br>GALLERY</td>
-<td align="center"><img src="img/manual/ham-sstv-send.png" width="240" alt="Gönderme"><br>SEND (gönderiyor)</td>
+<td align="center"><img src="img/manual/ham-sstv-send.png" width="240" alt="Gönderme"><br>SEND</td>
+</tr><tr>
+<td align="center"><img src="img/manual/ham-sstv-events.png" width="240" alt="SSTV etkinlikleri"><br>EVENTS</td>
 </tr></table>
 
 <table><tr>

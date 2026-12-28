@@ -2,6 +2,23 @@
 
 Yeni sürümler üstte. Sürüm numarası cihazda HOME ekranının altında (ve HOME > SETTINGS > SYS INFO sayfasında) yazar.
 
+## 5.80.0
+SSTV sayfasında etkinlik listesi. C6 yazılımı değişmedi (0.7.0).
+- **SSTV > EVENTS (yeni sekme):** uydulardan ve ISS'ten duyurulan SSTV yayınları; ad, frekans, mod, tarih (UTC) ve kaynak. Süren etkinlik sarı ve en üsttedir, kalan süresi yazar; biten etkinlik listeden düşer. Saati duyurulmamış etkinlikte geri sayım yapılmaz, yalnızca gün yazar.
+- **İlk liste (2026-12-28'de derlendi):** QMR-KWT-2 (RS95S) birinci yıl yayını 28 - 29 Aralık; ISS'ten ARISS Series 36, 31 Aralık - 7 Ocak; UmKA-1 (RS40S) 1 - 3, 6 - 7 ve 9 - 10 Ocak.
+- **Liste kendiliğinden güncellenir:** projenin sitesi 6 saatte bir [BackToSSTV](https://backtosstv.org)'nin açık listesini (CC BY 4.0) ve depodaki elle derlenen `Code/sstv_etkinlik.csv` dosyasını birleştirir; iptal edilen yayın listeden düşer. Cihaz listeyi siteden, site yanıt vermezse depodan alır; yalnızca EVENTS açıkken, 12 saatte bir. Yeni etkinlik için yazılım güncellemesi gerekmez.
+- SSTV sekmeleri dörde çıktı, bu yüzden daraldı.
+- 5.79.1'in düzeltmeleri de bu sürümdedir: ADSB.LOL'dan uçak yeniden gelir, yanlış `BELLEK ALINAMADI` satırı kalktı.
+- Simülasyon: 5.79.1 ile birlikte 2935 denetim geçti (29'u bu sürümde yeni).
+- Derlemeyi GitHub Actions yapar (SUB2, SUB3 ve C6). **5.79.1 ve 5.80.0 kartta denenmedi.**
+
+## 5.79.1
+Uçak verisinin ikinci kaynağı yeniden çalışıyor, günlükteki yanlış bellek alarmı kalktı. C6 yazılımı değişmedi (0.7.0).
+- **Düzeltme (kart günlüğünde görüldü): ADSB.LOL'dan uçak gelmiyordu.** Sunucu HTTP/1.0 isteğini `426 Upgrade Required` ile geri çeviriyor; bu kaynağa artık HTTP/1.1 ile sorulur. Radar iki ağın uçaklarını yeniden birleştirir.
+- **Düzeltme: radara her girişte yazılan `BELLEK ALINAMADI: 180736 bayt` satırı hata değildi.** Kod yalnızca iç bellekte yer var mı diye bakıyordu. Böyle denemeler artık günlüğe ve siteye giden hata satırlarına yazılmaz; gerçek bellek hataları yazılır.
+- Simülasyon: 2906 denetim geçti (6'sı yeni). Sunucunun 1.0'a 426, 1.1'e uçak listesi verdiği gerçek sunucuyla doğrulandı.
+- Ayrı yayınlanmadı; 5.80.0 ile birlikte çıktı. **Kartta denenmedi.**
+
 ## 5.79.0
 Uçak radarının altında harita, daha doğru güzergâhlar ve ekran kaymasına karşı bir deneme. C6 yazılımı değişmedi (0.7.0).
 - **Radar haritası:** kıyılar ve göller, ülke sınırları, Türkiye il sınırları, meydanlar (ICAO kodu) ve pistler. Veri yazılımın içindedir, internetten bir şey istenmez. RADAR SETTINGS > MAP: MAP + AIRPORTS (ilk hâli) / ON / OFF.
@@ -248,7 +265,7 @@ APRS, projenin sitesindeki toplayıcıdan yararlanabiliyor: harita hemen doluyor
 - C6 yazılımı değişmedi (0.5.0).
 - Simülasyon: 2251 denetim geçti (44'ü yeni), iki koşu birebir aynı.
 - Gerçek derleme: henüz yapılmadı.
-- **Kartta denenmedi.**
+- **Kartta denendi** (kullanıcı, 2026-12-28): çalışıyor.
 
 ## 5.61.1
 Geçici ölçüm kodu kaldırıldı; ekranda görünen davranış değişmedi.

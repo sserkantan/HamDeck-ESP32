@@ -136,7 +136,7 @@
 #include "src/konsol.h"                   // 5.74: seri satırların kopyası (siteye günlük); bundan sonra Serial = konsol, en sonda durmalı
 
 
-#define FW_VERSION "5.79.0"
+#define FW_VERSION "5.80.0"
 
 // ============================================================================
 // [1] KULLANICI AYARLARI
@@ -2164,10 +2164,13 @@ static void altitudeRGB(int altitudeFt, uint8_t& r, uint8_t& g, uint8_t& b) {
 struct DataSource {
   const char* name;
   const char* urlFormat;
+  bool        http11;                     // 5.79.1: sunucu HTTP/1.0'ı kabul etmiyor
 };
+// adsb.lol HTTP/1.0 isteğine "426 Upgrade Required" der. adsb.fi ise 1.1'de cevabı parçalı (chunked) yollar; akıştan
+// JSON çözmek parça başlıklarında bozulur, o yüzden 1.0'da kalır.
 static const DataSource SOURCES[] = {
-  {"ADSB.FI",  "https://opendata.adsb.fi/api/v3/lat/%.4f/lon/%.4f/dist/%d"},
-  {"ADSB.LOL", "https://api.adsb.lol/v2/lat/%.4f/lon/%.4f/dist/%d"},
+  {"ADSB.FI",  "https://opendata.adsb.fi/api/v3/lat/%.4f/lon/%.4f/dist/%d", false},
+  {"ADSB.LOL", "https://api.adsb.lol/v2/lat/%.4f/lon/%.4f/dist/%d", true},
 };
 static const int NUM_SOURCES = sizeof(SOURCES) / sizeof(SOURCES[0]);
 static const int SRC_LOCAL   = NUM_SOURCES;             // bit 2: yerel LAN dump1090 / readsb
@@ -2281,7 +2284,9 @@ static int fetchFromSource(int idx, int& outCount) {
   if (useTls) tlsClient.setInsecure();  // sertifika doğrulanmıyor (hobi projesi)
 
   HTTPClient http;
-  http.useHTTP10(true);                 // akıştan doğrudan JSON ayrıştırma: chunked başlıkları olmadan
+  const bool http11 = !isLocal && SOURCES[idx].http11;
+  http.useHTTP10(!http11);              // akıştan doğrudan JSON ayrıştırma: chunked başlıkları olmadan
+  http.setReuse(false);                 // 1.1'de de sunucu cevaptan sonra kapatsın
   http.setTimeout(isLocal ? 4000 : 12000);
   const bool begun = useTls ? http.begin(tlsClient, url) : http.begin(plainClient, url);
   if (!begun) return -1;
@@ -2300,6 +2305,12 @@ static int fetchFromSource(int idx, int& outCount) {
     http.end();
     Serial.printf("%s HTTP hatasi: %d %.120s\n", srcName, code, errBody);
     return code != 0 ? code : -1;
+  }
+
+  if (http11 && http.getSize() < 0) {                   // boyu bilinmeyen 1.1 cevabı parçalıdır: akıştan çözülemez
+    http.end();
+    Serial.printf("%s HTTP hatasi: cevap parcali geldi\n", srcName);
+    return ERR_JSON;
   }
 
   // Yalnızca kullanılan alanları ayrıştır: bellek kullanımı ciddi biçimde düşer (akıştan PSRAM'e)
@@ -3757,6 +3768,7 @@ static char     propXrNow[8] = "", propXrMax[8] = "", propPendXrNow[8] = "", pro
 static uint32_t propXrTagUnix = 0, propXrMaxUnix = 0, propPendXrTagUnix = 0, propPendXrMaxUnix = 0;
 static volatile bool ctJob = false;                     // yarışma takvimi (63_yarismalar.ino)
 static volatile bool qkJob = false;                     // deprem listesi (61_deprem.ino)
+static volatile bool seJob = false;                     // SSTV etkinlikleri (64_sstv_etkinlik.ino)
 static volatile bool swJob = false;                     // Türkçe yayın çizelgesi (63_yarismalar.ino)
 static volatile bool ntJob = false;                     // çevrim listesi (63_yarismalar.ino)
 static volatile bool ionoJob = false;                   // iyonosonda (71_iyonosonda.ino)
@@ -4807,6 +4819,10 @@ static void fetchTask(void*) {
       TileBufLock tbGuard;
       if (tbGuard.locked) { swJob = false; swRun(); }
     }
+    if (seJob && !rptReady && !tileInUse) {             // SSTV etkinlikleri (kendi depomuzdaki CSV)
+      TileBufLock tbGuard;
+      if (tbGuard.locked) { seJob = false; seRun(); }
+    }
     if (ntJob && !rptReady && !tileInUse) {             // çevrim listesi (kendi depomuzdaki CSV)
       TileBufLock tbGuard;
       if (tbGuard.locked) { ntJob = false; ntRun(); }
@@ -5169,7 +5185,7 @@ bool splitScreen = false;             // true: radar + liste aynı anda (800x480
 // 480x480'de o an gösterilen ekran
 enum { SCR_RADAR = 0, SCR_LIST, SCR_MENU, SCR_WIFI_LIST, SCR_KEYBOARD, SCR_WIFI_RESULT, SCR_TOUCH_TEST,
        SCR_SETTINGS, SCR_LOCATION, SCR_DETAIL, SCR_APRS, SCR_STATION, SCR_BEACON, SCR_MESSAGES, SCR_STATIONS, SCR_DMR, SCR_DMR_ACCOUNT, SCR_SAT,
-       SCR_HOME, SCR_COMMON, SCR_RESET, SCR_SYSINFO, SCR_SAT_INFO, SCR_SAT_PASS, SCR_SAT_PICK, SCR_HAM, SCR_HAM_CLOCK, SCR_HAM_BEACONS, SCR_HAM_BAND, SCR_HAM_SEG, SCR_HAM_RPT, SCR_HAM_RPTMAP, SCR_HAM_RPTINFO, SCR_HAM_PROP, SCR_MSG_VIEW, SCR_MSG_QUICK, SCR_MESH, SCR_MESH_MSG, SCR_MESH_NODES, SCR_MESH_NODE, SCR_MESH_MAP, SCR_MESH_FEED, SCR_SLEEP, SCR_SCREEN_LED, SCR_WIFI, SCR_WIFI_NET, SCR_HAM_TOOLS, SCR_HAM_GRID, SCR_HAM_CALC, SCR_HAM_REF, SCR_SAT_DOPPLER, SCR_WEB, SCR_SOUND, SCR_LOG, SCR_LOG_QSO, SCR_HAM_PREFIX, SCR_HAM_MORSE, SCR_HAM_CWRX, SCR_APRS_WX, SCR_SPOTS, SCR_SPOT, SCR_GPS, SCR_HAM_EMG, SCR_HAM_OPEN, SCR_HAM_DTMF, SCR_METAR, SCR_METAR_LIST, SCR_HAM_LOS, SCR_DXC, SCR_DXC_SPOT, SCR_GPS_SKY, SCR_HAM_AURORA, SCR_HAM_SSTV, SCR_SSTV_GAL, SCR_SSTV_VIEW, SCR_SSTV_SEND, SCR_HAM_VHFDX, SCR_APRS_RF, SCR_THEME, SCR_PROP_MENU, SCR_PROP_ALL, SCR_MOON, SCR_PROP_INFO, SCR_SAT_MAP, SCR_RF_LINKS, SCR_APRS_NET, SCR_APRS_FRIENDS, SCR_FORECAST, SCR_APRS_PROX, SCR_IONO, SCR_HAM_OPEN_DET, SCR_AIR_XTRA, SCR_SONDE_TRACK, SCR_HAM_CONTEST, SCR_QUAKE, SCR_DX_MENU, SCR_KEYER, SCR_HELPER, SCR_ACCOUNTS, SCR_HELPER_TEST, SCR_RADIO, SCR_RADIO_LOG, SCR_KIWI_LIST, SCR_KIWI, SCR_RADIO_KEYER, SCR_RADIO_CHANS, SCR_WEBRADIO_LIST, SCR_WEBRADIO, SCR_WEBRADIO_FIND, SCR_GLIDERS, SCR_SITE, SCR_SITE_MORE, SCR_LOOK };
+       SCR_HOME, SCR_COMMON, SCR_RESET, SCR_SYSINFO, SCR_SAT_INFO, SCR_SAT_PASS, SCR_SAT_PICK, SCR_HAM, SCR_HAM_CLOCK, SCR_HAM_BEACONS, SCR_HAM_BAND, SCR_HAM_SEG, SCR_HAM_RPT, SCR_HAM_RPTMAP, SCR_HAM_RPTINFO, SCR_HAM_PROP, SCR_MSG_VIEW, SCR_MSG_QUICK, SCR_MESH, SCR_MESH_MSG, SCR_MESH_NODES, SCR_MESH_NODE, SCR_MESH_MAP, SCR_MESH_FEED, SCR_SLEEP, SCR_SCREEN_LED, SCR_WIFI, SCR_WIFI_NET, SCR_HAM_TOOLS, SCR_HAM_GRID, SCR_HAM_CALC, SCR_HAM_REF, SCR_SAT_DOPPLER, SCR_WEB, SCR_SOUND, SCR_LOG, SCR_LOG_QSO, SCR_HAM_PREFIX, SCR_HAM_MORSE, SCR_HAM_CWRX, SCR_APRS_WX, SCR_SPOTS, SCR_SPOT, SCR_GPS, SCR_HAM_EMG, SCR_HAM_OPEN, SCR_HAM_DTMF, SCR_METAR, SCR_METAR_LIST, SCR_HAM_LOS, SCR_DXC, SCR_DXC_SPOT, SCR_GPS_SKY, SCR_HAM_AURORA, SCR_HAM_SSTV, SCR_SSTV_GAL, SCR_SSTV_VIEW, SCR_SSTV_SEND, SCR_HAM_VHFDX, SCR_APRS_RF, SCR_THEME, SCR_PROP_MENU, SCR_PROP_ALL, SCR_MOON, SCR_PROP_INFO, SCR_SAT_MAP, SCR_RF_LINKS, SCR_APRS_NET, SCR_APRS_FRIENDS, SCR_FORECAST, SCR_APRS_PROX, SCR_IONO, SCR_HAM_OPEN_DET, SCR_AIR_XTRA, SCR_SONDE_TRACK, SCR_HAM_CONTEST, SCR_QUAKE, SCR_DX_MENU, SCR_KEYER, SCR_HELPER, SCR_ACCOUNTS, SCR_HELPER_TEST, SCR_RADIO, SCR_RADIO_LOG, SCR_KIWI_LIST, SCR_KIWI, SCR_RADIO_KEYER, SCR_RADIO_CHANS, SCR_WEBRADIO_LIST, SCR_WEBRADIO, SCR_WEBRADIO_FIND, SCR_GLIDERS, SCR_SITE, SCR_SITE_MORE, SCR_LOOK, SCR_SSTV_EVT };
 int screen = SCR_RADAR;
 static uint32_t touchHeldMs = 0;                          // ekrana en son ne zaman, nerede dokunulduğu (basılı tutma)
 static int      touchHeldX = 0, touchHeldY = 0;
@@ -5319,8 +5335,13 @@ static bool radarBgAlloc() {                            // ana tuval ayrıldıkt
 // İç bellekte n baytlık boş blok var mı: gerçekten istenir ve hemen geri verilir. heap_caps_get_largest_free_block()
 // belleği kilitleyip bütün blokları tek tek gezer; o sürede öteki çekirdek kesmeleri kapalı bekler ve ekran kayabilir
 // (esp32_flight_radar'ın ölçümü: 4,6 ms'ye kadar). O işlev yalnızca seyrek tanı satırlarında ve bellek sayfalarında kalır.
+// 5.79.1: deneme sürerken memProbing açıktır; yer çıkmaması hata değildir, memAllocFailed onu saymaz ve yazmaz. İki
+// çekirdekten de çağrıldığı için bayrak görev başınadır (öteki görevin gerçek hatası gizlenmez).
+static thread_local bool memProbing = false;
 static bool memHasBlock(size_t n) {
+  memProbing = true;
   void* volatile p = heap_caps_malloc(n, MALLOC_CAP_INTERNAL);      // (volatile: derleyici iste / ver çiftini silmesin)
+  memProbing = false;
   if (p == nullptr) return false;
   heap_caps_free(p);
   return true;
@@ -19608,6 +19629,7 @@ static void showScreen(int id) {
   else if (id == SCR_SSTV_GAL)   drawSstvGal();
   else if (id == SCR_SSTV_VIEW)  drawSstvView();
   else if (id == SCR_SSTV_SEND)  drawSstvSend();
+  else if (id == SCR_SSTV_EVT)   drawSstvEvt();
   else if (id == SCR_LIST)       drawListPage();
   else if (id == SCR_DETAIL)     drawDetail();
   else if (id == SCR_MENU)       drawMenu();
@@ -20203,6 +20225,10 @@ static void handleTap(int x, int y) {
 
     case SCR_SSTV_SEND:
       sstvSendTap(x, y);
+      break;
+
+    case SCR_SSTV_EVT:
+      sstvEvtTap(x, y);
       break;
 
     case SCR_HAM_OPEN:
@@ -20941,6 +20967,7 @@ static void memStackLine() {
 // yalnızca ROM'un yazdırma işlevi kullanılır ve son istek saklanır; ana döngü sonra düzgün bir satır da yazar.
 static volatile uint32_t memFailCount = 0, memFailSize = 0, memFailCaps = 0, memFailTold = 0;
 static void memAllocFailed(size_t size, uint32_t caps, const char* fn) {
+  if (memProbing) return;                               // memHasBlock yalnızca yer var mı diye bakıyor
   memFailSize = (uint32_t)size;
   memFailCaps = caps;
   memFailCount = memFailCount + 1;
@@ -21138,6 +21165,7 @@ void loop() {
   fcService(now);                                       // hava durumu, yıldırım uyarısı (76_hava.ino)
   pxService(now);                                       // yaklaşma alarmı (77_yakinlik.ino)
   ionoService(now);                                     // iyonosonda / NVIS (71_iyonosonda.ino)
+  seService(now);                                       // SSTV etkinlikleri (64_sstv_etkinlik.ino)
   ctService(now);                                       // yarışma takvimi (63_yarismalar.ino)
   qkService(now);                                       // depremler (61_deprem.ino)
   acEmgService(now);

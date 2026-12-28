@@ -1,6 +1,6 @@
 // =====================================================================================================
 // MODÜL: SSTV (HAM RADIO > TOOLS > SSTV)                       alıcı 5.18, galeri ve gönderme 5.19, 5.20
-// Alıcı (mikrofondan), galeri (FFat /sstv), gönderme (hoparlör ya da kablo) ve üç sekmeli ekranlar.
+// Alıcı (mikrofondan), galeri (FFat /sstv), gönderme (hoparlör ya da kablo) ve sekmeli ekranlar. Dördüncü sekme EVENTS: 64_sstv_etkinlik.ino
 // Ana dosyadan ayrıldı (5.21); kod değişmedi. Ana dosyada kalanlar: SstvItem / SstvPart / SstvMode
 // türleri, ses görevinin ve web panelinin kullandığı ortak değişkenler (dosyanın başında).
 // =====================================================================================================
@@ -1402,14 +1402,14 @@ static void sstvTxStop(bool done) {
 }
 
 // ---------- SSTV ekranları: RECEIVE / GALLERY / SEND sekmeleri ----------
-const int SSTV_TAB_Y = 44, SSTV_TAB_H = 36, SSTV_TAB_W = 140;
-static const int SSTV_TAB_X[3] = {20, 170, 320};
+const int SSTV_TAB_Y = 44, SSTV_TAB_H = 36, SSTV_TAB_W = 104;
+static const int SSTV_TAB_X[4] = {20, 132, 244, 356};
 const int SG_COLS = 4, SG_ROWS = 3, SG_X0 = 15, SG_DX = 112, SG_Y0 = 88, SG_DY = 100;
 static int      sstvGalPage = 0, sstvViewIdx = -1;
 static uint32_t sstvDelMs = 0;
 
 static void drawSstvTabs(int active) {
-  static const char* const T[3] = {"RECEIVE", "GALLERY", "SEND"};
+  static const char* const T[4] = {"RECEIVE", "GALLERY", "SEND", "EVENTS"};
   if (sstvTxOn || sstvTxCountMs) {                       // gönderirken sekmeler yerine durum
     char buf[64];
     lcd.fillRect(15, SSTV_TAB_Y, 450, SSTV_TAB_H, TFT_BLACK);
@@ -1427,16 +1427,16 @@ static void drawSstvTabs(int active) {
     lcd.drawString(buf, 240, SSTV_TAB_Y + SSTV_TAB_H / 2);
     return;
   }
-  for (int i = 0; i < 3; i++) uiButton(SSTV_TAB_X[i], SSTV_TAB_Y, SSTV_TAB_W, SSTV_TAB_H, tr(T[i]), i == active);
+  for (int i = 0; i < 4; i++) uiButton(SSTV_TAB_X[i], SSTV_TAB_Y, SSTV_TAB_W, SSTV_TAB_H, tr(T[i]), i == active);
 }
 
 static int sstvTabAt(int x, int y) {
   if (sstvTxOn || sstvTxCountMs) return -1;
-  for (int i = 0; i < 3; i++) if (inRect(x, y, SSTV_TAB_X[i], SSTV_TAB_Y, SSTV_TAB_W, SSTV_TAB_H)) return i;
+  for (int i = 0; i < 4; i++) if (inRect(x, y, SSTV_TAB_X[i], SSTV_TAB_Y, SSTV_TAB_W, SSTV_TAB_H)) return i;
   return -1;
 }
 
-static void sstvGoTab(int t) { showScreen(t == 0 ? SCR_HAM_SSTV : t == 1 ? SCR_SSTV_GAL : SCR_SSTV_SEND); }
+static void sstvGoTab(int t) { showScreen(t == 0 ? SCR_HAM_SSTV : t == 1 ? SCR_SSTV_GAL : t == 2 ? SCR_SSTV_SEND : SCR_SSTV_EVT); }
 
 static void sstvFmtTime(char* out, size_t n, uint32_t unix) {
   if (unix < 1700000000UL) { snprintf(out, n, "--"); return; }
@@ -1672,7 +1672,7 @@ static void sstvSendTap(int x, int y) {
 
 // Ana döngüden (SSTV sayfaları açıkken): geri sayım, ilerleme, bitiş
 static void sstvTxService(uint32_t now) {
-  const bool page = screen == SCR_HAM_SSTV || screen == SCR_SSTV_GAL || screen == SCR_SSTV_VIEW || screen == SCR_SSTV_SEND;
+  const bool page = screen == SCR_HAM_SSTV || screen == SCR_SSTV_GAL || screen == SCR_SSTV_VIEW || screen == SCR_SSTV_SEND || screen == SCR_SSTV_EVT;
   if (!page && (sstvTxOn || sstvTxCountMs)) sstvTxStop(false);              // sayfadan çıkınca gönderme biter
   if (sstvTxCountMs && (int32_t)(now - sstvTxCountMs) >= 0) {
     sstvTxApplyGain();                                   // K1: gönderim başlamadan hedef TX kazancını yeniden uygula

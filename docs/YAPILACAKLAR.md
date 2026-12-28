@@ -5,6 +5,15 @@
 Yazılım tarafı önce bitirilecek, ek donanım en sona bırakıldı. Sıra değişebilir; burada yazanlar söz değil, niyettir.
 
 **Yazılım**
+- **APRS geliştirmeleri (öncelikli; CA2RXU / richonguzman projelerinden).** Kaynaklar: [LoRa_APRS_Tracker](https://github.com/richonguzman/LoRa_APRS_Tracker), [LoRa_APRS_iGate](https://github.com/richonguzman/LoRa_APRS_iGate), [APRSPacketLib](https://github.com/richonguzman/APRSPacketLib) (GPL-3.0-or-later; kaynak gösterilerek kod alınabilir), [APRS_WX_REPORT_STATION](https://github.com/richonguzman/APRS_WX_REPORT_STATION) ve [APRS_BBS_GROUP_MESSAGES_STATION](https://github.com/richonguzman/APRS_BBS_GROUP_MESSAGES_STATION) (MIT). Ek donanım istemez; sıra önem sırasıdır:
+  - Yorumdaki telemetri: konum yorumunun sonundaki `|...|` alanının (base-91; sayaç ve en çok 5 ölçüm) çözülüp var olan TELEMETRY sayfasına işlenmesi ve yorumdan silinmesi. Şu an ham harfler olarak görünüyor.
+  - Hareket halinde akıllı konum gönderme (SmartBeacon): aralık hıza göre, dönüşte ek gönderim; yaya, bisiklet ve araç için hazır değerler, durunca seyrek gönderim. GPS gerekir; varsayılan kapalı.
+  - Konum profilleri: sabit, yaya, araç gibi hazır takımlar (SSID, simge, yorum, gönderme biçimi) arasında tek dokunuşla geçiş.
+  - Hazır APRS servisleri sayfası: alıcı ve komut yazmadan düğmeyle soru gönderme. `CA2RXU-15` (hava, deprem, HF güvenilirliği), `9M2PJU-4` (en yakın hastane, polis, itfaiye), `CA2RXU-14` (çevrimdışı istasyona mesaj bırakma, gruplar), `ANSRVR` (APRSThursday: katıl, sessiz kal, ayrıl). Servislerin çalıştığı ve komutları eklemeden önce denenecek; 112'nin yerine geçmez uyarısı konacak.
+  - Gelen APRS sorgularına cevap: `?APRSV` (sürüm), `?APRSP` (konum), `?APRSL` (duyulan istasyonlar). Varsayılan kapalı, istasyon başına bekleme süreli; konum, beacon'daki hassasiyetten ayrıntılı verilmez. Uzaktan ayar değiştiren komutlar eklenmeyecek.
+  - APRS üzerinden Winlink e-postası (`WLNK-1`): parola sınamalı giriş, listeleme, okuma, yanıtlama, yazma, silme. Winlink hesabı ister; parola web yedeğine girmez. Kurallar winlink.org'dan doğrulanacak.
+  - Ev otomasyonu için MQTT (isteğe bağlı): duyulan APRS paketlerini kullanıcının kendi sunucusuna yayınlama. Yalnızca yayın; MQTT'den gelen paket ağa gönderilmez.
+  - APRS çözücü denetimleri: APRSPacketLib'in sınama örnekleri (sıkıştırılmış konum, Mic-E boylam sınırları, harfli simge tablosu) simülatöre eklenecek.
 - Röle listesinin tamamlanması (TRAC tablosunun kalan kayıtları) ve işaretli kayıtların elden geçirilmesi.
 - Uydu geçiş hesabının hızlandırılması.
 - **DMR iyileştirmeleri** (BrandMeister Last Heard akışı üzerine; fikirler bm_monitor, VoxDMR, BrandMeister Dashboard ve DMRHub'dan, kod alınmadan):
