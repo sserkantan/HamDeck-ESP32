@@ -243,6 +243,8 @@
 { "Links appear here as packets arrive (a station must have sent its position).", "Paketler geldikçe bağlantılar görünür (istasyon konumunu yollamış olmalı)." },
 { "Listening...", "Dinliyor..." },
 { "Long direct APRS paths (144.800) beyond each igate's usual range", "iGate'lerin olağan menzilini aşan uzun APRS yolları (144.800)" },
+{ "RAIN (SATELLITE)", "YAĞIŞ (UYDU)" },
+{ "MAP + AIRPORTS", "HARİTA + MEYDAN" },
 { "MANUAL: tap ALTITUDE to return to automatic.", "ELLE: otomatiğe dönmek için YÜKSEKLİK'e dokunun." },
 { "MAP", "HARİTA" },
 { "MAP >", "HARİTA >" },

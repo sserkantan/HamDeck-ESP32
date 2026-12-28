@@ -7,6 +7,8 @@
 **Uçak radarı**
 - Seçtiğiniz konumun çevresindeki uçakları dönen tarama çizgili bir radar ekranında gösterir.
 - Veriyi gönüllü ADS-B ağlarından (adsb.fi ve adsb.lol) ya da yerel ağınızdaki `dump1090` / `readsb` alıcısından (`LOCAL ADS-B`) akışlı JSON ayrıştırıcıyla alıp birleştirir.
+- Radarın altında harita: kıyılar, göller, ülke ve il sınırları, meydanlar ve pistler (cihazın içinde, indirilmez).
+- Uydudan yağış katmanı (varsayılan kapalı): EUMETSAT'ın yağış tahmini radarda noktalarla görünür; hava radarı ölçümü değildir.
 - Hızlı süzgeçler (`ALL / MIL / EMG / LOW<10k / HI>10k`) ve uzaklığa göre sıralı uçak listesi.
 - Uçağa dokununca ayrıntı sayfası açılır: tip, tescil, irtifa, hız, rota, squawk, rüzgâr ve güzergâh.
 - 7500 / 7600 / 7700 yayınlayan uçak için sesli ve LED'li acil durum uyarısı.

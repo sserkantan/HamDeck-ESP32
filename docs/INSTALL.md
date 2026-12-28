@@ -30,6 +30,8 @@ EVBoard_AirRadar/
 ├── EVBoard_AirRadar.ino
 ├── 40_uydu_ekran.ino     (satellite screens: pass list, pass page, live view, alarms)
 ├── 42_uydu_harita.ino    (satellite map: footprint, ground track, common window with another station)
+├── 45_radar_harita.ino   (map under the aircraft radar; data in src/radar_harita.h)
+├── 46_radar_yagis.ino    (satellite rain layer on the aircraft radar)
 ├── 48_konum.ino          (LOCATION page and station altitude: GPS / terrain model / manual)
 ├── 50_gps.ino            (GPS page, sky map, NMEA reader)
 ├── 55_mors_dtmf.ino      (Morse trainer and decoder, DTMF keypad and decoder)

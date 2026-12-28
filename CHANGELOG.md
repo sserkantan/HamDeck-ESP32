@@ -2,6 +2,18 @@
 
 Yeni sürümler üstte. Sürüm numarası cihazda HOME ekranının altında (ve HOME > SETTINGS > SYS INFO sayfasında) yazar.
 
+## 5.79.0
+Uçak radarının altında harita, daha doğru güzergâhlar ve ekran kaymasına karşı bir deneme. C6 yazılımı değişmedi (0.7.0).
+- **Radar haritası:** kıyılar ve göller, ülke sınırları, Türkiye il sınırları, meydanlar (ICAO kodu) ve pistler. Veri yazılımın içindedir, internetten bir şey istenmez. RADAR SETTINGS > MAP: MAP + AIRPORTS (ilk hâli) / ON / OFF.
+- **Yağış katmanı (kapalı gelir):** RADAR SETTINGS ikinci sayfa > RAIN (SATELLITE). EUMETSAT'ın uydudan yağış tahmini haritanın altına noktalı çizilir: seyrek mavi hafif, sık mavi orta, sarı kuvvetli, kırmızı çok kuvvetli. Sol altta görüntünün saati yazar. Açıkken 10 dakikada bir, yalnızca radar ekranında indirilir. Hava radarı ölçümü değildir; en son görüntü yaklaşık 20 dakika öncesine aittir.
+- **Güzergâh:** önce VRS listesine (CC0, adsb.lol sunuyor), orada yoksa ya da uçağın yönüyle bağdaşmıyorsa adsbdb'ye sorulur. Aktarmalı uçuşta bütün meydanlar yazılır (ör. `DXB > IST > CGN`). Listeye ulaşılamadığında artık "kayıt yok" yerine "sorgu başarısız" yazar.
+- **Bellek denetimi:** "en büyük boş blok" sorgusu belleği kilitleyip baştan sona geziyordu; 5 saniyede bir ve şifreli bağlantıların her bellek isteğinde yapılıyordu. Yerine kısa bir deneme isteği kondu. Ara sıra görülen ekran kaymasına karşı; kart denemesinde kayma sorunu görülmedi.
+- Tarama izinin tonu 7'den 6'ya indi (boşalan renk kıyı çizgisinin).
+- Fikirler: delphicchen/esp32_flight_radar (CC BY-NC-SA; kod alınmadı). Harita verisi: Natural Earth ve OurAirports (kamu malı); flaşta yaklaşık 142 kB.
+- Simülasyon: 2900 denetim geçti (46'sı yeni).
+- Gerçek derleme: Actions'ta derlendi (SUB2 ve SUB3).
+- **Kartta denendi (kullanıcı, 2026-12-28, 5.79.0 ile):** açılış, radar haritası, güzergâh, ekran kayması ve yağış katmanı sorunsuz.
+
 ## 5.78.0
 Yeni görünüm, görünüm ayarları ve üst kenardan çekilen hızlı ayar paneli. C6 yazılımı değişmedi (0.7.0).
 - **Bütün sayfalar yeni görünümde:** yumuşak kenarlı yazı, dolgulu kutu ve düğmeler, ON / OFF anahtarları. Sayfaların düzeni, düğmelerin yeri ve menüler aynı.
@@ -14,7 +26,7 @@ Yeni görünüm, görünüm ayarları ve üst kenardan çekilen hızlı ayar pan
 - Yazı tipleri: Inter (SIL OFL 1.1) ve DejaVu Sans Mono; flaşta yaklaşık 170 kB.
 - Simülasyon: 5.77.0 ile birlikte 2854 denetim geçti (48'i yeni).
 - Gerçek derleme: burada derlenmedi; Actions'ta denetlenecek.
-- **Kartta denenmedi.**
+- **Kartta denendi (kullanıcı, 2026-12-28, 5.79.0 ile):** yeni görünüm, hızlı ayar paneli ve LOOK sayfası sorunsuz.
 
 ## 5.77.0
 İkinci deprem kaynağı ve tahminden hava uyarısı. C6 yazılımı değişmedi (0.7.0).
@@ -24,7 +36,7 @@ Yeni görünüm, görünüm ayarları ve üst kenardan çekilen hızlı ayar pan
 - Simülasyon: 2806 denetim geçti (25'i yeni).
 - Kandilli sayfası geliştirme ortamından açılamadı: biçimi arama sonuçlarındaki kopyadan bilindi, gerçek sayfayla denenmedi.
 - Gerçek derleme: Actions'ta denetlenecek.
-- **Kartta denenmedi.**
+- **Kısmen kartta denendi (kullanıcı, 2026-12-28, 5.79.0 ile):** Kandilli listesi sorunsuz. Hava uyarısı (WARN) denenmedi.
 
 ## 5.76.0
 SSTV alıcısında otomatik eğim düzeltme. C6 yazılımı değişmedi (0.7.0).
@@ -33,7 +45,7 @@ SSTV alıcısında otomatik eğim düzeltme. C6 yazılımı değişmedi (0.7.0).
 - Resim süresince PSRAM'de en çok 2,2 MB geçici yer kullanılır, resim bitince bırakılır; yer yoksa alıcı eskisi gibi çalışır.
 - Simülasyon: 2781 denetim geçti (10'u yeni). 10 modun hepsi saat farkı, ISS benzeri Doppler ve gürültü eklenmiş yapay sinyalle ayrıca denendi.
 - Gerçek derleme: Actions'ta denetlenecek.
-- **Kartta denenmedi.**
+- **Kartta denenmedi (kullanıcı, 2026-12-28, 5.79.0 ile):** AUTO SLANT menüde görünüyor, resim alınarak denenmedi.
 
 ## 5.75.0
 Sitedeki cihaz hesabıyla sürüm haberi, ayar yedeği ve radyo favorileri. Haber kapalı gelir, ötekiler yalnızca düğmeyle çalışır. C6 yazılımı değişmedi (0.7.0). Sitede hdapi 0.7 gerekir.
@@ -46,7 +58,7 @@ Sitedeki cihaz hesabıyla sürüm haberi, ayar yedeği ve radyo favorileri. Habe
 - Sitede elle eklenen istasyonlar çalınınca radio-browser.info'ya bildirilmez.
 - Simülasyon: 2771 denetim geçti (28'i yeni). Site testi (yerel PHP): 153 geçti.
 - Gerçek derleme: Actions'ta derlendi (SUB2 ve SUB3).
-- **Kartta denenmedi.**
+- **Kısmen kartta denendi (kullanıcı, 2026-12-28, 5.79.0 ile):** SITE > MORE'dan ayar yedeği gönderme sorunsuz. Geri yükleme, favoriler ve sürüm haberi denenmedi.
 
 ## 5.74.0
 Cihazın günlüğü projenin sitesine gönderilebilir, röle listesi siteden alınabilir. İkisi de kapalı gelir. C6 yazılımı değişmedi (0.7.0).
@@ -57,7 +69,7 @@ Cihazın günlüğü projenin sitesine gönderilebilir, röle listesi siteden al
 - **REPEATER LIST (GITHUB / SITE):** SITE seçiliyken liste siteden gelir, site cevap vermezse GitHub'dan alınır. Web panelinden yüklenen özel liste önceliğini korur.
 - Simülasyon: 2743 denetim geçti (56'sı yeni). İmza, sitedeki PHP kodunun hesabıyla karşılaştırıldı.
 - Gerçek derleme: burada derlenmedi; Actions'ta denetlenecek.
-- **Kartta denenmedi.**
+- **Kısmen kartta denendi (kullanıcı, 2026-12-28, 5.79.0 ile):** SITE sayfasındaki TEST sorunsuz. SEND LOGS ve siteden röle listesi denenmedi.
 
 ## 5.73.1
 WEB RADIO'da istasyon listesi indirilirken bildirilen sıfırlanma için. C6 yazılımı değişmedi (0.7.0).
