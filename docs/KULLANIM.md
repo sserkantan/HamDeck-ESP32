@@ -1,6 +1,6 @@
 # Kullanım kılavuzu
 
-HamDeck ESP32 (eski adı EVBoard AirRadar) v5.78.0 için. Cihazdaki yazılar İngilizcedir; bu kılavuzda düğme ve satır adları ekranda göründüğü gibi yazılmıştır.
+HamDeck ESP32 (eski adı EVBoard AirRadar) v5.79.0 için. Cihazdaki yazılar İngilizce ya da Türkçe olabilir: dili [SETTINGS > DISPLAY](#display-screen--led) sayfasındaki **ENGLISH / TÜRKÇE** düğmesi değiştirir. Bu kılavuzda düğme ve satır adları İngilizce arayüzde göründüğü gibi yazılmıştır.
 
 [Ana sayfa](../README.md) · [English manual](MANUAL.md) · [Sürüm geçmişi](../CHANGELOG.md)
 
@@ -10,12 +10,14 @@ HamDeck ESP32 (eski adı EVBoard AirRadar) v5.78.0 için. Cihazdaki yazılar İn
 
 1. [İlk açılış](#1-ilk-acilis)
 2. [Açılış ekranı (HOME)](#2-acilis-ekrani-home)
+    - [Hızlı ayar paneli](#hizli-ayar-paneli)
     - [Menü ağacı](#menu-agaci)
 3. [Ortak ayarlar](#3-ortak-ayarlar)
     - [WIFI](#wifi)
     - [WEB SETUP (web yönetim paneli)](#web-setup-web-yonetim-paneli)
     - [ACCOUNTS (hesaplar)](#accounts-hesaplar)
     - [SITE (projenin sitesi)](#site-projenin-sitesi)
+        - [SITE > MORE: sürüm haberi, yedek, favoriler](#site--more)
     - [C6 BOARD (yardımcı kart)](#c6-board-yardimci-kart)
         - [GPS alıcısı C6'da](#gps-alicisi-c6da)
         - [Hat üzerinden ses sınaması](#hat-uzerinden-ses-sinamasi)
@@ -38,6 +40,7 @@ HamDeck ESP32 (eski adı EVBoard AirRadar) v5.78.0 için. Cihazdaki yazılar İn
     - [Konum bildirme (BEACON)](#konum-bildirme-beacon)
     - [RF DECODER: internetsiz APRS](#rf-decoder-internetsiz-aprs)
     - [NETWORK: APRS ağı](#network-aprs-agi)
+    - [RF LINKS: kim kimi doğrudan duyuyor](#rf-links)
     - [FRIENDS: arkadaş uyarısı](#friends-arkadas-uyarisi)
     - [PROXIMITY: yaklaşma alarmı](#proximity-yaklasma-alarmi)
 6. [APRS mesajları](#6-aprs-mesajlari)
@@ -48,6 +51,7 @@ HamDeck ESP32 (eski adı EVBoard AirRadar) v5.78.0 için. Cihazdaki yazılar İn
     - [MESH (Meshtastic)](#8b-mesh-meshtastic)
 9. [HAM RADIO](#9-ham-radio)
     - [CLOCK](#clock)
+    - [WEATHER: hava tahmini ve uyarılar](#weather)
     - [BEACONS](#beacons)
     - [BAND PLAN](#band-plan)
     - [REPEATERS](#repeaters)
@@ -163,7 +167,7 @@ HOME'un en alt satırında yıldırım, deprem ya da izlenen balon yazıyorsa sa
 | SATELLITES | Amatör uyduların geçişleri |
 | MESH | Meshtastic ağındaki mesajlar ve düğümler |
 | HAM RADIO | Bant planı, röleler, yayılım (işaret istasyonları dahil), DX CLUSTER / POTA / defter, çevrimler / yarışmalar / kısa dalga yayınları, araçlar, acil durum frekansları ve depremler |
-| STATION | İstasyon saati: UTC ve yerel saat, lokator, gün doğumu ve batımı, gece-gündüz haritası ([HAM RADIO bölümünde](#clock) anlatılır). Sayfanın altındaki WEATHER ve GPS düğmeleri hava tahminini ve [GPS](#9c-gps) sayfasını açar (sürüm 5.49: eski CLOCK ve GPS kutuları) |
+| STATION | İstasyon saati: UTC ve yerel saat, lokator, gün doğumu ve batımı, gece-gündüz haritası ([HAM RADIO bölümünde](#clock) anlatılır). Sayfanın altındaki WEATHER ve GPS düğmeleri [hava tahminini](#weather) ve [GPS](#9c-gps) sayfasını açar (sürüm 5.49: eski CLOCK ve GPS kutuları) |
 | RADIO | Yardımcı karta (C6) bağlı telsiz: dinleme, konuşma, kanal, gelen konuşmaların kaydı ([anlatımı](#radio-telsizle-konusma)) |
 | SETTINGS | Bütün modların ortak ayarları |
 
@@ -614,7 +618,9 @@ Seçtiğiniz konumun çevresindeki uçakları gösterir. Veri iki gönüllü ADS
 - **Uçağa dokunmak:** ayrıntı sayfası açılır (tip, tescil, irtifa, hız, rota, squawk, güzergâh).
 - **Boş yere dokunmak:** uzaklığa göre sıralı uçak listesi.
 - **Veriden düşen uçak** 90 saniye boyunca tahmini konumuyla gösterilir.
-- **Güzergâh** gönüllülerin tuttuğu bir veritabanından gelir ve yanlış olabilir; uçağın konumu ve yönüyle bağdaşmayan güzergâh gösterilmez.
+- **Harita (sürüm 5.79):** radarın altında kıyılar ve göller (mavi), ülke ve Türkiye il sınırları (yeşil), meydanlar ve pistler görünür. Harita cihazın içindedir, internetten bir şey istemez. RADAR SETTINGS > MAP ile meydanlar ya da haritanın tamamı kapatılır. Çizgiler sadeleştirilmiştir (birkaç yüz metre, uzak ülkelerde birkaç kilometre sapabilir), seyrüseferde kullanılmaz.
+- **Yağış (sürüm 5.79, kapalı gelir):** RADAR SETTINGS ikinci sayfasındaki RAIN (SATELLITE) açılınca EUMETSAT'ın uydudan yağış tahmini haritanın altında noktalarla görünür: seyrek mavi saatte 4 mm'den az, sık mavi 4 - 10 mm, sarı 10 - 20 mm, kırmızı 20 mm ve üstü. Sol alttaki `RAIN 22:10` görüntünün saatidir ve genellikle yaklaşık 20 dakika geridedir; `---` görüntünün alınamadığını ya da 90 dakikadan eski olduğunu, `N/A` uydunun bulunduğunuz yeri görmediğini gösterir. Yalnızca radar ekranı açıkken 10 dakikada bir (Wi-Fi veri tasarrufunda 30 dakikada bir) indirilir, yaklaşık 10 - 25 kB. **Hava radarı ölçümü değildir:** yeri ve şiddeti sapabilir, görüntüde düz ek çizgileri olabilir; uyarı yerine kullanmayın.
+- **Güzergâh** gönüllülerin tuttuğu listelerden gelir ve yanlış olabilir; uçağın konumu ve yönüyle bağdaşmayan güzergâh gösterilmez. Sürüm 5.79'dan beri önce VRS listesine, orada yoksa adsbdb'ye sorulur; aktarmalı uçuşta bütün meydanlar yazılır (ör. `DXB > IST > CGN`).
 - **Acil durum kodu (sürüm 5.11):** menzildeki bir uçak 7500 (kaçırılma), 7600 (telsiz arızası) ya da 7700 (genel acil durum) yayınlarsa radar onu kırmızı çizer, sol üstte kodu ve çağrı adını yazar, sesli uyarı verir ve LED hızlı kırmızı yanar. Aynı uçak 30 dakikada bir kez öter; uyarı uçağın ayrıntı sayfası açılınca, uçak listeden çıkınca ya da 10 dakika sonra susar. Ayar APRS acil durum alarmıyla ortaktır: SETTINGS > SOUND > EMERGENCY ALARM.
 - **AIRPORT WEATHER (MENU, sürüm 5.11):** önce konumunuzun 400 km çevresindeki METAR veren meydanların listesi gelir (sürüm 5.12): ICAO kodu, adı, uzaklığı, rüzgâr, sıcaklık ve uçuş kategorisi; en yakın 20 meydan, 10'arlı iki sayfa (**PAGE**). Meydan listesi günde bir (konum değişince hemen), raporlar sayfa açıkken 10 dakikada bir yenilenir. Bir satıra dokununca o meydanın ayrıntısı açılır; listede olmayan bir meydan için **CODE** ile dört harfli ICAO kodunu girin (ör. EGLL). Ayrıntı sayfası METAR ve TAF'ı gösterir (NOAA Aviation Weather Center, aviationweather.gov); orada **STATION** başka bir kod girmeye, **BACK** listeye dönmeye yarar. Rapor çözülür: rüzgâr (G = hamle), görüş, RVR ve rüzgâr kesmesi (WS), hava olayı, bulutlar, sıcaklık ve çiy noktası, QNH; sağ üstte uçuş kategorisi (VFR / MVFR / IFR / LIFR, ABD sınırlarına göre). **RWY** satırındaki `-` / `+` düğmeleriyle pist yönünü (10° adımlarla) seçerek karşı/arka rüzgâr ve yan rüzgâr bileşenlerini görebilirsiniz. Altta ham TAF, değişim gruplarından bölünmüş olarak yer alır. Sayfa açıkken 10 dakikada bir yenilenir; **UPDATE** en çok dakikada bir. Uçuş planlaması için değildir.
 
@@ -630,7 +636,9 @@ Seçtiğiniz konumun çevresindeki uçakları gösterir. Veri iki gönüllü ADS
 | RANGE | Radarın menzili |
 | LABELS | Uçak etiketlerinin ne kadar süre göründüğü |
 | TRAILS | Uçakların arkasındaki izler |
+| MAP | Radarın altındaki harita: MAP + AIRPORTS (ilk hâli) / ON (meydansız) / OFF |
 | MOTION | Güncellemeler arasında akıcı hareket |
+| RAIN (SATELLITE) | İkinci sayfada; uydudan yağış katmanı: ON / OFF (ilk hâli) |
 | FILTER | Hızlı uçak süzgeci: ALL / MIL (askeri) / EMG (acil) / LOW<10k / HI>10k |
 | LOCAL ADS-B | Yerel ağınızdaki `dump1090` / `readsb` JSON adresi (ör. `http://192.168.1.50/data/aircraft.json`); boşsa yalnızca çevrimiçi ağlar kullanılır |
 
@@ -747,7 +755,7 @@ MENU > APRS SETTINGS (iki sayfa; `<` ve `>` ile geçilir).
 | BEACON | Konum bildirme ayarları (aşağıda) |
 | MAP BRIGHTNESS | Haritanın parlaklığı |
 | CALLSIGN LABELS | İstasyonların yanında çağrı işareti |
-| RF LINKS ON MAP | Haritada doğrudan radyo bağlantılarının renkli çizgileri (bkz. NETWORK > RF LINKS) |
+| RF LINKS ON MAP | Haritada doğrudan radyo bağlantılarının renkli çizgileri (bkz. [NETWORK > RF LINKS](#rf-links)) |
 | SITE DATA | Projenin sitesinden veri alma (sürüm 5.62; varsayılan **OFF**, ayarların 2. sayfasında). Bkz. [SITE DATA](#site-data-siteden-gelen-veriler) |
 | KEEP STATIONS | Duyulmayan istasyonun haritada kalma süresi |
 | STAY CONNECTED | APRS bağlantısını başka modlarda da açık tutar (OFF / IN ALL MODES); ayrıntısı [MESH bölümünde](#8b-mesh-meshtastic) |
@@ -793,14 +801,13 @@ APRS haritasında MENU > **NETWORK** kutusu, APRS paketlerinden çıkarılan ağ
 
 | Kutu | Ne gösterir |
 |---|---|
-| RF LINKS | Kim kimi doğrudan duydu (9. bölümde, [PROPAGATION](#propagation) altında anlatılıyor) |
+| RF LINKS | Kim kimi doğrudan duydu ([aşağıda](#rf-links) anlatılıyor) |
 | DIGIPEATERS | Aktarıcılar ve geçitler: son saatte taşıdıkları paket, doğrudan duydukları istasyon sayısı, en uzun bağlantı, son duyulma. Bir saatten uzun susan `SILENT` olarak sarı yazılır. Üstte paketlerin kaç aktarıcıdan geçtiği. Satıra dokununca o istasyonun bağlantıları |
 | MY PACKETS | Çağrı işaretinizden (her SSID) radyoyla çıkan paketlerin yolu: gönderen > aktarıcılar > geçit. Cihazın internetten gönderdikleri görünmez |
 | FREQUENCIES | APRS paketinde frekans bildiren röle ve istasyonlar (frekans, kayma, ton), yakından uzağa. Satıra dokununca istasyon sayfası |
 | BULLETINS | Herkese gönderilen duyurular (BLN...), en yenisi üstte. Göndericisi haritanızdaki alanda ya da sizinle aynı ülkeden olanlar gösterilir |
 | TELEMETRY | Telemetri gönderen istasyonlar (akü voltajı, sıcaklık gibi). Satıra dokununca beş kanal ve son ölçümlerin grafiği |
-| FRIENDS | Arkadaş uyarısı (sürüm 5.31): seçtiğiniz çağrı işaretleri duyulunca ses ve uyarı (aşağıda) |
-| PROXIMITY | Yaklaşma alarmı (sürüm 5.33): herhangi bir istasyon konumunuza yaklaşınca uyarı (aşağıda) |
+| ALERTS | İki uyarı: [FRIENDS](#friends-arkadas-uyarisi) (seçtiğiniz çağrı işaretleri duyulunca) ve oradaki düğmeyle açılan [PROXIMITY](#proximity-yaklasma-alarmi) (herhangi bir istasyon konumunuza yaklaşınca) |
 
 İstasyon sayfasında da yeni satırlar çıkar: **PHG** (güç, anten yüksekliği, kazanç ve beklenen menzil; düz arazi için kaba tahmin), **FREQUENCY** ve **TELEMETRY** (dokununca grafik sayfası). Haritada hareketli istasyonların önünde beyaz çizgi ve halka, hız ve yönden hesaplanan şu anki tahmini yeridir; RF LINKS katmanı açıkken PHG bildiren istasyonların kapsama dairesi çizilir; çağrı işareti yazıları açıkken hava istasyonlarının sıcaklığı yazar. RF LINKS listesindeki `xPHG` sütunu, bağlantının iki ucun beklenen menzilinin kaç katı olduğunu gösterir.
 
@@ -808,6 +815,21 @@ APRS haritasında MENU > **NETWORK** kutusu, APRS paketlerinden çıkarılan ağ
 <td align="center"><img src="img/manual/aprs-network.png" width="220" alt="NETWORK"><br>NETWORK</td>
 <td align="center"><img src="img/manual/aprs-digipeaters.png" width="220" alt="Aktarıcılar"><br>DIGIPEATERS</td>
 <td align="center"><img src="img/manual/aprs-telemetry.png" width="220" alt="Telemetri"><br>TELEMETRY</td>
+</tr></table>
+
+### <a id="rf-links"></a>RF LINKS: kim kimi doğrudan duyuyor (sürüm 5.28)
+
+APRS haritasında MENU > NETWORK > **RF LINKS** kutusu, APRS paketlerinin yolundan **kimin kimi doğrudan radyoyla duyduğunu** çıkarır ve son 60 dakikanın bağlantılarını uzaktan yakına listeler: gönderen, duyan, gönderenin lokatörü, yön (duyan istasyondan), uzaklık, kaç dakika önce ve paket sayısı. Uzaklık kutusunun rengi yeşilden (yakın) sarıya, turuncuya ve kırmızıya (400 km üstü) gider. Bölgenizdeki olağan aktarıcı ağı yeşil-sarı görünür; çizgiler uzayıp turuncu-kırmızıya dönüyorsa VHF'te açılım (tropo) vardır.
+
+- Bir çağrı işaretine dokununca yalnızca o istasyon gösterilir: `hears` duyduğu, `is heard by` onu duyan istasyonlardır; yön o istasyondan verilir. **ALL** hepsine döner.
+- APRS haritasında bir istasyona dokunduğunuzda, çağrı işareti röle listesinde kayıtlıysa (ör. `YM6KTK-3` → `YM6KTK`) sayfanın üstünde rölenin frekansı, kayması ve tonu da yazar (`RPT 145.7875 -0.6 T88.5`).
+- **ON MAP** bağlantıları APRS haritasına renkli çizgi olarak çizer ve haritayı açar. Katmanı `APRS SETTINGS > RF LINKS ON MAP` ile kapatırsınız.
+- Sayfa açıkken APRS-IS'e bağlanılır. Görülen alan APRS haritasının çevresidir; haritayı uzaklaştırırsanız daha geniş alan izlenir. Bir istasyonun bağlantısı ancak konum paketi duyulduktan sonra çizilebilir.
+- Sınırlar: adını yola yazmayan aktarıcıların (WIDE1 gibi) atlamaları bilinemez, bunlar atlanır. HF APRS geçitleri uzun bağlantı gibi görünebilir.
+
+<table><tr>
+<td align="center"><img src="img/manual/rf-links.png" width="240" alt="RF bağlantıları"><br>RF LINKS</td>
+<td align="center"><img src="img/manual/rf-links-map.png" width="240" alt="Haritada RF bağlantıları"><br>ON MAP</td>
 </tr></table>
 
 ### <a id="friends-arkadas-uyarisi"></a>FRIENDS: arkadaş uyarısı (sürüm 5.31)
@@ -996,7 +1018,7 @@ HOME > HAM RADIO. Sekiz kutu: BAND PLAN, REPEATERS, PROPAGATION, DX & LOG (DX CL
 
 ### CLOCK
 
-HOME > STATION ile açılır; BACK ile HOME ekranına dönülür. Altta BACK'in solunda **WEATHER** (hava tahmini), sağında **GPS** düğmesi vardır (sürüm 5.49).
+HOME > STATION ile açılır; BACK ile HOME ekranına dönülür. Altta BACK'in solunda **WEATHER** ([hava tahmini](#weather)), sağında **GPS** düğmesi vardır (sürüm 5.49).
 
 UTC ve yerel saat, çağrı işareti, Maidenhead locator, gün doğumu ve batımı, gece-gündüz çizgili dünya haritası. Haritada sarı nokta güneşin tam tepede olduğu yer, artı işareti sizin konumunuzdur.
 
@@ -1007,6 +1029,39 @@ Haritanın altındaki satırda hava durumu yazar (sürüm 5.32; WiFi gerekir); d
 </tr></table>
 
 - **ISS ve günün bilgisi** (sürüm 5.46): haritada ISS'in yeri ve önündeki bir turluk yer izi görünür (uydu öğeleri SATELLITES sayfalarından geldiyse); ISS ufkunuzun üstündeyken simge sarıdır. Güneş satırının altındaki şerit saatte bir değişen kısa bir bilgi gösterir; tek sayılı dakikalarda, varsa, süren ya da yaklaşan çevrimi ve yarışmayı hatırlatır (CONTESTS sayfasında indirilmiş listelerden).
+
+### <a id="weather"></a>WEATHER: hava tahmini ve uyarılar (sürüm 5.32)
+
+HOME > STATION sayfasındaki **WEATHER** düğmesi ya da saat haritasının altındaki hava satırı açar (sürüm 5.49'a kadar PROPAGATION altındaydı). Sayfa, ev konumunuz için [Open-Meteo](https://open-meteo.com) tahminini gösterir.
+
+- **Üstte:** şimdiki sıcaklık ve durum, hissedilen sıcaklık, nem, deniz seviyesine indirgenmiş basınç, rüzgâr (yönüyle) ve hamle.
+- **NEXT HOURS:** önümüzdeki 24 saat, 3 saat arayla: yerel saat, simge, sıcaklık ve yağış olasılığı (mavi).
+- **DAYS:** bugün ve sonraki üç gün: durum, en kuvvetli rüzgâr, en düşük / en yüksek sıcaklık, yağış olasılığı.
+- Rüzgâr SETTINGS > UNITS'teki hız birimiyle yazar (`km / m / km/h` takımında km/h, ötekilerde kt).
+- Tahmin bu sayfa, HOME ya da STATION CLOCK açıkken ya da yıldırım uyarısı açıkken 30 dakikada bir yenilenir (DATA SAVER işaretli ağda 90 dakikada bir); hata olursa 10 dakika sonra yeniden denenir ve son tahmin ekranda kalır. HOME ekranının alt satırında da kısa hava yazısı çıkar (ör. `12 C overcast`).
+
+**Yıldırım uyarısı:** tahminde şimdi ya da önümüzdeki bir saat içinde gök gürültülü fırtına varsa (hava kodu 95, dolu ile 96 / 99) sayfanın üstünde sarı şerit çıkar (`THUNDERSTORM IN ~36 MIN`, dolu varsa `STORM + HAIL`), saat sayfasındaki hava satırı sarı olur, HOME'un en alt satırında ve STATION sayfasında `THUNDERSTORM FORECAST - do not touch the antenna or its cables` yazar. (Sürüm 5.51.1'e kadar "disconnect antennas" yazıyordu; fırtına başladıktan sonra anten ya da kablo sökmek tehlikelidir, yıldırım kablodan gelebilir.)
+
+- **STORM** düğmesi: **OFF** (varsayılan), **SOUND** (ses + ekranı uyandırır, başlıklı sayfaların köşesinde `STORM`), **SILENT** (ses yok, köşede `STORM`). Ses düzeyi ve sessiz saatler SETTINGS > SOUND'daki gibidir.
+- Uyarı açıkken tahmin, sayfa kapalıyken de 30 dakikada bir alınır. Bir fırtına için bir kez çalar; tahminde fırtına kalmayınca yeniden kurulur. Üç saatten eski tahmin uyarı vermez.
+- Bu bir **tahmindir**, yıldırım ölçümü değildir: hava modelinin saatlik verisine dayanır, yerel bir fırtınayı geç ya da hiç göstermeyebilir. Anteni ayırma kararını yalnızca buna bırakmayın; anteni fırtına gelmeden önce ayırın, fırtına sırasında antene ve kablolarına dokunmayın.
+
+**Rüzgâr, yağış ve don uyarısı** (sürüm 5.77): **WARN** düğmesi **OFF** (varsayılan), **SOUND** ya da **SILENT**. Açıkken önümüzdeki 24 saatin tahmininde aşağıdakiler varsa bu sayfada ve HOME'un alt satırında, başlayacağı saatle yazar:
+
+| Uyarı | Ölçüt |
+|---|---|
+| WIND | rüzgâr hamlesi 60 km/h ve üstü |
+| RAIN / SNOW | bir saatte 10 mm ya da 24 saatte 30 mm ve üstü (kar için de su karşılığı mm) |
+| FROST | sıcaklık 0 °C'ye iniyor (şu an sıfırın üstündeyken) |
+
+Her tür için bir kez çalar, 12 saatten önce yinelenmez. **Resmî uyarı değildir:** ölçütler bu projenindir ve Open-Meteo tahmininden hesaplanır. Resmî uyarılar için [Meteoroloji Genel Müdürlüğü](https://www.mgm.gov.tr)'ne bakın.
+
+<table><tr>
+<td align="center"><img src="img/manual/weather.png" width="240" alt="Hava durumu"><br>WEATHER</td>
+<td align="center"><img src="img/manual/weather-storm.png" width="240" alt="Yıldırım uyarısı"><br>Yıldırım uyarısı</td>
+<td align="center"><img src="img/manual/weather-warn.png" width="240" alt="Tahminden hava uyarısı"><br>Hava uyarısı</td>
+<td align="center"><img src="img/manual/ham-clock.png" width="240" alt="İstasyon saati"><br>STATION CLOCK'ta hava satırı</td>
+</tr></table>
 
 ### BEACONS
 
@@ -1090,7 +1145,7 @@ Röle bilgisi gönüllülerin tuttuğu listelerden derlenmiştir ve sahada doğr
 
 ### PROPAGATION
 
-PROPAGATION kutusu önce kutulu bir seçim sayfası açar: **ALL VIEW** (hepsinin özeti), **HF INDICES** (güneş ve jeomanyetik göstergeler, HF bant tablosu; **IONOSONDE** düğmesi bu sayfadadır), **BEACONS**, **OPENINGS**, **VHF DX**, **AURORA** ve **MOON / EME** (sürüm 5.49: yedi kutu). RF LINKS artık yalnızca APRS > MENU > NETWORK altındadır; WEATHER ise HOME > STATION sayfasındadır. Kutuların altındaki küçük yazı o anki durumu gösterir (ör. `SFI 148  Kp 5.3`, `6 m OPEN`); yakınınızda açılış varsa OPENINGS kutusu sarı olur.
+PROPAGATION kutusu önce kutulu bir seçim sayfası açar: **ALL VIEW** (hepsinin özeti), **HF INDICES** (güneş ve jeomanyetik göstergeler, HF bant tablosu; **IONOSONDE** düğmesi bu sayfadadır), **BEACONS**, **OPENINGS**, **VHF DX**, **AURORA** ve **MOON / EME** (sürüm 5.49: yedi kutu). Önceden burada olan [RF LINKS](#rf-links) APRS > MENU > NETWORK altına, [WEATHER](#weather) HOME > STATION sayfasına taşındı. Kutuların altındaki küçük yazı o anki durumu gösterir (ör. `SFI 148  Kp 5.3`, `6 m OPEN`); yakınınızda açılış varsa OPENINGS kutusu sarı olur.
 
 <table><tr>
 <td align="center"><img src="img/manual/prop-menu.png" width="240" alt="Yayılım kutuları"><br>PROPAGATION</td>
@@ -1147,19 +1202,6 @@ PROPAGATION kutusu önce kutulu bir seçim sayfası açar: **ALL VIEW** (hepsini
 <td align="center"><img src="img/manual/ham-aurora.png" width="240" alt="Aurora"><br>AURORA</td>
 </tr></table>
 
-**RF LINKS** kutusu (sürüm 5.28) APRS paketlerinin yolundan **kimin kimi doğrudan radyoyla duyduğunu** çıkarır ve son 60 dakikanın bağlantılarını uzaktan yakına listeler: gönderen, duyan, gönderenin lokatörü, yön (duyan istasyondan), uzaklık, kaç dakika önce ve paket sayısı. Uzaklık kutusunun rengi yeşilden (yakın) sarıya, turuncuya ve kırmızıya (400 km üstü) gider. Bölgenizdeki olağan aktarıcı ağı yeşil-sarı görünür; çizgiler uzayıp turuncu-kırmızıya dönüyorsa VHF'te açılım (tropo) vardır.
-
-- Bir çağrı işaretine dokununca yalnızca o istasyon gösterilir: `hears` duyduğu, `is heard by` onu duyan istasyonlardır; yön o istasyondan verilir. **ALL** hepsine döner.
-- Aynı sayfa APRS menüsünde **NETWORK > RF LINKS** ile de açılır ([5. bölümde NETWORK](#network-aprs-agi)). APRS haritasında bir istasyona dokunduğunuzda, çağrı işareti röle listesinde kayıtlıysa (ör. `YM6KTK-3` → `YM6KTK`) sayfanın üstünde rölenin frekansı, kayması ve tonu da yazar (`RPT 145.7875 -0.6 T88.5`).
-- **ON MAP** bağlantıları APRS haritasına renkli çizgi olarak çizer ve haritayı açar. Katmanı `APRS SETTINGS > RF LINKS ON MAP` ile kapatırsınız.
-- Sayfa açıkken APRS-IS'e bağlanılır. Görülen alan APRS haritasının çevresidir; haritayı uzaklaştırırsanız daha geniş alan izlenir. Bir istasyonun bağlantısı ancak konum paketi duyulduktan sonra çizilebilir.
-- Sınırlar: adını yola yazmayan aktarıcıların (WIDE1 gibi) atlamaları bilinemez, bunlar atlanır. HF APRS geçitleri uzun bağlantı gibi görünebilir.
-
-<table><tr>
-<td align="center"><img src="img/manual/rf-links.png" width="240" alt="RF bağlantıları"><br>RF LINKS</td>
-<td align="center"><img src="img/manual/rf-links-map.png" width="240" alt="Haritada RF bağlantıları"><br>ON MAP</td>
-</tr></table>
-
 **VHF DX** kutusu (sürüm 5.21) 6 m ve 2 m'de olağan dışı yayılımı (Sporadik-E, tropo) üç ayrı işaretten izler:
 
 - **Bant kutuları (canlı sinyaller):** [PSK Reporter](https://pskreporter.info)'a bildirilen FT8/FT4 ve benzeri duyumlardan, bulunduğunuz lokatör karesi ile 8 komşusundan gönderilen ya da oralarda duyulanlar. Son 15 dakikada uzak duyum (6 m'de 500 km, 2 m'de 300 km üstü) yoksa **QUIET**, varsa **ACTIVE**, en az dört duyum ve üç ayrı uzak istasyon varsa **OPEN**. Altında en uzun yol ve olası türü yazar (`tropo?`, `Es?`); bu yalnızca uzaklığa göre bir tahmindir. Meteor saçılması (MSK144) ve 2 m'de 3000 km'den uzun yollar (aydan yansıma) sayılmaz.
@@ -1172,37 +1214,6 @@ PROPAGATION kutusu önce kutulu bir seçim sayfası açar: **ALL VIEW** (hepsini
 <table><tr>
 <td align="center"><img src="img/manual/ham-vhfdx.png" width="240" alt="VHF DX"><br>VHF DX: 6 m açık</td>
 <td align="center"><img src="img/manual/ham-vhfdx-duct.png" width="240" alt="Tropo"><br>Tropo göstergesi yüksek</td>
-</tr></table>
-
-**WEATHER** (sürüm 5.32; 5.49'dan beri HOME > STATION > WEATHER) ev konumunuz için [Open-Meteo](https://open-meteo.com) tahminini gösterir.
-
-- **Üstte:** şimdiki sıcaklık ve durum, hissedilen sıcaklık, nem, deniz seviyesine indirgenmiş basınç, rüzgâr (yönüyle) ve hamle.
-- **NEXT HOURS:** önümüzdeki 24 saat, 3 saat arayla: yerel saat, simge, sıcaklık ve yağış olasılığı (mavi).
-- **DAYS:** bugün ve sonraki üç gün: durum, en kuvvetli rüzgâr, en düşük / en yüksek sıcaklık, yağış olasılığı.
-- Rüzgâr SETTINGS > UNITS'teki hız birimiyle yazar (`km / m / km/h` takımında km/h, ötekilerde kt).
-- Tahmin bu sayfa, HOME ya da STATION CLOCK açıkken ya da yıldırım uyarısı açıkken 30 dakikada bir yenilenir (DATA SAVER işaretli ağda 90 dakikada bir); hata olursa 10 dakika sonra yeniden denenir ve son tahmin ekranda kalır. HOME ekranının alt satırında da kısa hava yazısı çıkar (ör. `12 C overcast`).
-
-**Yıldırım uyarısı:** tahminde şimdi ya da önümüzdeki bir saat içinde gök gürültülü fırtına varsa (hava kodu 95, dolu ile 96 / 99) sayfanın üstünde sarı şerit çıkar (`THUNDERSTORM IN ~36 MIN`, dolu varsa `STORM + HAIL`), WEATHER kutusu sarı olur, HOME'un en alt satırında ve STATION sayfasında `THUNDERSTORM FORECAST - do not touch the antenna or its cables` yazar. (Sürüm 5.51.1'e kadar "disconnect antennas" yazıyordu; fırtına başladıktan sonra anten ya da kablo sökmek tehlikelidir, yıldırım kablodan gelebilir.)
-
-- **STORM** düğmesi: **OFF** (varsayılan), **SOUND** (ses + ekranı uyandırır, başlıklı sayfaların köşesinde `STORM`), **SILENT** (ses yok, köşede `STORM`). Ses düzeyi ve sessiz saatler SETTINGS > SOUND'daki gibidir.
-- Uyarı açıkken tahmin, sayfa kapalıyken de 30 dakikada bir alınır. Bir fırtına için bir kez çalar; tahminde fırtına kalmayınca yeniden kurulur. Üç saatten eski tahmin uyarı vermez.
-- Bu bir **tahmindir**, yıldırım ölçümü değildir: hava modelinin saatlik verisine dayanır, yerel bir fırtınayı geç ya da hiç göstermeyebilir. Anteni ayırma kararını yalnızca buna bırakmayın; anteni fırtına gelmeden önce ayırın, fırtına sırasında antene ve kablolarına dokunmayın.
-
-**Rüzgâr, yağış ve don uyarısı** (sürüm 5.77): **WARN** düğmesi **OFF** (varsayılan), **SOUND** ya da **SILENT**. Açıkken önümüzdeki 24 saatin tahmininde aşağıdakiler varsa bu sayfada ve HOME'un alt satırında, başlayacağı saatle yazar:
-
-| Uyarı | Ölçüt |
-|---|---|
-| WIND | rüzgâr hamlesi 60 km/h ve üstü |
-| RAIN / SNOW | bir saatte 10 mm ya da 24 saatte 30 mm ve üstü (kar için de su karşılığı mm) |
-| FROST | sıcaklık 0 °C'ye iniyor (şu an sıfırın üstündeyken) |
-
-Her tür için bir kez çalar, 12 saatten önce yinelenmez. **Resmî uyarı değildir:** ölçütler bu projenindir ve Open-Meteo tahmininden hesaplanır. Resmî uyarılar için [Meteoroloji Genel Müdürlüğü](https://www.mgm.gov.tr)'ne bakın.
-
-<table><tr>
-<td align="center"><img src="img/manual/weather.png" width="240" alt="Hava durumu"><br>WEATHER</td>
-<td align="center"><img src="img/manual/weather-storm.png" width="240" alt="Yıldırım uyarısı"><br>Yıldırım uyarısı</td>
-<td align="center"><img src="img/manual/weather-warn.png" width="240" alt="Tahminden hava uyarısı"><br>Hava uyarısı</td>
-<td align="center"><img src="img/manual/ham-clock.png" width="240" alt="İstasyon saati"><br>STATION CLOCK'ta hava satırı</td>
 </tr></table>
 
 **IONOSONDE** (sürüm 5.34; 5.49'dan beri HF INDICES sayfasındaki düğme) yakınınızdaki iyonosondaların ölçtüğü değerlerden yakın mesafe (NVIS) için en uygun bandı ve HF bantlarının kaba durumunu gösterir.

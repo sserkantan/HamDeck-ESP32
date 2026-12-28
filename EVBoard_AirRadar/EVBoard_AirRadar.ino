@@ -136,7 +136,7 @@
 #include "src/konsol.h"                   // 5.74: seri satırların kopyası (siteye günlük); bundan sonra Serial = konsol, en sonda durmalı
 
 
-#define FW_VERSION "5.78.0"
+#define FW_VERSION "5.79.0"
 
 // ============================================================================
 // [1] KULLANICI AYARLARI
@@ -461,6 +461,7 @@ enum { TI_WIFI = 0, TI_PIN, TI_CALL, TI_UNITS, TI_TZ, TI_SCREEN, TI_THEME, TI_SO
        TI_HOME, TI_GEAR, TI_MAIL, TI_WAVE, TI_LIST, TI_CLOUD, TI_SUN, TI_OPEN, TI_VHF, TI_AURORA, TI_ALL, TI_MOON, TI_LINK, TI_BALLOON };
 static volatile bool kwJob = false, kwListJob = false;   // KiwiSDR bağlantısı ve alıcı listesi (85_kiwisdr.ino)
 const int KW_OWN = 4;                                    // kendi eklediğin KiwiSDR alıcıları (80_web.ino da kullanır)
+static volatile bool rainJob = false;                   // radarda yağış (46_radar_yagis.ino)
 static volatile bool altJob = false;                    // konum yüksekliği (48_konum.ino)
 static volatile bool vhfJob = false, vhfWxJob = false;   // VHF DX modülü (70_vhfdx.ino)
 static volatile bool siteJob = false;                   // site verisi (81_site.ino)
@@ -1232,6 +1233,7 @@ const int MAX_PLANES = 120;     // Kalabalık bölgede en yakın 120 uçak tutul
 // Dahili RAM dar (tuval, WiFi ve TLS orada); büyük diziler PSRAM'de durur ve
 // setup'ta allocPlaneBuffers() ile ayrılır.
 AircraftPoint* planes = nullptr;
+static AircraftPoint selPlane;            // seçili uçağın son bilinen verisi
 int  planeCount = 0;
 bool apiOk  = false;
 
@@ -1313,6 +1315,10 @@ static void fmtSpeed(char* buf, size_t n, float kt) {
 enum { LABELS_SHORT = 0, LABELS_LONG, LABELS_ALWAYS };
 uint8_t labelMode    = LABELS_LONG;
 bool    showTrails   = true;              // uçakların arkasında iz noktaları
+enum { RMAP_OFF = 0, RMAP_LINES, RMAP_ALL };
+uint8_t radarMap     = RMAP_ALL;          // 5.79: radarın altındaki harita (45_radar_harita.ino)
+bool    radarRain    = false;             // 5.79: uydudan yağış katmanı (46_radar_yagis.ino)
+static uint8_t radarRainGen = 0;          // katman değişti: arka plan yeniden çizilsin
 bool    smoothMotion = true;              // güncellemeler arasında konumu hız ve rotadan tahmin et
 
 // ---------- İzler: önceki güncellemelerde bildirilen konumlar ----------
@@ -2496,7 +2502,7 @@ static bool fetchAircraft(int& outCount, int& errorOut, int& maskOut) {
   return maskOut != 0;
 }
 
-// ---------- Güzergâh sorgusu (adsbdb.com) ----------
+// ---------- Güzergâh sorgusu (VRS listesi, sonra adsbdb.com) ----------
 // Nereden nereye uçtuğu ADS-B verisinde yoktur; çağrı adından, gönüllülerin
 // derlediği bir veritabanına sorulur. Yalnızca bir uçağın ayrıntı sayfası
 // açıldığında, o uçak için tek bir istek gider. Kayıt her zaman doğru olmayabilir.
@@ -2507,6 +2513,9 @@ static int  routeState = ROUTE_NONE;
 static char routeAirline[28] = "";
 static char routeFrom[5] = "", routeTo[5] = "";             // havalimanı kodları
 static char routeFromCity[14] = "", routeToCity[14] = "";
+static char routeStops[36] = "";           // 5.79: aktarmalı uçuşta bütün meydanlar ("ORD > ANC > TPE"), yoksa ""
+static float routeAcLat = 0, routeAcLon = 0, routeAcTrack = -1, routeAcSpeed = 0;   // sorulan uçağın o anki durumu
+static bool  routeAcGround = false, routeAcKnown = false;    // yerde mi; tipi canlı veride var mı
 static float routeFromLat = 0, routeFromLon = 0, routeToLat = 0, routeToLon = 0;
 // Aynı sorgu uçağın kendisini de döndürür; canlı veride tip yoksa bunlar kullanılır
 static char routeAcType[6] = "", routeAcDesc[36] = "", routeOwner[26] = "";
@@ -2529,7 +2538,7 @@ static void routeCity(char* dst, size_t dstSize, const char* municipality, const
   snprintf(dst, dstSize, "%.*s", (int)dstSize - 1, city);
 }
 
-// adsbdb'ye tek bir GET isteği yapar. 200 ise cevabı doc'a ayrıştırır.
+// Güzergâh servisine tek bir GET isteği yapar. 200 ise cevabı doc'a ayrıştırır.
 // Dönen değer HTTP kodu (ya da eksi değerli bağlantı hatası).
 static int routeHttpGet(const char* url, JsonDocument& doc) {
   WiFiClientSecure client;
@@ -2547,19 +2556,80 @@ static int routeHttpGet(const char* url, JsonDocument& doc) {
   return code;
 }
 
+// 5.79: çağrı adını VRS "standing data" listesine sorar (adsb.lol'un sunduğu durağan dosyalar, CC0). Aktarmalı uçuşta
+// uçağın konumu ve yönüyle bağdaşan bacak seçilir. 1: bulundu, 0: kayıt yok ya da uçakla bağdaşmıyor, -1: servise ulaşılamadı
+static int routeVrs(const char* cs, float lat, float lon, float track, float speed, bool ground, char* from, char* to,
+                    char* fromCity, char* toCity, char* stops, size_t stopsSize, float* pos) {
+  if (strlen(cs) < 3) return 0;
+  for (const char* c = cs; *c; c++) if (!isalnum((unsigned char)*c)) return 0;      // adrese girecek
+  char url[80];
+  snprintf(url, sizeof(url), "https://vrs-standing-data.adsb.lol/routes/%.2s/%s.json", cs, cs);
+#if ARDUINOJSON_VERSION_MAJOR >= 7
+  JsonDocument doc(&psramAllocator);
+#else
+  DynamicJsonDocument doc(8192);
+#endif
+  const int code = routeHttpGet(url, doc);
+  Serial.printf("VRS guzergah %s: HTTP %d\n", cs, code);
+  if (code == 404) return 0;
+  if (code != HTTP_CODE_OK) return -1;
+  JsonArray ap = doc["_airports"];
+  const int n = (int)ap.size();
+  bool found = false;
+  float best = 999;                                     // seçilen bacakta gidiş yönü ile varış yönünün farkı
+  for (int i = 0; i + 1 < n; i++) {
+    JsonObject a = ap[i], b = ap[i + 1];
+    if (!a["lat"].is<float>() || !a["lon"].is<float>() || !b["lat"].is<float>() || !b["lon"].is<float>()) continue;
+    const float p[4] = {a["lat"], a["lon"], b["lat"], b["lon"]};
+    if (!routePlausible(lat, lon, track, speed, ground, p[0], p[1], p[2], p[3])) continue;
+    float diff = track >= 0 ? fabsf(bearingDeg(lat, lon, p[2], p[3]) - track) : 0;
+    if (diff > 180) diff = 360 - diff;
+    if (diff >= best) continue;                         // (aktarma meydanının yakınında iki bacak da uyabilir)
+    const char* ca = a["iata"] | "";
+    const char* cb = b["iata"] | "";
+    asciiFold(from, 5, ca[0] ? ca : (a["icao"] | ""));
+    asciiFold(to, 5, cb[0] ? cb : (b["icao"] | ""));
+    if (!from[0] || !to[0]) return 0;
+    best = diff;
+    found = true;
+    routeCity(fromCity, 14, a["location"] | "", a["name"] | "");
+    routeCity(toCity, 14, b["location"] | "", b["name"] | "");
+    memcpy(pos, p, sizeof(p));
+  }
+  if (!found) return 0;
+  if (n > 2 && n <= 5) {
+    for (int k = 0; k < n; k++) {
+      char kod[5];
+      const char* c = ap[k]["iata"] | "";
+      asciiFold(kod, sizeof(kod), c[0] ? c : (ap[k]["icao"] | ""));
+      appendf(stops, stopsSize, "%s%s", k ? " > " : "", kod);
+    }
+  }
+  return 1;
+}
+
 static void routeLookup() {
   char hex[8], cs[9];
   xSemaphoreTake(dataMutex, portMAX_DELAY);
   snprintf(hex, sizeof(hex), "%s", routeHex);
   snprintf(cs, sizeof(cs), "%s", routeCallsign);
+  const float acLat = routeAcLat, acLon = routeAcLon, acTrack = routeAcTrack, acSpeed = routeAcSpeed;
+  const bool  acGround = routeAcGround, acKnown = routeAcKnown;
   xSemaphoreGive(dataMutex);
 
   int   state = ROUTE_ERROR;
   char  airline[28] = "", from[5] = "", to[5] = "", fromCity[14] = "", toCity[14] = "";
-  char  acType[6] = "", acDesc[36] = "", owner[26] = "";
+  char  acType[6] = "", acDesc[36] = "", owner[26] = "", stops[36] = "";
   float fromLat = 0, fromLon = 0, toLat = 0, toLon = 0;
 
-  if (WiFi.status() == WL_CONNECTED) {
+  int vrs = 0;
+  if (WiFi.status() == WL_CONNECTED && cs[0]) {
+    float pos[4] = {0, 0, 0, 0};
+    vrs = routeVrs(cs, acLat, acLon, acTrack, acSpeed, acGround, from, to, fromCity, toCity, stops, sizeof(stops), pos);
+    if (vrs == 1) { state = ROUTE_OK; fromLat = pos[0]; fromLon = pos[1]; toLat = pos[2]; toLon = pos[3]; }
+  }
+  // Güzergâh bulunduysa adsbdb'ye yalnızca canlı veride tipi olmayan uçak için sorulur
+  if (WiFi.status() == WL_CONNECTED && (vrs != 1 || !acKnown)) {
 #if ARDUINOJSON_VERSION_MAJOR >= 7
     JsonDocument doc(&psramAllocator);
 #else
@@ -2571,14 +2641,14 @@ static void routeLookup() {
     else       snprintf(url, sizeof(url), "https://api.adsbdb.com/v0/aircraft/%s", hex);
     int code = routeHttpGet(url, doc);
     Serial.printf("adsbdb %s %s: HTTP %d\n", hex, cs, code);
-    if (code != HTTP_CODE_OK && cs[0]) {
+    if (code != HTTP_CODE_OK && cs[0] && vrs != 1) {
       snprintf(url, sizeof(url), "https://api.adsbdb.com/v0/callsign/%s", cs);
       code = routeHttpGet(url, doc);
       Serial.printf("adsbdb %s: HTTP %d\n", cs, code);
     }
 
     if (code == HTTP_CODE_OK) {
-      state = ROUTE_UNKNOWN;
+      if (vrs != 1) state = vrs < 0 ? ROUTE_ERROR : ROUTE_UNKNOWN;   // (VRS'ye ulaşılamadıysa "kayıt yok" denemez)
       JsonObject acft = doc["response"]["aircraft"];
       if (!acft.isNull()) {
         char maker[20], model[20];
@@ -2589,7 +2659,7 @@ static void routeLookup() {
         asciiFold(owner, sizeof(owner), acft["registered_owner"] | "");
       }
       JsonObject fr = doc["response"]["flightroute"];
-      if (!fr.isNull()) {
+      if (vrs != 1 && !fr.isNull()) {
         // IATA kodu (IST) yoksa ICAO kodu (LTFM)
         const char* a = fr["origin"]["iata_code"] | "";
         asciiFold(from, sizeof(from), a[0] ? a : (fr["origin"]["icao_code"] | ""));
@@ -2604,7 +2674,7 @@ static void routeLookup() {
         toLon   = fr["destination"]["longitude"] | 0.0f;
         if (from[0] && to[0]) state = ROUTE_OK;
       }
-    } else if (code == 404) {
+    } else if (code == 404 && vrs == 0) {
       state = ROUTE_UNKNOWN;                            // veritabanında yok
     }
   }
@@ -2613,6 +2683,7 @@ static void routeLookup() {
   if (strcmp(hex, routeHex) == 0 && strcmp(cs, routeCallsign) == 0) {   // bu arada başka uçak seçilmediyse
     routeState = state;
     snprintf(routeAirline,  sizeof(routeAirline),  "%s", airline);
+    snprintf(routeStops,    sizeof(routeStops),    "%s", stops);
     snprintf(routeFrom,     sizeof(routeFrom),     "%s", from);
     snprintf(routeTo,       sizeof(routeTo),       "%s", to);
     snprintf(routeFromCity, sizeof(routeFromCity), "%s", fromCity);
@@ -4699,6 +4770,10 @@ static void fetchTask(void*) {
       vhfJob = false;
       vhfConnect();
     }
+    if (rainJob && !rptReady && !tileInUse) {
+      TileBufLock tbGuard;
+      if (tbGuard.locked) { rainJob = false; rnRun(); }
+    }
     if (altJob && !rptReady && !tileInUse) {
       altJob = false;
       TileBufLock tbGuard;
@@ -4846,6 +4921,9 @@ static void requestRoute(const char* hex, const char* callsign) {
     snprintf(routeHex, sizeof(routeHex), "%s", hex);
     snprintf(routeCallsign, sizeof(routeCallsign), "%s", callsign);
     routeState = ROUTE_LOADING;
+    routeAcLat = selPlane.lat; routeAcLon = selPlane.lon; routeAcTrack = selPlane.trackDeg; routeAcSpeed = selPlane.speedKt;
+    routeAcGround = selPlane.onGround; routeAcKnown = selPlane.desc[0] != '\0';
+    routeStops[0] = '\0';
     routeAirline[0] = routeAcType[0] = routeAcDesc[0] = routeOwner[0] = '\0';
   }
   xSemaphoreGive(dataMutex);
@@ -5153,13 +5231,14 @@ enum {
   C_DIM,
   C_GREEN,
   C_BRIGHT,
-  C_TRAIL,                // C_TRAIL .. C_TRAIL+6: tarama izi, koyudan açığa
+  C_TRAIL,                // C_TRAIL .. C_TRAIL+5: tarama izi, koyudan açığa
+  C_COAST = 11,           // 5.79: haritada kıyı ve göl
   C_WHITE = 12,
   C_YELLOW,
   C_BLUE,
   C_RED
 };
-const int TRAIL_SHADES = 7;
+const int TRAIL_SHADES = 6;
 
 static uint16_t pal565[16];     // palet renklerinin ekran belleğindeki (RGB565) karşılığı
 
@@ -5204,6 +5283,8 @@ static int      radarBgKeyRange = -1;
 static uint8_t  radarBgKeyUnit = 0;
 static float    radarBgKeyX = 0, radarBgKeyY = 0;
 static uint32_t radarBgKeyPal = 0;
+static float    radarBgKeyLat = 0, radarBgKeyLon = 0;   // 5.79: harita konuma bağlı
+static uint8_t  radarBgKeyMap = 0xFF, radarBgKeyRain = 0;
 
 static void radarBgFree() {
   radarBg.deleteSprite();
@@ -5235,10 +5316,19 @@ static bool radarBgAlloc() {                            // ana tuval ayrıldıkt
   return true;
 }
 
+// İç bellekte n baytlık boş blok var mı: gerçekten istenir ve hemen geri verilir. heap_caps_get_largest_free_block()
+// belleği kilitleyip bütün blokları tek tek gezer; o sürede öteki çekirdek kesmeleri kapalı bekler ve ekran kayabilir
+// (esp32_flight_radar'ın ölçümü: 4,6 ms'ye kadar). O işlev yalnızca seyrek tanı satırlarında ve bellek sayfalarında kalır.
+static bool memHasBlock(size_t n) {
+  void* volatile p = heap_caps_malloc(n, MALLOC_CAP_INTERNAL);      // (volatile: derleyici iste / ver çiftini silmesin)
+  if (p == nullptr) return false;
+  heap_caps_free(p);
+  return true;
+}
+
 static bool radarCanvasEnsure() {
   if (radarCanvas.getBuffer() != nullptr) return true;
-  const size_t block = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL);
-  bool psram = block < RADAR_CANVAS_BYTES + RADAR_CANVAS_RESERVE;
+  bool psram = !memHasBlock(RADAR_CANVAS_BYTES + RADAR_CANVAS_RESERVE);
   radarCanvas.setPsram(psram);
   if (!radarCanvas.createSprite(480, 480)) {
     psram = !psram;                                     // öteki bellekte dene
@@ -5252,8 +5342,8 @@ static bool radarCanvasEnsure() {
   radarCanvasAllocs++;
   setupPalette();
   radarBgAlloc();                                       // 5.60.5 (ayrılamazsa arka plan her karede çizilir)
-  Serial.printf("Radar tuvali ayrildi (%s); ic bos %u, en buyuk blok %u\n", psram ? "PSRAM: ic bellekte yer azdi" : "ic bellek",
-                (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
+  Serial.printf("Radar tuvali ayrildi (%s); ic bos %u\n", psram ? "PSRAM: ic bellekte yer azdi" : "ic bellek",
+                (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
   return true;
 }
 
@@ -5273,8 +5363,9 @@ static void setupPalette() {                            // (tema değişince yen
   setPaletteEntry(C_GREEN,  0,   180, 25);
   setPaletteEntry(C_BRIGHT, 0,   255, 35);
   for (int i = 0; i < TRAIL_SHADES; i++) {
-    setPaletteEntry(C_TRAIL + i, 0, 18 + i * 18, 0);
+    setPaletteEntry(C_TRAIL + i, 0, 18 + i * 22, 0);
   }
+  setPaletteEntry(C_COAST,  0,   130, 170);
   setPaletteEntry(C_WHITE,  255, 255, 255);
   setPaletteEntry(C_YELLOW, 255, 220, 0);
   setPaletteEntry(C_BLUE,   0,   180, 255);
@@ -5746,6 +5837,8 @@ static void drawSweepIndicator() {                      // sağ alt: tarama aç�
 
 // Halka / yazı katmanı (taramanın ÜSTÜNDE kalan arka plan; eski sırayla aynı)
 static void drawRadarOverlay(LGFX_Sprite& cv) {
+  rnDraw(cv);                                           // 5.79: yağış, en altta (46_radar_yagis.ino)
+  rhDraw(cv);                                           // 5.79: harita, halkaların altında (45_radar_harita.ino)
   drawRings(cv);
   drawCrossLines(cv);
   drawDistanceLabels(cv);
@@ -5754,7 +5847,7 @@ static void drawRadarOverlay(LGFX_Sprite& cv) {
 
 static bool radarBgKeyChanged() {
   return radarBgKeyRange != rangeInUnit() || radarBgKeyUnit != unitDist || radarBgKeyX != X_CORR || radarBgKeyY != Y_CORR
-         || radarBgKeyPal != radarPalGen;
+         || radarBgKeyPal != radarPalGen || radarBgKeyMap != radarMap || radarBgKeyRain != radarRainGen || radarBgKeyLat != (float)homeLat || radarBgKeyLon != (float)homeLon;
 }
 
 // 5.60.5: arka planı ve maskesini kurar. Maske: halka / yazı katmanı bir kez 0 ile, bir kez 1 ile doldurulmuş tuvale
@@ -5775,6 +5868,7 @@ static void radarBgBuild() {
   drawGrid(radarBg);
   drawRadarOverlay(radarBg);
   radarBgKeyRange = rangeInUnit(); radarBgKeyUnit = unitDist; radarBgKeyX = X_CORR; radarBgKeyY = Y_CORR; radarBgKeyPal = radarPalGen;
+  radarBgKeyRain = radarRainGen; radarBgKeyMap = radarMap; radarBgKeyLat = (float)homeLat; radarBgKeyLon = (float)homeLon;
   radarBgValid = true;
   radarBgBuilds++;
 }
@@ -5822,10 +5916,7 @@ static void drawRadarFrame() {
     radarCanvas.fillSprite(C_BLACK);
     drawGrid(radarCanvas);
     drawSweep();
-    drawRings(radarCanvas);
-    drawCrossLines(radarCanvas);
-    drawDistanceLabels(radarCanvas);
-    drawAngleScale(radarCanvas);
+    drawRadarOverlay(radarCanvas);
   }
   drawAircraftTrails();
   drawTargets();
@@ -6571,6 +6662,8 @@ static void loadSettings() {
   displayRotation = prefs.getUChar("rot", 0) & 3;
   labelMode       = prefs.getUChar("labels", LABELS_LONG);
   showTrails      = prefs.getUChar("trails", 1) != 0;
+  radarMap        = prefs.getUChar("rmap", RMAP_ALL) % 3;
+  radarRain       = prefs.getUChar("rrain", 0) != 0;
   smoothMotion    = prefs.getUChar("smooth", 1) != 0;
   dmrTurkey       = prefs.getUChar("dtr", 1) != 0;
   dmrVolIdx       = prefs.getUChar("dvol", 3) % 6;
@@ -6677,6 +6770,8 @@ static void saveSettingsNow() {
   putU8Diff("rot", (uint8_t)displayRotation);
   putU8Diff("labels", labelMode);
   putU8Diff("trails", showTrails ? 1 : 0);
+  putU8Diff("rmap", radarMap);
+  putU8Diff("rrain", radarRain ? 1 : 0);
   putU8Diff("smooth", smoothMotion ? 1 : 0);
   putU8Diff("dtr", dmrTurkey ? 1 : 0);
   putU8Diff("dvol", dmrVolIdx);
@@ -6805,7 +6900,7 @@ const int STN_WX_X = 16, STN_GPS_X = 340, STN_BTN_W = 124;      // STATION (saat
 // Ayarlar sayfası hangi moddaysa onun ayarlarını gösterir (7 satırdan fazlaysa sayfalanır)
 const int SET_ROWS = 7;                   // bir ayar sayfasına sığan satır sayısı
 static int settingsPage = 0;              // çok sayfalı ayar listeleri için etkin sayfa (0..)
-enum { SET_RANGE = 0, SET_LABELS, SET_TRAILS, SET_MOTION, SET_FILTER, SET_LOCAL_URL, RSET_ROWS };         // uçak radarı
+enum { SET_RANGE = 0, SET_LABELS, SET_TRAILS, SET_MAP, SET_MOTION, SET_FILTER, SET_LOCAL_URL, SET_RAIN, RSET_ROWS };         // uçak radarı
 enum { ASET_BEACON = 0, ASET_BRIGHT, ASET_LABELS, ASET_KEEP, ASET_BG, ASET_SERVER, ASET_PORT, ASET_CLEARMSG, ASET_MAPCACHE, ASET_LINKS, ASET_SITE, ASET_ROWS };
 static uint32_t aprsConfirmMs[2] = {0, 0};              // CLEAR satırlarına ilk dokunuşun anı (ikinci dokunuş onaylar)
 static int messageCountNow();                           // (mesaj sayısı; APRS bölümünde tanımlı)                                 // APRS
@@ -6939,6 +7034,8 @@ static void drawSettingRow(int row) {
     case SET_RANGE:     snprintf(v, sizeof(v), "%d %s", rangeInUnit(), unitDist ? "NM" : "km"); drawValueRow(slot, tr("RANGE"), v);    break;
     case SET_LABELS:    drawValueRow(slot, tr("LABELS"), labelMode == LABELS_SHORT ? tr("SHORT") : labelMode == LABELS_LONG ? tr("LONG") : tr("ALWAYS")); break;
     case SET_TRAILS:    drawValueRow(slot, tr("TRAILS"), showTrails ? tr("ON") : tr("OFF"));            break;
+    case SET_RAIN:      drawValueRow(slot, tr("RAIN (SATELLITE)"), radarRain ? tr("ON") : tr("OFF"));  break;
+    case SET_MAP:       drawValueRow(slot, tr("MAP"), radarMap == RMAP_ALL ? tr("MAP + AIRPORTS") : radarMap == RMAP_LINES ? tr("ON") : tr("OFF")); break;
     case SET_MOTION:    drawValueRow(slot, tr("MOTION"), smoothMotion ? tr("SMOOTH") : tr("STEPS"));    break;
     case SET_FILTER:    drawValueRow(slot, tr("FILTER"), tr(RFILT_LABEL[radarFilter]));             break;
     default: {
@@ -7066,7 +7163,6 @@ const int DET_ROW_Y0 = 136, DET_ROW_H = 27, DET_ROWS = 9, DET_VALUE_X = 168;
 const int DET_BTN_Y = 398, DET_BTN_H = 62;
 const int DET_BACK_X = 20, DET_BACK_W = 210, DET_TRACK_X = 250, DET_TRACK_W = 210;
 
-static AircraftPoint selPlane;            // seçili uçağın son bilinen verisi
 static bool selLost = false;              // son güncellemede artık yoktu
 static bool detailFromRadar = false;      // BACK nereye dönecek
 
@@ -7111,13 +7207,14 @@ static void drawDetailHeader() {
   // Sorgu sonucu arka plan göreviyle paylaşılıyor: kilit altında kopyala
   int   rState = ROUTE_NONE;
   char  airline[28] = "", from[5] = "", to[5] = "", fromCity[14] = "", toCity[14] = "";
-  char  acType[6] = "", acDesc[36] = "", owner[26] = "";
+  char  acType[6] = "", acDesc[36] = "", owner[26] = "", stops[36] = "";
   float fromLat = 0, fromLon = 0, toLat = 0, toLon = 0;
   xSemaphoreTake(dataMutex, portMAX_DELAY);
   if (strcmp(routeHex, p.hex) == 0 && strcmp(routeCallsign, p.callsign) == 0) {
     rState = routeState;
     snprintf(airline,  sizeof(airline),  "%s", routeAirline);
     snprintf(from,     sizeof(from),     "%s", routeFrom);
+    snprintf(stops,    sizeof(stops),    "%s", routeStops);
     snprintf(to,       sizeof(to),       "%s", routeTo);
     snprintf(fromCity, sizeof(fromCity), "%s", routeFromCity);
     snprintf(toCity,   sizeof(toCity),   "%s", routeToCity);
@@ -7181,7 +7278,8 @@ static void drawDetailHeader() {
   lcd.setTextColor(greenDim, TFT_BLACK);
   if (rState == ROUTE_OK) {
     if (routePlausible(p.lat, p.lon, p.trackDeg, p.speedKt, p.onGround, fromLat, fromLon, toLat, toLon)) {
-      snprintf(buf, sizeof(buf), "%.4s %.13s > %.4s %.13s", from, fromCity, to, toCity);
+      if (stops[0]) snprintf(buf, sizeof(buf), "%s", stops);              // aktarmalı: bütün meydanlar
+      else          snprintf(buf, sizeof(buf), "%.4s %.13s > %.4s %.13s", from, fromCity, to, toCity);
       lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
       lcd.drawString(buf, 240, 108);
     } else {
@@ -7384,20 +7482,21 @@ static void memWatchService(uint32_t now) {
     Serial.printf("Dongu: %lu tur/s, en uzun tur %lu ms\n", (unsigned long)((uint64_t)loopTurns * 1000u / span), (unsigned long)loopMaxMs);
     loopT0 = now; loopTurns = 0; loopMaxMs = 0;
   }
-  const size_t freeInt = heap_caps_get_free_size(MALLOC_CAP_INTERNAL), block = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL);
+  const size_t freeInt = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
   if (!told && now > 60000) {                           // açılıştan bir dakika sonra tek satır: sürümler arasında karşılaştırmak için
     told = true;
-    Serial.printf("Bellek: ic bos %u, en buyuk blok %u, en dusuk %u, PSRAM bos %u\n", (unsigned)freeInt, (unsigned)block,
-                  (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
+    Serial.printf("Bellek: ic bos %u, en buyuk blok %u, en dusuk %u, PSRAM bos %u\n", (unsigned)freeInt,
+                  (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
     memStackLine();                                     // 5.52: yığınları kırpmadan önce ölçmek için
     Serial.printf("Bellek: radar tuvali %s (bugune dek %lu kez ayrildi)\n", radarCanvas.getBuffer() == nullptr ? "bellekte degil" : radarCanvasInPsram ? "PSRAM'de" : "ic bellekte", (unsigned long)radarCanvasAllocs);
   }
-  const bool low = memLow ? (freeInt < MEM_LOW_FREE + MEM_LOW_CLEAR || block < MEM_LOW_BLOCK + MEM_LOW_CLEAR / 2)      // (histerezis)
-                          : (freeInt < MEM_LOW_FREE || block < MEM_LOW_BLOCK);
+  const bool low = memLow ? (freeInt < MEM_LOW_FREE + MEM_LOW_CLEAR || !memHasBlock(MEM_LOW_BLOCK + MEM_LOW_CLEAR / 2))      // (histerezis)
+                          : (freeInt < MEM_LOW_FREE || !memHasBlock(MEM_LOW_BLOCK));
   if (low && (!memLow || now - memLowLogMs > 600000UL)) {
     memLowLogMs = now;
     if (!memLow) memLowCount++;
-    Serial.printf("Bellek: IC BELLEK AZ (bos %u, en buyuk blok %u): baglantilar kurulamayabilir\n", (unsigned)freeInt, (unsigned)block);
+    Serial.printf("Bellek: IC BELLEK AZ (bos %u, en buyuk blok %u): baglantilar kurulamayabilir\n", (unsigned)freeInt,
+                  (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
   }
   if (!low && memLow) Serial.printf("Bellek: ic bellek yeniden yeterli (bos %u)\n", (unsigned)freeInt);
   memLow = low;
@@ -7409,8 +7508,9 @@ static void bgMemService(uint32_t now) {
   if (appMode != MODE_DMR) { bgLowMem = false; return; }
   if (bgLowMem || (!bgAprs && !bgMesh) || now - lastMs < 2000) return;
   lastMs = now;
-  const size_t freeInt = heap_caps_get_free_size(MALLOC_CAP_INTERNAL), block = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL);
-  if (freeInt < 28000 || block < 16000) {
+  const size_t freeInt = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
+  if (freeInt < 28000 || !memHasBlock(16000)) {
+    const size_t block = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL);
     bgLowMem = true;
     Serial.printf("Arka plan: ic bellek az (bos %u, en buyuk blok %u), DMR modunda APRS/MESH bekletiliyor\n", (unsigned)freeInt, (unsigned)block);
   }
@@ -19927,6 +20027,8 @@ static void settingTap(int row) {
     case SET_RANGE:     applyRange((rangeIdx + 1) % RANGE_STEPS, unitDist);  break;
     case SET_LABELS:    labelMode = (uint8_t)((labelMode + 1) % 3);          break;
     case SET_TRAILS:    showTrails = !showTrails;                            break;
+    case SET_RAIN:      radarRain = !radarRain; radarRainGen++;              break;
+    case SET_MAP:       radarMap = (uint8_t)((radarMap + 2) % 3);            break;   // MAP + AIRPORTS > ON > OFF
     case SET_MOTION:    smoothMotion = !smoothMotion;                        break;
     case SET_FILTER:    radarFilter = (uint8_t)((radarFilter + 1) % RFILT_COUNT); needFullPush = true; drawSettingRow(row); return;
     default:            openKeyboard(KB_ADSB_URL, "LOCAL ADS-B URL", "e.g. http://192.168.1.50/data/aircraft.json", adsbLocalUrl, 95, 0); return;
@@ -20774,13 +20876,12 @@ static __attribute__((unused)) void* tlsCalloc(size_t n, size_t size) {
     p = heap_caps_calloc(n, size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     if (p != nullptr) return p;
   }
-  const size_t block = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL);
-  if (bytes < 4096 || block >= bytes + 6144)
+  if (bytes < 4096 || memHasBlock(bytes + 6144))
     p = heap_caps_calloc(n, size, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
   if (p == nullptr) {
     p = heap_caps_calloc(n, size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     if (p != nullptr) {
-      __atomic_store_n(&tlsPsramBlock, (uint32_t)block, __ATOMIC_RELAXED);
+      __atomic_store_n(&tlsPsramBlock, (uint32_t)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL), __ATOMIC_RELAXED);
       __atomic_fetch_add(&tlsPsramCount, 1u, __ATOMIC_RELAXED);
     }
   }
@@ -21066,6 +21167,7 @@ void loop() {
   propExtraService(now);
   xtService(now);                                       // planörler (OGN) ve balonlar (SondeHub): 66_planor_balon.ino
   altService(now);
+  rnService(now);                                       // radarda yağış (46_radar_yagis.ino)
   sstvService(now);
   sstvTxService(now);
   bgMemService(now);

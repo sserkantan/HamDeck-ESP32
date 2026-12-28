@@ -1,6 +1,6 @@
 # User manual
 
-For HamDeck ESP32 (formerly EVBoard AirRadar) v5.78.0. Button and row names are written as they appear on the screen.
+For HamDeck ESP32 (formerly EVBoard AirRadar) v5.79.0. The screen texts can be English or Turkish: the **ENGLISH / TÜRKÇE** button on the [SETTINGS > DISPLAY](#display-screen--led) page switches the language. Button and row names in this manual are written as they appear in the English interface.
 
 [Home](../README.en.md) · [Türkçe kılavuz](KULLANIM.md) · [Changelog](../CHANGELOG.md)
 
@@ -10,12 +10,14 @@ For HamDeck ESP32 (formerly EVBoard AirRadar) v5.78.0. Button and row names are 
 
 1. [First start](#1-first-start)
 2. [Start screen (HOME)](#2-start-screen-home)
+    - [Quick panel](#quick-panel-version-578)
     - [Menu tree](#menu-tree-version-549)
 3. [Common settings](#3-common-settings)
     - [WIFI](#wifi)
     - [WEB SETUP (web panel)](#web-setup-web-panel)
     - [ACCOUNTS](#accounts-version-556)
     - [SITE (the project's site)](#site-the-projects-site-version-574)
+        - [SITE > MORE: version notice, backup, favorites](#site--more-version-notice-backup-favorites-version-575)
     - [C6 BOARD (helper board)](#c6-board-helper-board-version-553)
         - [The GPS receiver is on the C6](#the-gps-receiver-is-on-the-c6-version-555-c6-030)
         - [Audio test over the link](#audio-test-over-the-link-version-557-c6-040)
@@ -38,6 +40,7 @@ For HamDeck ESP32 (formerly EVBoard AirRadar) v5.78.0. Button and row names are 
     - [Position reporting (BEACON)](#position-reporting-beacon)
     - [RF DECODER: APRS without the internet](#rf-decoder-aprs-without-the-internet-version-522)
     - [NETWORK: the APRS network](#network-the-aprs-network-version-529)
+    - [RF LINKS: who hears whom directly](#rf-links-who-hears-whom-directly-version-528)
     - [FRIENDS: friend alert](#friends-friend-alert-version-531)
     - [PROXIMITY: proximity alert](#proximity-proximity-alert-version-533)
 6. [APRS messages](#6-aprs-messages)
@@ -48,6 +51,7 @@ For HamDeck ESP32 (formerly EVBoard AirRadar) v5.78.0. Button and row names are 
     - [MESH (Meshtastic)](#8b-mesh-meshtastic)
 9. [HAM RADIO](#9-ham-radio)
     - [CLOCK](#clock)
+    - [WEATHER: forecast and warnings](#weather-forecast-and-warnings-version-532)
     - [BEACONS](#beacons)
     - [BAND PLAN](#band-plan)
     - [REPEATERS](#repeaters)
@@ -163,7 +167,7 @@ When the bottom line of HOME reports a thunderstorm, an earthquake or the tracke
 | SATELLITES | Amateur satellite passes |
 | MESH | Messages and nodes on the Meshtastic network |
 | HAM RADIO | Band plan, repeaters, propagation (with the beacons), DX CLUSTER / POTA / logbook, nets / contests / shortwave broadcasts, tools, emergency frequencies and earthquakes |
-| STATION | Station clock: UTC and local time, locator, sunrise and sunset, day/night map (described in the [HAM RADIO section](#clock)). The WEATHER and GPS buttons at the bottom open the forecast and the [GPS](#9c-gps) page (version 5.49: the former CLOCK and GPS tiles) |
+| STATION | Station clock: UTC and local time, locator, sunrise and sunset, day/night map (described in the [HAM RADIO section](#clock)). The WEATHER and GPS buttons at the bottom open the [forecast](#weather-forecast-and-warnings-version-532) and the [GPS](#9c-gps) page (version 5.49: the former CLOCK and GPS tiles) |
 | RADIO | The radio connected to the helper board (C6): listening, talking, channel, recordings of what was received ([described here](#radio-talking-through-the-radio-version-565-c6-060)) |
 | SETTINGS | Settings shared by all modes |
 
@@ -614,7 +618,9 @@ Shows the aircraft around the location you chose. The data comes from two volunt
 - **Tapping an aircraft** opens its detail page (type, registration, altitude, speed, track, squawk, route).
 - **Tapping an empty spot** opens the aircraft list, sorted by distance.
 - **An aircraft that drops out of the data** is shown at its estimated position for 90 seconds.
-- **The route** comes from a volunteer-maintained database and can be wrong; a route that does not fit the aircraft's position and heading is not shown.
+- **Map (version 5.79):** coasts and lakes (blue), country borders and the province borders of Turkey (green), airports and runways are drawn under the radar. The map is stored in the device, nothing is downloaded. RADAR SETTINGS > MAP turns off the airports or the whole map. The lines are simplified (off by a few hundred metres, a few kilometres in distant countries); not for navigation.
+- **Rain (version 5.79, off by default):** with RAIN (SATELLITE) on the second page of RADAR SETTINGS, the satellite rain estimate of EUMETSAT is drawn with dots under the map: sparse blue is less than 4 mm per hour, dense blue 4 - 10 mm, yellow 10 - 20 mm, red 20 mm and more. `RAIN 22:10` at the bottom left is the time of the picture, usually about 20 minutes ago; `---` means that the picture could not be fetched or is older than 90 minutes, `N/A` that the satellite does not see your location. It is downloaded every 10 minutes (30 with the Wi-Fi data saver), only while the radar screen is open, about 10 - 25 kB. **It is not a weather radar measurement:** place and strength can be off and straight seams can be visible; do not use it in place of warnings.
+- **The route** comes from a volunteer-maintained database and can be wrong; a route that does not fit the aircraft's position and heading is not shown. Since version 5.79 the VRS list is asked first and adsbdb only for flights it does not have; a flight with stops shows all its airports (e.g. `DXB > IST > CGN`).
 
 - **Emergency squawk (version 5.11):** if an aircraft in range transmits 7500 (hijack), 7600 (radio failure) or 7700 (general emergency), the radar draws it in red, writes the code and callsign in the top left corner, sounds an alarm and the LED flashes red. The same aircraft rings once in 30 minutes; the alarm stops when you open the aircraft's page, when it leaves the list, or after 10 minutes. The setting is shared with the APRS emergency alarm: SETTINGS > SOUND > EMERGENCY ALARM.
 - **AIRPORT WEATHER (MENU, version 5.11):** first a list of the airports with METAR within 400 km of your location (version 5.12): ICAO code, name, distance, wind, temperature and flight category; the nearest 20, two pages of 10 (**PAGE**). The airport list is refreshed once a day (at once when your location changes), the reports every 10 minutes while the page is open. Tap a row for that airport's details; for an airport not on the list enter its four-letter ICAO code with **CODE** (e.g. EGLL). The details page shows the METAR and TAF (NOAA Aviation Weather Center, aviationweather.gov); there **STATION** enters another code and **BACK** returns to the list. The report is decoded: wind (G = gusts), visibility, RVR and wind shear (WS), weather, clouds, temperature and dew point, QNH, and the flight category at the top right (VFR / MVFR / IFR / LIFR, US limits). Use the `-` / `+` buttons on the **RWY** row to step the runway heading (in 10° increments) and read the headwind/tailwind and crosswind components. The raw TAF is shown below, split at its change groups. Refreshed every 10 minutes while the page is open; **UPDATE** at most once a minute. Not for flight planning.
@@ -631,7 +637,9 @@ Shows the aircraft around the location you chose. The data comes from two volunt
 | RANGE | Radar range |
 | LABELS | How long aircraft labels stay visible |
 | TRAILS | Trails behind the aircraft |
+| MAP | Map under the radar: MAP + AIRPORTS (default) / ON (no airports) / OFF |
 | MOTION | Smooth movement between updates |
+| RAIN (SATELLITE) | On the second page; rain layer from satellite: ON / OFF (default) |
 | FILTER | Quick aircraft filter: ALL / MIL (military) / EMG (emergency) / LOW<10k / HI>10k |
 | LOCAL ADS-B | Local LAN `dump1090` / `readsb` JSON URL (e.g. `http://192.168.1.50/data/aircraft.json`); empty uses online feeds only |
 
@@ -748,7 +756,7 @@ MENU > APRS SETTINGS (two pages; switch with `<` and `>`).
 | BEACON | Position reporting settings (below) |
 | MAP BRIGHTNESS | Brightness of the map |
 | CALLSIGN LABELS | Callsign next to each station |
-| RF LINKS ON MAP | Coloured lines for direct radio links on the map (see NETWORK > RF LINKS) |
+| RF LINKS ON MAP | Coloured lines for direct radio links on the map (see [NETWORK > RF LINKS](#rf-links-who-hears-whom-directly-version-528)) |
 | SITE DATA | Data from the project's site (version 5.62; **OFF** by default, on page 2 of the settings). See [SITE DATA](#site-data-data-from-the-site-version-562) |
 | KEEP STATIONS | How long a station that is no longer heard stays on the map |
 | STAY CONNECTED | Keeps the APRS connection open in other modes (OFF / IN ALL MODES); details in the [MESH section](#8b-mesh-meshtastic) |
@@ -794,14 +802,13 @@ On the APRS map, the MENU > **NETWORK** tile collects what can be learnt about t
 
 | Tile | What it shows |
 |---|---|
-| RF LINKS | Who heard whom directly (described in section 9, under [PROPAGATION](#propagation)) |
+| RF LINKS | Who heard whom directly (described [below](#rf-links-who-hears-whom-directly-version-528)) |
 | DIGIPEATERS | Digipeaters and gates: packets carried in the last hour, stations heard directly, longest link, last heard. One that has been quiet for over an hour is written `SILENT` in yellow. On top, how many relays the packets went through. Tap a row for that station's links |
 | MY PACKETS | The path of packets sent by radio under your call sign (any SSID): sender > relays > gate. What the device sends over the internet is not shown |
 | FREQUENCIES | Repeaters and stations that announce a frequency in their APRS packet (frequency, shift, tone), nearest first. Tap a row for the station page |
 | BULLETINS | Announcements addressed to everyone (BLN...), newest first. Shown: those whose sender is on your map or in your own country |
 | TELEMETRY | Stations sending telemetry (battery voltage, temperature...). Tap a row for the five channels and a graph of the last measurements |
-| FRIENDS | Friend alert (version 5.31): a sound when one of your chosen call signs is heard (below) |
-| PROXIMITY | Proximity alert (version 5.33): a warning when any station comes near your location (below) |
+| ALERTS | Two alerts: [FRIENDS](#friends-friend-alert-version-531) (one of your chosen call signs is heard) and, with the button on that page, [PROXIMITY](#proximity-proximity-alert-version-533) (any station comes near your location) |
 
 The station page has new rows too: **PHG** (power, antenna height, gain and expected range; a rough flat-terrain estimate), **FREQUENCY** and **TELEMETRY** (tap for the graph page). On the map the white line and ring ahead of a moving station is its estimated present position from speed and course; with the RF LINKS layer on, a coverage circle is drawn for stations that report PHG; with callsign labels on, weather stations show their temperature. The `xPHG` column in RF LINKS tells how many times the expected range of the two ends a link is.
 
@@ -809,6 +816,21 @@ The station page has new rows too: **PHG** (power, antenna height, gain and expe
 <td align="center"><img src="img/manual/aprs-network.png" width="220" alt="NETWORK"><br>NETWORK</td>
 <td align="center"><img src="img/manual/aprs-digipeaters.png" width="220" alt="Digipeaters"><br>DIGIPEATERS</td>
 <td align="center"><img src="img/manual/aprs-telemetry.png" width="220" alt="Telemetry"><br>TELEMETRY</td>
+</tr></table>
+
+### RF LINKS: who hears whom directly (version 5.28)
+
+On the APRS map, the MENU > NETWORK > **RF LINKS** tile works out from the path of APRS packets **who heard whom directly by radio** and lists the links of the last 60 minutes, longest first: sender, hearing station, the sender's locator, bearing (from the hearing station), distance, minutes ago and number of packets. The distance cell goes from green (near) through yellow and orange to red (over 400 km). The normal digipeater network around you looks green and yellow; when the lines grow and turn orange or red there is a VHF opening (tropo).
+
+- Tap a call sign to see only that station: `hears` are the stations it hears, `is heard by` those that hear it; the bearing is from that station. **ALL** returns to every link.
+- When you tap a station on the APRS map and its call sign is in the repeater list (e.g. `YM6KTK-3` → `YM6KTK`), the top of the page also shows the repeater's frequency, shift and tone (`RPT 145.7875 -0.6 T88.5`).
+- **ON MAP** draws the links as coloured lines on the APRS map and opens the map. Switch the layer off in `APRS SETTINGS > RF LINKS ON MAP`.
+- While the page is open the device connects to APRS-IS. The area covered is the surroundings of the APRS map; zoom the map out to watch a wider area. A station's link can be drawn only after its position packet has been heard.
+- Limits: hops through relays that do not write their call into the path (such as WIDE1) cannot be known and are skipped. HF APRS gates can look like long links.
+
+<table><tr>
+<td align="center"><img src="img/manual/rf-links.png" width="240" alt="RF links"><br>RF LINKS</td>
+<td align="center"><img src="img/manual/rf-links-map.png" width="240" alt="RF links on the map"><br>ON MAP</td>
 </tr></table>
 
 ### FRIENDS: friend alert (version 5.31)
@@ -997,7 +1019,7 @@ HOME > HAM RADIO. Eight tiles: BAND PLAN, REPEATERS, PROPAGATION, DX & LOG (DX C
 
 ### CLOCK
 
-Opened with HOME > STATION; BACK returns to HOME. At the bottom **WEATHER** (the forecast) is to the left of BACK and **GPS** to the right (version 5.49).
+Opened with HOME > STATION; BACK returns to HOME. At the bottom **WEATHER** (the [forecast](#weather-forecast-and-warnings-version-532)) is to the left of BACK and **GPS** to the right (version 5.49).
 
 UTC and local time, callsign, Maidenhead locator, sunrise and sunset, and a world map with the day/night line. The yellow dot on the map is where the sun is directly overhead; the plus sign is your location.
 
@@ -1008,6 +1030,39 @@ The line under the map shows the weather (version 5.32; needs WiFi); tap it for 
 </tr></table>
 
 - **ISS and the tip of the hour** (version 5.46): the map shows where the ISS is and the ground track of its next orbit (if orbit data came from the SATELLITES pages); the symbol is yellow while the ISS is above your horizon. The strip below the sun line shows a short tip that changes every hour; in odd minutes it reminds you of a running or coming net or contest, if there is one (from the lists downloaded on the CONTESTS page).
+
+### WEATHER: forecast and warnings (version 5.32)
+
+Opened with the **WEATHER** button on the HOME > STATION page, or by tapping the weather line under the clock map (it was under PROPAGATION before version 5.49). The page shows the [Open-Meteo](https://open-meteo.com) forecast for your home location.
+
+- **Top:** current temperature and conditions, feels-like temperature, humidity, sea-level pressure, wind (with direction) and gusts.
+- **NEXT HOURS:** the next 24 hours in 3-hour steps: local time, icon, temperature and chance of rain (blue).
+- **DAYS:** today and the next three days: conditions, strongest wind, lowest / highest temperature, chance of rain.
+- Wind uses the speed unit in SETTINGS > UNITS (km/h with `km / m / km/h`, knots with the others).
+- The forecast is refreshed every 30 minutes while this page, HOME or STATION CLOCK is open, or while the storm alert is on (every 90 minutes on a DATA SAVER network); after an error it tries again 10 minutes later and the last forecast stays on screen. The HOME screen's bottom line shows a short weather note too (e.g. `12 C overcast`).
+
+**Storm alert:** when the forecast has a thunderstorm now or within the next hour (weather code 95, with hail 96 / 99) a yellow strip appears at the top of the page (`THUNDERSTORM IN ~36 MIN`, `STORM + HAIL` with hail), the weather line on the clock page turns yellow, and HOME's bottom line and the STATION page say `THUNDERSTORM FORECAST - do not touch the antenna or its cables`. (Until version 5.51.1 they said "disconnect antennas"; once a storm has started, unplugging an antenna or its cable is dangerous, because lightning can come in along the cable.)
+
+- **STORM** button: **OFF** (default), **SOUND** (sound + wakes the screen, `STORM` in the corner of titled pages), **SILENT** (no sound, `STORM` in the corner). Volume and quiet hours follow SETTINGS > SOUND.
+- While the alert is on, the forecast is fetched every 30 minutes even with the page closed. It sounds once per storm and is set again once the forecast no longer shows one. A forecast older than three hours gives no warning.
+- This is a **forecast**, not a lightning measurement: it is based on the weather model's hourly data and may show a local storm late or not at all. Do not leave the decision to disconnect your antenna to it alone; disconnect before a storm arrives, and do not touch the antenna or its cables during one.
+
+**Wind, rain and frost warning** (version 5.77): the **WARN** button is **OFF** (default), **SOUND** or **SILENT**. When on, this page and the bottom line of HOME say what the forecast has for the next 24 hours, with the hour it starts:
+
+| Warning | Limit |
+|---|---|
+| WIND | gusts of 60 km/h or more |
+| RAIN / SNOW | 10 mm in an hour or 30 mm in 24 hours (for snow the water equivalent) |
+| FROST | the temperature falls to 0 °C (while it is above zero now) |
+
+Each kind sounds once and not again within 12 hours. **It is not an official warning:** the limits are this project's own and are applied to the Open-Meteo forecast. For official warnings see the national weather service.
+
+<table><tr>
+<td align="center"><img src="img/manual/weather.png" width="240" alt="Weather"><br>WEATHER</td>
+<td align="center"><img src="img/manual/weather-storm.png" width="240" alt="Storm alert"><br>Storm alert</td>
+<td align="center"><img src="img/manual/weather-warn.png" width="240" alt="Warning from the forecast"><br>Weather warning</td>
+<td align="center"><img src="img/manual/ham-clock.png" width="240" alt="Station clock"><br>Weather line on STATION CLOCK</td>
+</tr></table>
 
 ### BEACONS
 
@@ -1091,7 +1146,7 @@ The repeater data is compiled from volunteer-maintained lists and has not been v
 
 ### PROPAGATION
 
-The PROPAGATION tile first opens a page of tiles: **ALL VIEW** (a summary of everything), **HF INDICES** (solar and geomagnetic indicators, the HF band table; the **IONOSONDE** button is on this page), **BEACONS**, **OPENINGS**, **VHF DX**, **AURORA** and **MOON / EME** (version 5.49: seven tiles). RF LINKS is now under APRS > MENU > NETWORK only; WEATHER is on the HOME > STATION page. The small text under each tile shows the current state (for example `SFI 148  Kp 5.3`, `6 m OPEN`); the OPENINGS tile turns yellow when there is an opening near you.
+The PROPAGATION tile first opens a page of tiles: **ALL VIEW** (a summary of everything), **HF INDICES** (solar and geomagnetic indicators, the HF band table; the **IONOSONDE** button is on this page), **BEACONS**, **OPENINGS**, **VHF DX**, **AURORA** and **MOON / EME** (version 5.49: seven tiles). [RF LINKS](#rf-links-who-hears-whom-directly-version-528) moved from here to APRS > MENU > NETWORK, and [WEATHER](#weather-forecast-and-warnings-version-532) to the HOME > STATION page. The small text under each tile shows the current state (for example `SFI 148  Kp 5.3`, `6 m OPEN`); the OPENINGS tile turns yellow when there is an opening near you.
 
 <table><tr>
 <td align="center"><img src="img/manual/prop-menu.png" width="240" alt="Propagation tiles"><br>PROPAGATION</td>
@@ -1148,19 +1203,6 @@ The **AURORA** tile (version 5.17) shows the aurora situation. The data is NOAA 
 <td align="center"><img src="img/manual/ham-aurora.png" width="240" alt="Aurora"><br>AURORA</td>
 </tr></table>
 
-The **RF LINKS** tile (version 5.28) works out from the path of APRS packets **who heard whom directly by radio** and lists the links of the last 60 minutes, longest first: sender, hearing station, the sender's locator, bearing (from the hearing station), distance, minutes ago and number of packets. The distance cell goes from green (near) through yellow and orange to red (over 400 km). The normal digipeater network around you looks green and yellow; when the lines grow and turn orange or red there is a VHF opening (tropo).
-
-- Tap a call sign to see only that station: `hears` are the stations it hears, `is heard by` those that hear it; the bearing is from that station. **ALL** returns to every link.
-- The same page also opens from **NETWORK > RF LINKS** in the APRS menu ([NETWORK in section 5](#network-the-aprs-network-version-529)). When you tap a station on the APRS map and its call sign is in the repeater list (e.g. `YM6KTK-3` → `YM6KTK`), the top of the page also shows the repeater's frequency, shift and tone (`RPT 145.7875 -0.6 T88.5`).
-- **ON MAP** draws the links as coloured lines on the APRS map and opens the map. Switch the layer off in `APRS SETTINGS > RF LINKS ON MAP`.
-- While the page is open the device connects to APRS-IS. The area covered is the surroundings of the APRS map; zoom the map out to watch a wider area. A station's link can be drawn only after its position packet has been heard.
-- Limits: hops through relays that do not write their call into the path (such as WIDE1) cannot be known and are skipped. HF APRS gates can look like long links.
-
-<table><tr>
-<td align="center"><img src="img/manual/rf-links.png" width="240" alt="RF links"><br>RF LINKS</td>
-<td align="center"><img src="img/manual/rf-links-map.png" width="240" alt="RF links on the map"><br>ON MAP</td>
-</tr></table>
-
 The **VHF DX** tile (version 5.21) watches for unusual propagation on 6 m and 2 m (sporadic E, tropo) through three separate signs:
 
 - **Band boxes (live signals):** from the FT8/FT4 and similar reports sent to [PSK Reporter](https://pskreporter.info), those transmitted from or heard in your locator square and its 8 neighbours. With no far report in the last 15 minutes (over 500 km on 6 m, 300 km on 2 m) a band is **QUIET**, with some it is **ACTIVE**, and with at least four reports from three different distant stations it is **OPEN**. Below is the longest path and its likely kind (`tropo?`, `Es?`); that is a guess from the distance alone. Meteor scatter (MSK144) and paths over 3000 km on 2 m (moonbounce) are not counted.
@@ -1173,37 +1215,6 @@ The **VHF DX** tile (version 5.21) watches for unusual propagation on 6 m and 2 
 <table><tr>
 <td align="center"><img src="img/manual/ham-vhfdx.png" width="240" alt="VHF DX"><br>VHF DX: 6 m open</td>
 <td align="center"><img src="img/manual/ham-vhfdx-duct.png" width="240" alt="Tropo"><br>High tropo index</td>
-</tr></table>
-
-**WEATHER** (version 5.32; HOME > STATION > WEATHER since 5.49) shows the [Open-Meteo](https://open-meteo.com) forecast for your home location.
-
-- **Top:** current temperature and conditions, feels-like temperature, humidity, sea-level pressure, wind (with direction) and gusts.
-- **NEXT HOURS:** the next 24 hours in 3-hour steps: local time, icon, temperature and chance of rain (blue).
-- **DAYS:** today and the next three days: conditions, strongest wind, lowest / highest temperature, chance of rain.
-- Wind uses the speed unit in SETTINGS > UNITS (km/h with `km / m / km/h`, knots with the others).
-- The forecast is refreshed every 30 minutes while this page, HOME or STATION CLOCK is open, or while the storm alert is on (every 90 minutes on a DATA SAVER network); after an error it tries again 10 minutes later and the last forecast stays on screen. The HOME screen's bottom line shows a short weather note too (e.g. `12 C overcast`).
-
-**Storm alert:** when the forecast has a thunderstorm now or within the next hour (weather code 95, with hail 96 / 99) a yellow strip appears at the top of the page (`THUNDERSTORM IN ~36 MIN`, `STORM + HAIL` with hail), the WEATHER tile turns yellow, and HOME's bottom line and the STATION page say `THUNDERSTORM FORECAST - do not touch the antenna or its cables`. (Until version 5.51.1 they said "disconnect antennas"; once a storm has started, unplugging an antenna or its cable is dangerous, because lightning can come in along the cable.)
-
-- **STORM** button: **OFF** (default), **SOUND** (sound + wakes the screen, `STORM` in the corner of titled pages), **SILENT** (no sound, `STORM` in the corner). Volume and quiet hours follow SETTINGS > SOUND.
-- While the alert is on, the forecast is fetched every 30 minutes even with the page closed. It sounds once per storm and is set again once the forecast no longer shows one. A forecast older than three hours gives no warning.
-- This is a **forecast**, not a lightning measurement: it is based on the weather model's hourly data and may show a local storm late or not at all. Do not leave the decision to disconnect your antenna to it alone; disconnect before a storm arrives, and do not touch the antenna or its cables during one.
-
-**Wind, rain and frost warning** (version 5.77): the **WARN** button is **OFF** (default), **SOUND** or **SILENT**. When on, this page and the bottom line of HOME say what the forecast has for the next 24 hours, with the hour it starts:
-
-| Warning | Limit |
-|---|---|
-| WIND | gusts of 60 km/h or more |
-| RAIN / SNOW | 10 mm in an hour or 30 mm in 24 hours (for snow the water equivalent) |
-| FROST | the temperature falls to 0 °C (while it is above zero now) |
-
-Each kind sounds once and not again within 12 hours. **It is not an official warning:** the limits are this project's own and are applied to the Open-Meteo forecast. For official warnings see the national weather service.
-
-<table><tr>
-<td align="center"><img src="img/manual/weather.png" width="240" alt="Weather"><br>WEATHER</td>
-<td align="center"><img src="img/manual/weather-storm.png" width="240" alt="Storm alert"><br>Storm alert</td>
-<td align="center"><img src="img/manual/weather-warn.png" width="240" alt="Warning from the forecast"><br>Weather warning</td>
-<td align="center"><img src="img/manual/ham-clock.png" width="240" alt="Station clock"><br>Weather line on STATION CLOCK</td>
 </tr></table>
 
 **IONOSONDE** (version 5.34; a button on the HF INDICES page since 5.49) shows, from the values measured by ionosondes near you, the best band for short range (NVIS) and a rough state of the HF bands.

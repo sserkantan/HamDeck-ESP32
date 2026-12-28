@@ -369,6 +369,8 @@ static size_t webConfigJson(bool pretty) {
   doc["radar"]["unitSpd"] = unitSpd;
   doc["radar"]["labels"] = labelMode;
   doc["radar"]["trails"] = showTrails;
+  doc["radar"]["map"] = radarMap;
+  doc["radar"]["rain"] = radarRain;
   doc["radar"]["smooth"] = smoothMotion;
   doc["radar"]["openAlert"] = openAlert;
   doc["radar"]["auroraAlert"] = auroraAlert;
@@ -723,6 +725,8 @@ static bool webApply(const char* body, size_t len, char* err, size_t en) {
     if (doc["radar"]["unitAlt"].is<int>()) unitAlt = (uint8_t)(doc["radar"]["unitAlt"].as<int>() & 1);
     if (doc["radar"]["unitSpd"].is<int>()) unitSpd = (uint8_t)(doc["radar"]["unitSpd"].as<int>() & 1);
     if (doc["radar"]["labels"].is<int>())  { int v = doc["radar"]["labels"].as<int>(); if (v >= 0 && v <= LABELS_ALWAYS) labelMode = (uint8_t)v; }
+    if (doc["radar"]["map"].is<int>())     { int v = doc["radar"]["map"].as<int>(); if (v >= 0 && v <= RMAP_ALL) radarMap = (uint8_t)v; }
+    if (doc["radar"]["rain"].is<bool>())   { radarRain = doc["radar"]["rain"].as<bool>(); radarRainGen++; }
     if (doc["radar"]["trails"].is<bool>()) showTrails = doc["radar"]["trails"].as<bool>();
     if (doc["radar"]["smooth"].is<bool>()) smoothMotion = doc["radar"]["smooth"].as<bool>();
     if (strcmp(adsbLocalUrl, nAdsbUrl) != 0) {
