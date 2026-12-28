@@ -9,7 +9,7 @@ A multi-mode ham radio and aviation display for the [ESP32-S3-LCD-EV-Board](http
   <sub><a href="https://www.e-komponent.com/esp32-s3-lcd-ev-board">Available in Turkey: e-komponent</a></sub>
 </p>
 
-**v5.79.0** · [Türkçe](README.md) · [User manual](docs/MANUAL.md) · [Changelog](CHANGELOG.md) · [Download](https://github.com/sserkantan/HamDeck-ESP32/releases)
+**v5.80.0** · [Türkçe](README.md) · [User manual](docs/MANUAL.md) · [Changelog](CHANGELOG.md) · [Download](https://github.com/sserkantan/HamDeck-ESP32/releases)
 
 **▶ [Try it in your browser, no board needed](https://hamdeck.serkantan.com.tr/)** (sample data, no sound; the EN button switches it to English)
 

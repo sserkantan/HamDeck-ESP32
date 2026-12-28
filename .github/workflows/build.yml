@@ -30,6 +30,9 @@ jobs:
       - name: Validate Code/yayinlar.csv
         run: python3 scripts/validate_yayinlar.py
 
+      - name: Validate Code/sstv_etkinlik.csv
+        run: python3 scripts/validate_sstv_etkinlik.py
+
       - name: Check the embedded C6 firmware header (size, SHA-256, image header)
         run: python3 scripts/c6_embed.py --check
 

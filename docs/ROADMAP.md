@@ -5,6 +5,15 @@
 Software comes first; extra hardware is left for last. The order may change; this is intent, not a promise.
 
 **Software**
+- **APRS improvements (first in line; from the CA2RXU / richonguzman projects).** Sources: [LoRa_APRS_Tracker](https://github.com/richonguzman/LoRa_APRS_Tracker), [LoRa_APRS_iGate](https://github.com/richonguzman/LoRa_APRS_iGate), [APRSPacketLib](https://github.com/richonguzman/APRSPacketLib) (GPL-3.0-or-later; code may be used with credit), [APRS_WX_REPORT_STATION](https://github.com/richonguzman/APRS_WX_REPORT_STATION) and [APRS_BBS_GROUP_MESSAGES_STATION](https://github.com/richonguzman/APRS_BBS_GROUP_MESSAGES_STATION) (MIT). No extra hardware; in order of importance:
+  - Telemetry in comments: decode the `|...|` field at the end of a position comment (base-91; a counter and up to 5 readings) into the existing TELEMETRY page and remove it from the comment. It is shown as raw characters today.
+  - SmartBeaconing on the move: interval follows speed, extra beacon on turns; presets for walking, cycling and driving, sparse beacons when stopped. Needs GPS; off by default.
+  - Beacon profiles: switch between ready sets (SSID, symbol, comment, beacon mode) such as fixed, walking and car with one tap.
+  - APRS services page: ask by button instead of typing the addressee and command. `CA2RXU-15` (weather, earthquakes, HF reliability), `9M2PJU-4` (nearest hospital, police, fire station), `CA2RXU-14` (leave a message for an offline station, groups), `ANSRVR` (APRSThursday: join, stay silent, leave). Services and commands will be tried before they are added; a note will say this does not replace 112.
+  - Answering APRS queries: `?APRSV` (version), `?APRSP` (position), `?APRSL` (stations heard). Off by default, rate limited per station; the position is never more precise than in the beacon. No commands that change settings remotely.
+  - Winlink e-mail over APRS (`WLNK-1`): challenge login, list, read, reply, write, delete. Needs a Winlink account; the password stays out of the web backup. Rules to be verified on winlink.org.
+  - MQTT for home automation (optional): publish heard APRS packets to the user's own broker. Publish only; packets arriving over MQTT are not sent to the network.
+  - APRS decoder checks: add APRSPacketLib's test vectors (compressed positions, Mic-E longitude limits, lettered symbol tables) to the simulator.
 - Completing the repeater list (remaining TRAC records) and reviewing flagged rows.
 - Faster satellite pass calculation.
 - **DMR improvements** (on the BrandMeister Last Heard feed; ideas from bm_monitor, VoxDMR, BrandMeister Dashboard and DMRHub, no code taken):
