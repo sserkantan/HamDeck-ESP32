@@ -8,7 +8,8 @@
 - Seçtiğiniz konumun çevresindeki uçakları dönen tarama çizgili bir radar ekranında gösterir.
 - Veriyi gönüllü ADS-B ağlarından (adsb.fi ve adsb.lol) ya da yerel ağınızdaki `dump1090` / `readsb` alıcısından (`LOCAL ADS-B`) akışlı JSON ayrıştırıcıyla alıp birleştirir.
 - Radarın altında harita: kıyılar, göller, ülke ve il sınırları, meydanlar ve pistler (cihazın içinde, indirilmez).
-- Uydudan yağış katmanı (varsayılan kapalı): EUMETSAT'ın yağış tahmini radarda noktalarla görünür; hava radarı ölçümü değildir.
+- Yağış tahmini katmanı (varsayılan kapalı): DWD'nin ICON-EU modelinden içinde bulunulan saatin yağışı radarda noktalarla görünür; hava radarı ölçümü değildir.
+- Uydudan yıldırım katmanı (varsayılan kapalı): son 30 dakikada görülen şimşekler radarda; STORM uyarısı açıksa 50 km içindeki şimşekte ses. WEATHER > MORE: çiy noktası, bulut, görüş, kar, fırtına enerjisi, hava kalitesi, çöl tozu.
 - Hızlı süzgeçler (`ALL / MIL / EMG / LOW<10k / HI>10k`) ve uzaklığa göre sıralı uçak listesi.
 - Uçağa dokununca ayrıntı sayfası açılır: tip, tescil, irtifa, hız, rota, squawk, rüzgâr ve güzergâh.
 - 7500 / 7600 / 7700 yayınlayan uçak için sesli ve LED'li acil durum uyarısı.

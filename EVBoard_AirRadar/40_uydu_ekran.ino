@@ -1,7 +1,7 @@
 // =====================================================================================================
 // MODÜL: Uydular: işleyiş ve ekranlar (HOME > SATELLITES)
 // Geçiş listesi, uydu sayfası, geçiş sayfası (gökyüzü yolu), Doppler tablosu, izlenecek uyduların seçimi,
-// geçiş uyarıları. Yörünge hesabı (SGP4, satLookAt, satFindPasses) ve TLE indirme ana dosyadadır.
+// geçiş uyarıları. Yörünge hesabı (SGP4, satLookAt, satFindPassesFast / Precise) ve TLE indirme ana dosyadadır.
 // Ana dosyadan ayrıldı (5.26); kod değişmedi.
 // =====================================================================================================
 
@@ -203,6 +203,7 @@ static void satService(uint32_t now) {
       satPassLon = satJobLon;
       satPassMinEl = satJobMinEl;
       satPassMask = satJobMask;
+      satPassPrecise = satJobPrecise;
     }
     if (screen == SCR_SAT)           { uiButton(8, LB_Y, 94, LB_H, tr("REF TLE"), false); drawSatRows(); drawSatFooter(); }
     else if (screen == SCR_SAT_INFO) drawSatInfoPasses();
@@ -214,7 +215,7 @@ static void satService(uint32_t now) {
   const bool triedLately = satAttemptMagic == SAT_ATTEMPT_MAGIC && unix >= satAttemptUnix && unix - satAttemptUnix < SAT_ATTEMPT_GAP_S;
   const bool needFetch = online && (satForceFetch || (stale && unix >= satRetryUnix && (!triedLately || satPartialMissing)));
   const bool needPasses = satHaveMask != 0 && (satPassesUnix == 0 || satPassLat != homeLat || satPassLon != homeLon ||
-                                               satPassMinEl != SAT_MIN_EL[satMinElIdx] || satPassMask != satEnabled ||
+                                               satPassMinEl != SAT_MIN_EL[satMinElIdx] || satPassMask != satEnabled || satPassPrecise != satPrecise ||
                                                unix - satPassesUnix > SAT_RECALC_S);
   if (needFetch || needPasses) {
     satWantFetch = needFetch;
@@ -228,6 +229,7 @@ static void satService(uint32_t now) {
     satJobAltM = siteAltM();
     satJobMinEl = SAT_MIN_EL[satMinElIdx];
     satJobMask = satEnabled;
+    satJobPrecise = satPrecise;
     satBusy = true;
     satJob = true;
     xTaskNotifyGive(fetchTaskHandle);

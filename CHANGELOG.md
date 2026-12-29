@@ -2,6 +2,35 @@
 
 Yeni sürümler üstte. Sürüm numarası cihazda HOME ekranının altında (ve HOME > SETTINGS > SYS INFO sayfasında) yazar.
 
+## 5.82.0
+Birim ve saat dilimi için seçim sayfaları, hızlı uydu geçiş hesabı, ADSB.LOL düzeltmesi. 5.81.0 ve 5.81.1 de bu sürümün içinde. C6 yazılımı değişmedi (0.7.0).
+- **SETTINGS > UNITS ve TIME ZONE artık seçim sayfası açar.** Eskiden kutuya her dokunuş sıradaki seçeneğe geçiyordu, yanlışlıkla dokununca değişiklik fark edilmiyordu. Şimdi seçenekler birlikte görünür, seçili olan doludur; seçilmeden hiçbir şey değişmez.
+- **Uydu geçiş hesabı hızlandı; yöntemi seçilebilir.** SATELLITE SETTINGS > PASS CALCULATION: `FAST` (yeni, açık gelir) ya da `PRECISE` (önceki yöntem). Kart günlüğünde önceki hesap 8 uydu için 30,0 saniye ölçüldü ve bu sürede öteki indirmeler bekliyordu; işlem sayısı yaklaşık 6,5 kat azaldığı için FAST'ın 5 saniye kadar sürmesi bekleniyor (kartta ölçülmedi).
+- Bilgisayarda iki yöntem 11.522 geçişte karşılaştırıldı: eksik ya da fazla geçiş yok; doğuş, batış ve tepe saatleri en çok 1 saniye, en yüksek açı en çok 0,11° ayrılıyor.
+- Seri günlükteki `Uydu gecisleri` satırı yöntemi de yazar (`hizli` / `hassas`).
+- **Düzeltme (kart günlüğünde görüldü, 2026-12-29): ADSB.LOL yaklaşık 1,5 saat sonra kesiliyordu.** Sunucu bir adrese günde 500 istek veriyor, kart 10 saniyede bir soruyordu; hak bitince `429` geliyordu. ADSB.FI cevap verirken artık 3 dakikada bir sorulur (günde en çok 480 istek); ADSB.FI cevap vermezse ya da yer / menzil değişirse beklenmez. Yalnızca ADSB.LOL'da görünen uçak son cevaptan sonra 90 saniye tahmini konumla sürer, sonra bir sonraki soruya kadar listeden düşebilir.
+- Simülasyon: 2991 denetim geçti.
+- GitHub Actions'ta derlendi (SUB2, SUB3 ve C6). **Kartta denendi (kullanıcı, 2026-12-29, SUB2):** seçim sayfaları, uydu geçiş hesabı, yağış ve yıldırım katmanları, WEATHER > MORE çalışıyor. ADSB.LOL'un saatler sonra da `429` vermediği henüz görülmedi (deneme kısa sürdü).
+
+## 5.81.1
+Radardaki yağış artık hava modelinden geliyor. C6 yazılımı değişmedi (0.7.0).
+- **Yağış yanlış yerde görünüyordu:** RAIN katmanı EUMETSAT'ın uydu tahminini çiziyordu ve bu tahmin yağışı çoğu yerde kaçırıyordu. Yerine Alman Meteoroloji Servisi'nin (DWD) ICON-EU modelinden içinde bulunulan saatin yağış tahmini geldi. 29 Aralık 2026 10.24'teki Meteoroloji radar görüntüsüyle karşılaştırınca uydu yağışın %29'unu, model %85'ini yakaladı; modelin yağış gösterdiği yerlerin %37'sinde radarda yağış yoktu (tek an, tek görüntü).
+- Satırın adı RAIN (FORECAST) oldu. Sol altta tahminin saati yazar (`RAIN 10-11`). Renkler: seyrek mavi 2 mm'den az, sık mavi 2 - 5, sarı 5 - 10, kırmızı 10 mm ve üstü.
+- Tahmindir, hava radarı ölçümü değildir; tek bir sağanağın yeri sapabilir.
+- Saatte bir küçük görüntü iner (önceden 10 dakikada bir).
+- Simülasyon: 2970 denetim geçti.
+- Ayrı yayınlanmadı; 5.82.0 ile birlikte çıktı ve kartta onunla denendi.
+
+## 5.81.0
+Uydunun gördüğü yıldırımlar radarda ve uyarıda; hava sayfasında yeni ayrıntılar. C6 yazılımı değişmedi (0.7.0).
+- **Radarda yıldırım (kapalı gelir):** RADAR SETTINGS ikinci sayfa > LIGHTNING (SATELLITE). Meteosat-12 uydusunun son 30 dakikada gördüğü şimşekler: sarı son 15 dakika, yeşil daha eski. Altta son görüntünün saati yazar.
+- **Yakında şimşek görülünce uyarı:** WEATHER > STORM açıksa, 50 km içinde şimşek görüldüğünde ses verir; uzaklığı, yönü ve kaç dakika önce olduğu WEATHER, HOME ve saat sayfasında yazar. STORM şimdiye kadar yalnızca tahmine bakıyordu. Açıkken arka planda 10 dakikada bir küçük bir görüntü indirilir.
+- **WEATHER > MORE (yeni düğme):** çiy noktası, bulut, görüş; önümüzdeki 24 saatin en düşük görüşü, karı ve fırtına enerjisi (CAPE); Avrupa hava kalitesi endeksi, PM2.5 / PM10 ve çöl tozu. Yalnızca sayfa açıkken indirilir.
+- Uydu görüntüsü 10 - 15 dakika geriden gelir ve buluttaki ışığı gösterir: erken uyarı değildir, yere düşen nokta değildir.
+- Veri: EUMETSAT (CC BY 4.0), Open-Meteo ve Copernicus CAMS. Fikir: Hava Forum PRO (veri ya da kod alınmadı).
+- Simülasyon: 2967 denetim geçti (32'si yeni).
+- Ayrı yayınlanmadı; 5.82.0 ile birlikte çıktı ve kartta onunla denendi.
+
 ## 5.80.0
 SSTV sayfasında etkinlik listesi. C6 yazılımı değişmedi (0.7.0).
 - **SSTV > EVENTS (yeni sekme):** uydulardan ve ISS'ten duyurulan SSTV yayınları; ad, frekans, mod, tarih (UTC) ve kaynak. Süren etkinlik sarı ve en üsttedir, kalan süresi yazar; biten etkinlik listeden düşer. Saati duyurulmamış etkinlikte geri sayım yapılmaz, yalnızca gün yazar.

@@ -1,6 +1,6 @@
 # User manual
 
-For HamDeck ESP32 (formerly EVBoard AirRadar) v5.80.0. The screen texts can be English or Turkish: the **ENGLISH / TÜRKÇE** button on the [SETTINGS > DISPLAY](#display-screen--led) page switches the language. Button and row names in this manual are written as they appear in the English interface.
+For HamDeck ESP32 (formerly EVBoard AirRadar) v5.82.0. The screen texts can be English or Turkish: the **ENGLISH / TÜRKÇE** button on the [SETTINGS > DISPLAY](#display-screen--led) page switches the language. Button and row names in this manual are written as they appear in the English interface.
 
 [Home](../README.en.md) · [Türkçe kılavuz](KULLANIM.md) · [Changelog](../CHANGELOG.md)
 
@@ -182,6 +182,9 @@ HOME > SETTINGS. The page is eight tiles (the eighth, [C6 BOARD](#c6-board-helpe
 <table><tr>
 <td align="center"><img src="img/manual/common-settings.png" width="240" alt="Common settings"><br>Common settings</td>
 <td align="center"><img src="img/manual/factory-reset.png" width="240" alt="Factory reset"><br>FACTORY RESET</td>
+</tr><tr>
+<td align="center"><img src="img/manual/settings-units.png" width="240" alt="Units"><br>UNITS</td>
+<td align="center"><img src="img/manual/settings-timezone.png" width="240" alt="Time zone"><br>TIME ZONE</td>
 </tr></table>
 
 | Row | Description |
@@ -189,8 +192,8 @@ HOME > SETTINGS. The page is eight tiles (the eighth, [C6 BOARD](#c6-board-helpe
 | WIFI | Saved networks, adding a network, network options (below) |
 | LOCATION | Location name, latitude, longitude, altitude |
 | ACCOUNTS | Callsign (e.g. TA1ABC or TA1ABC-7) and the other accounts that need a login; [ACCOUNTS](#accounts-version-556) |
-| UNITS | Distance, altitude and speed units |
-| TIME ZONE | Local timezone and DST rule; built-in POSIX TZ presets (default `TRT-3`) or a custom TZ string from the web panel |
+| UNITS | Distance, altitude and speed units. The tile opens a page of choices; the current one is filled, and BACK changes nothing |
+| TIME ZONE | Local timezone and DST rule. The tile opens a page with ten presets (default `UTC+3 (TR)`); a custom TZ string is entered in the web panel, and then no preset is filled |
 | DISPLAY | (The page title is SCREEN & LED.) Automatic screen-off, status LED, screen rotation, touch test (below) |
 | SOUND | Volume, message tones, key click, quiet hours (below) |
 | SYS INFO | (Version 5.51: when internal memory runs low the memory row of this page turns red and says `LOW`; the bottom line of HOME shows a red `LOW MEMORY` warning, and a tap on it opens this page. If you see it, report the `Bellek:` lines of the serial port.) Live system diagnostics page: firmware/hardware revision, uptime and reset reason, WiFi/RSSI/drops, internal heap/DMA, PSRAM, task stack headroom, FFat usage, GPS/NMEA, timezone and subsystem status (also available at `/api/diag` in the web panel) |
@@ -607,7 +610,7 @@ HOME > SETTINGS > SOUND. Needs a speaker on the board's speaker connector. Tappi
 
 ## 4. Aircraft radar
 
-Shows the aircraft around the location you chose. The data comes from two volunteer ADS-B networks (adsb.fi and adsb.lol) and optionally a local LAN `dump1090` / `readsb` receiver (`LOCAL ADS-B`) via a streaming JSON parser.
+Shows the aircraft around the location you chose. The data comes from two volunteer ADS-B networks (adsb.fi and adsb.lol; adsb.lol has a daily request limit, so it is asked every 3 minutes, or every time while adsb.fi does not answer) and optionally a local LAN `dump1090` / `readsb` receiver (`LOCAL ADS-B`) via a streaming JSON parser.
 
 <table><tr>
 <td align="center"><img src="img/radar.png" width="240" alt="Radar"><br>Radar</td>
@@ -619,7 +622,8 @@ Shows the aircraft around the location you chose. The data comes from two volunt
 - **Tapping an empty spot** opens the aircraft list, sorted by distance.
 - **An aircraft that drops out of the data** is shown at its estimated position for 90 seconds.
 - **Map (version 5.79):** coasts and lakes (blue), country borders and the province borders of Turkey (green), airports and runways are drawn under the radar. The map is stored in the device, nothing is downloaded. RADAR SETTINGS > MAP turns off the airports or the whole map. The lines are simplified (off by a few hundred metres, a few kilometres in distant countries); not for navigation.
-- **Rain (version 5.79, off by default):** with RAIN (SATELLITE) on the second page of RADAR SETTINGS, the satellite rain estimate of EUMETSAT is drawn with dots under the map: sparse blue is less than 4 mm per hour, dense blue 4 - 10 mm, yellow 10 - 20 mm, red 20 mm and more. `RAIN 22:10` at the bottom left is the time of the picture, usually about 20 minutes ago; `---` means that the picture could not be fetched or is older than 90 minutes, `N/A` that the satellite does not see your location. It is downloaded every 10 minutes (30 with the Wi-Fi data saver), only while the radar screen is open, about 10 - 25 kB. **It is not a weather radar measurement:** place and strength can be off and straight seams can be visible; do not use it in place of warnings.
+- **Rain (from a weather model since version 5.81.1, off by default):** with RAIN (FORECAST) on the second page of RADAR SETTINGS, the rain forecast for the current hour from the ICON-EU model of the German weather service (DWD) is drawn with dots under the map: sparse blue is less than 2 mm per hour, dense blue 2 - 5 mm, yellow 5 - 10 mm, red 10 mm and more. `RAIN 10-11` at the bottom left is the hour of the forecast; `---` means that it could not be fetched, `N/A` that your location is outside the area of the model (Europe and its surroundings). It is downloaded once an hour and after a change of range or location, only while the radar screen is open, about 2 - 5 kB. **It is a forecast, not a weather radar measurement:** it shows the total of the hour in cells of about 7 km; the rain may not have started yet or may be over, and a single shower can be in another place. Do not use it in place of warnings.
+- **Lightning (version 5.81, off by default):** with LIGHTNING (SATELLITE) on the second page of RADAR SETTINGS, the flashes seen by the Meteosat-12 satellite in the last 30 minutes are drawn as small lightning signs: yellow for the last 15 minutes, green for older ones. `LIGHTNING 22:15` at the bottom is the time of the newest picture, usually 10 - 15 minutes ago; `---` means that it could not be fetched, `N/A` that the satellite does not see your location. It is downloaded every 5 minutes while the radar is open (15 with the data saver). The satellite sees the light in the cloud: a sign is not the point where lightning struck the ground, and some flashes may not be seen at all. For a sound when it is near: WEATHER > STORM.
 - **The route** comes from a volunteer-maintained database and can be wrong; a route that does not fit the aircraft's position and heading is not shown. Since version 5.79 the VRS list is asked first and adsbdb only for flights it does not have; a flight with stops shows all its airports (e.g. `DXB > IST > CGN`).
 
 - **Emergency squawk (version 5.11):** if an aircraft in range transmits 7500 (hijack), 7600 (radio failure) or 7700 (general emergency), the radar draws it in red, writes the code and callsign in the top left corner, sounds an alarm and the LED flashes red. The same aircraft rings once in 30 minutes; the alarm stops when you open the aircraft's page, when it leaves the list, or after 10 minutes. The setting is shared with the APRS emergency alarm: SETTINGS > SOUND > EMERGENCY ALARM.
@@ -639,7 +643,8 @@ Shows the aircraft around the location you chose. The data comes from two volunt
 | TRAILS | Trails behind the aircraft |
 | MAP | Map under the radar: MAP + AIRPORTS (default) / ON (no airports) / OFF |
 | MOTION | Smooth movement between updates |
-| RAIN (SATELLITE) | On the second page; rain layer from satellite: ON / OFF (default) |
+| RAIN (FORECAST) | On the second page; rain forecast for the current hour: ON / OFF (default) |
+| LIGHTNING (SATELLITE) | On the second page; flashes seen by satellite (version 5.81): ON / OFF (default) |
 | FILTER | Quick aircraft filter: ALL / MIL (military) / EMG (emergency) / LOW<10k / HI>10k |
 | LOCAL ADS-B | Local LAN `dump1090` / `readsb` JSON URL (e.g. `http://192.168.1.50/data/aircraft.json`); empty uses online feeds only |
 
@@ -968,6 +973,7 @@ MENU > SATELLITE SETTINGS.
 | DOPPLER STEP | Doppler table step: `5 kHz` / `2.5 kHz` / `1 kHz` / `LINEAR` (100 Hz for SSB/CW linear transponders) |
 | SATELLITES | Which satellites to follow. RS-44 and FO-29 need an SSB/CW radio; turn them off if you use an FM handheld |
 | CUSTOM SAT 1 / 2 | NORAD catalogue number (`CATNR`) for up to 2 custom satellites (also editable in the web panel). Name, frequencies and CTCSS tone are set in the web panel |
+| PASS CALCULATION | How the pass list is calculated. `FAST` (default): the short calculation. `PRECISE`: the earlier method with the full calculation at every step; takes about 30 seconds on the board. Times differ by a second or two at most and the highest elevation by about 0.1°. Tapping the row recalculates the list |
 
 ## 8b. MESH (Meshtastic)
 
@@ -1057,10 +1063,26 @@ Opened with the **WEATHER** button on the HOME > STATION page, or by tapping the
 
 Each kind sounds once and not again within 12 hours. **It is not an official warning:** the limits are this project's own and are applied to the Open-Meteo forecast. For official warnings see the national weather service.
 
+**Lightning seen** (version 5.81): with STORM on, the device also looks at the lightning pictures of the Meteosat-12 satellite (every 10 minutes in the background, 15 with the data saver; not in DMR mode). When a flash was seen within 50 km it sounds (SOUND), and WEATHER shows `LIGHTNING 27km NW, 16 min ago` at the top, HOME's bottom line and the clock page `LIGHTNING SEEN ...`. It sounds once per storm and is set again when no flash is left within 50 km (about 45 minutes after the last one). The pictures are 10 - 15 minutes old, so **this is not an early warning**; the 50 km are this project's own choice.
+
+**MORE** (version 5.81): the button at the top right opens the details, BACK returns to the forecast.
+
+| Row | Meaning |
+|---|---|
+| LIGHTNING (SATELLITE) | flash seen in the last 30 minutes: distance, direction, minutes ago (within 500 km) |
+| DEW POINT, CLOUD COVER, VISIBILITY | dew point, cloud and visibility now |
+| LOWEST VISIBILITY, SNOWFALL, STORM ENERGY | lowest visibility, total snow and highest storm energy (CAPE) of the next 24 hours |
+| AIR QUALITY, PM2.5 / PM10, DESERT DUST | European air quality index (0 good, above 100 extremely poor), fine dust and desert dust |
+
+Values to watch are orange (visibility below 1 km, snow of 1 cm or more, CAPE of 1000 J/kg or more, index above 60). They are fetched only while this page is open, every 30 minutes; the air quality is the Copernicus CAMS forecast through [Open-Meteo](https://open-meteo.com), not a measurement.
+
 <table><tr>
 <td align="center"><img src="img/manual/weather.png" width="240" alt="Weather"><br>WEATHER</td>
 <td align="center"><img src="img/manual/weather-storm.png" width="240" alt="Storm alert"><br>Storm alert</td>
 <td align="center"><img src="img/manual/weather-warn.png" width="240" alt="Warning from the forecast"><br>Weather warning</td>
+</tr><tr>
+<td align="center"><img src="img/manual/weather-more.png" width="240" alt="MORE"><br>WEATHER > MORE</td>
+<td align="center"><img src="img/manual/radar-lightning.png" width="240" alt="LIGHTNING"><br>Lightning on the radar</td>
 <td align="center"><img src="img/manual/ham-clock.png" width="240" alt="Station clock"><br>Weather line on STATION CLOCK</td>
 </tr></table>
 

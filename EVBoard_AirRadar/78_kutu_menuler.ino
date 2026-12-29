@@ -6,7 +6,7 @@
 //   Mod menüsü  (SCR_MENU):      moda özgü sayfalar; BACK, HOME ve o modun SETTINGS'i altta düğme (5.72)
 // Değer gösteren ayar listeleri (APRS SETTINGS, SOUND...) satır düzeninde kalır: kutuda değer okunmaz.
 //
-// Ana dosyayla bağlantısı: drawCommon -> drawCommonTiles, drawCommonRow -> drawCommonTile,
+// Ana dosyayla bağlantısı: drawCommon -> drawCommonTiles, SCR_UNITS / SCR_TZ -> seçim sayfaları,
 // SCR_COMMON dokunuşu -> commonTilesTap; drawMenu -> drawMenuTiles, SCR_MENU dokunuşu -> menuTileAt;
 // SCR_PROP_MENU -> drawPropMenu / propMenuTap. Kutu geometrisi HAM RADIO ile aynıdır (hamTileX/Y).
 // =====================================================================================================
@@ -267,7 +267,69 @@ static void commonTilesTap(int x, int y) {
   const int i = tileAt(x, y, HAM_Y0, 9);
   if (i < 0) return;
   if (i == 7) { showScreen(SCR_HELPER); return; }
-  if (i < CSET_ROWS) commonTap(i);                      // (UNITS ve TIME ZONE yerinde değişir, kutusu yeniden çizilir)
+  if (i < CSET_ROWS) commonTap(i);
+}
+
+// ---------- SETTINGS > UNITS ve TIME ZONE: seçim sayfaları ----------
+// Eskiden kutuya her dokunuş sıradaki seçeneğe geçiyordu; yanlışlıkla dokunulunca değişiklik fark edilmiyordu.
+// Şimdi kutu yalnızca sayfayı açar. Seçilen kutu dolu çizilir, sayfa BACK'e kadar açık kalır.
+const int UPK_Y0 = 88, UPK_H = 84, UPK_DY = 98;         // UNITS: alt alta üç kutu
+const int TPK_Y0 = 54, TPK_H = 60, TPK_DY = 68, TPK_W = 214, TPK_DX = 226;   // TIME ZONE: iki sütun, beş sıra
+
+static void pickBox(int x, int y, int w, int h, const char* name, const char* sub, bool sel) {
+  uiButton(x, y, w, h, "", sel);
+  const uint16_t c = !sel ? lcd.yaziRenk(greenBright) : uiDolgulu() ? ary.renk.vurguYazi : (uint16_t)TFT_BLACK;
+  lcd.yaz(name, x + w / 2, y + h / 2 - 11, 1, YB_17, c, w - 12);
+  lcd.yaz(sub, x + w / 2, y + h / 2 + 13, 1, YB_13, c, w - 12);
+}
+
+static void drawUnitsPick() {
+  static const char* const SUB[UNIT_PRESETS] = {"kilometres, feet, knots", "nautical miles, feet, knots", "kilometres, metres, km/h"};
+  uiTitle(tr("UNITS"));
+  uiCenterText(tr("distance / altitude / speed"), 58, green);
+  const int cur = unitPreset();
+  for (int i = 0; i < UNIT_PRESETS; i++) pickBox(SET_X, UPK_Y0 + i * UPK_DY, SET_W, UPK_H, UNIT_PRESET_NAME[i], tr(SUB[i]), i == cur);
+  uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, tr("BACK"), false);
+}
+
+static void unitsPickTap(int x, int y) {
+  if (inRect(x, y, SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H)) { showScreen(SCR_COMMON); return; }
+  for (int i = 0; i < UNIT_PRESETS; i++) {
+    if (!inRect(x, y, SET_X, UPK_Y0 + i * UPK_DY, SET_W, UPK_H)) continue;
+    if (i == unitPreset()) return;                      // zaten seçili: flaşa yazma
+    lcd.fillScreen(TFT_BLACK);                          // (ayar flaşa yazılırken ekran titrer)
+    // Mesafe birimi değişiyorsa radarın menzili de değişir ve veri yenilenir
+    if (UNIT_PRESET[i][0] != unitDist) applyRange(rangeIdx, UNIT_PRESET[i][0]);
+    unitAlt = UNIT_PRESET[i][1];
+    unitSpd = UNIT_PRESET[i][2];
+    saveSettings();
+    drawUnitsPick();
+    return;
+  }
+}
+
+static void drawTzPick() {
+  static const char* const PLACE[] = {"Turkey", "universal time", "Central Europe", "United Kingdom", "US Eastern", "US Central", "US Mountain", "US Pacific", "Japan", "Eastern Australia"};
+  static_assert(sizeof(PLACE) / sizeof(PLACE[0]) == TZ_PRESET_COUNT && TZ_PRESET_COUNT <= 10, "TZ_PRESETS ile ayni sira; sayfaya 10 kutu sigar");
+  uiTitle(tr("TIME ZONE"));
+  const int cur = tzPresetIndex();                      // -1: web panelinden özel dize; hiçbir kutu dolu olmaz
+  for (int i = 0; i < TZ_PRESET_COUNT; i++) {
+    pickBox(SET_X + (i % 2) * TPK_DX, TPK_Y0 + (i / 2) * TPK_DY, TPK_W, TPK_H, TZ_PRESETS[i].label, tr(PLACE[i]), i == cur);
+  }
+  uiButton(SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H, tr("BACK"), false);
+}
+
+static void tzPickTap(int x, int y) {
+  if (inRect(x, y, SET_BACK_X, SET_BACK_Y, SET_BACK_W, SET_BACK_H)) { showScreen(SCR_COMMON); return; }
+  for (int i = 0; i < TZ_PRESET_COUNT; i++) {
+    if (!inRect(x, y, SET_X + (i % 2) * TPK_DX, TPK_Y0 + (i / 2) * TPK_DY, TPK_W, TPK_H)) continue;
+    if (i == tzPresetIndex()) return;
+    lcd.fillScreen(TFT_BLACK);
+    applyTimezone(TZ_PRESETS[i].posix);
+    saveSettings();
+    drawTzPick();
+    return;
+  }
 }
 
 // ---------- Mod menüsü ----------
