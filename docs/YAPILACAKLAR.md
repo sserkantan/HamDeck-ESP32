@@ -15,7 +15,6 @@ Yazılım tarafı önce bitirilecek, ek donanım en sona bırakıldı. Sıra de�
   - Ev otomasyonu için MQTT (isteğe bağlı): duyulan APRS paketlerini kullanıcının kendi sunucusuna yayınlama. Yalnızca yayın; MQTT'den gelen paket ağa gönderilmez.
   - APRS çözücü denetimleri: APRSPacketLib'in sınama örnekleri (sıkıştırılmış konum, Mic-E boylam sınırları, harfli simge tablosu) simülatöre eklenecek.
 - Röle listesinin tamamlanması (TRAC tablosunun kalan kayıtları) ve işaretli kayıtların elden geçirilmesi.
-- Uydu geçiş hesabının hızlandırılması.
 - **DMR iyileştirmeleri** (BrandMeister Last Heard akışı üzerine; fikirler bm_monitor, VoxDMR, BrandMeister Dashboard ve DMRHub'dan, kod alınmadan):
   - Takip edilen istasyonlar: listedeki çağrı işareti ya da DMR ID herhangi bir grupta konuşunca sesli uyarı; dokununca o grubu dinleme.
   - Size özel çağrı uyarısı: hedefi kendi DMR ID'niz olan çağrılar.

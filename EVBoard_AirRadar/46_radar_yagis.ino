@@ -1,83 +1,69 @@
 // ============================================================================
-//  Uçak radarında yağış (5.79): EUMETSAT'ın uydudan yağış tahmini
+//  Uçak radarında yağış (5.79; 5.81.1'den beri hava modelinden): içinde bulunulan saatin yağış TAHMİNİ
 // ----------------------------------------------------------------------------
-// Kaynak: EUMETView WMS, katman mtg_fd:h40b (H SAF H40B; MTG FCI kızılötesi + mikrodalga). Hava radarı ÖLÇÜMÜ DEĞİLDİR.
-// Koşul: EUMETSAT Data Policy madde 5, 6, 20: "Core" ürün, CC BY 4.0; "Contains modified EUMETSAT data <yıl>" yazısı
-// ekranda KALIR. Hesap, anahtar yok. Ayar: RADAR SETTINGS > RAIN (radarRain, NVS rrain), kapalı gelir.
-// İstek: yalnızca radar ekranı açıkken; 10 dakikada bir (veri tasarrufunda 30) son görüntünün saati (6 kB), görüntü yeniyse
-// kendisi (240 x 240 PNG, 10 - 20 kB). Menzil ya da konum değişince görüntü yeniden istenir (saat 10 dakika geçerli kalır).
+// Kaynak: Deutscher Wetterdienst (DWD) WMS, katman Icon-eu_reg00625_fd_sl_TOTPREC01H (ICON-EU, yaklaşık 7 km, saatlik toplam). Hava radarı
+// ÖLÇÜMÜ DEĞİLDİR. 5.79 - 5.81.0'da EUMETSAT'ın uydu tahmini (H40B) vardı: 2026-12-29 07.24 UTC'deki MGM radarına göre yağışın %29'unu
+// yakalıyor, gösterdiğinin %54'ü yağışsız yere düşüyordu; bu model aynı ölçüyle %85 ve %37.
+// Koşul: DWD açık verisi CC BY 4.0; "Deutscher Wetterdienst, modified" yazısı ekranda KALIR. Hesap, anahtar yok.
+// Ayar: RADAR SETTINGS > RAIN (radarRain, NVS rrain), kapalı gelir.
+// İstek: yalnızca radar ekranı açıkken, saat başı değişince ya da menzil / konum değişince tek görüntü (240 x 240 PNG, 2 - 5 kB).
 // İndirme ve çözme fetchTask'ta (rnRun), sonucu ana döngü alır (rnService). Her şey PSRAM'de, RAIN ilk açılınca ayrılır.
 const int      RN_CELL = 4, RN_N = 120;                 // ekranda 4 x 4 piksellik kareler
 const int      RN_IMG = 240;                            // istenen görüntünün eni ve boyu
-const uint32_t RN_EVERY_MS = 600000UL, RN_SAVER_MS = 1800000UL, RN_RETRY_MS = 120000UL, RN_GAP_MS = 5000UL;
-const uint32_t RN_OLD_S = 5400;                         // bundan eski görüntü çizilmez
+const uint32_t RN_RETRY_MS = 120000UL, RN_GAP_MS = 5000UL;
+const uint32_t RN_OLD_S = 1800;                         // saati bittikten bu kadar sonra (yenisi alınamadıysa) çizilmez
 
 struct RnView { float lat, lon, range, kx, ky; };       // karelerin ait olduğu görünüm
 struct RnState {
-  uint8_t  grid[2][RN_N * RN_N];                        // 0: yok; 1: 4 mm/saatten az, 2: 4 - 10, 3: 10 - 20, 4: 20 ve üstü
+  uint8_t  grid[2][RN_N * RN_N];                        // 0: yok; bir saatte 1: 0,1 - 2 mm, 2: 2 - 5, 3: 5 - 10, 4: 10 ve üstü
   uint8_t  cur;                                         // çizilen dizi
   RnView   view[2];
   bool     have, tried, stale;
-  uint32_t unix[2];                                     // görüntünün saati
-  uint32_t okMs, tryMs, isoMs;
+  uint32_t unix[2];                                     // toplamın bittiği saat başı (yağış ondan önceki bir saatindir)
+  uint32_t tryMs;
   int      http;                                        // son sonuç: 0 tamam
-  char     iso[24];                                     // sunucudaki son görüntünün saati
-  bool     same;                                        // yeni görüntü yok, eldeki geçerli
 };
 static RnState* rn = nullptr;
 static volatile bool rnBusy = false, rnReady = false;
 
 static uint8_t rnClass(uint8_t r, uint8_t g, uint8_t b) {
-  // EUMETSAT'ın renk ölçeği (mm/saat: 0, 2, 4, 7, 10, 15, 20, 25, 30, 40, 50)
-  static const uint8_t C[11][4] = {{204, 255, 204, 1}, {153, 229, 153, 1}, {102, 204, 102, 2}, {51, 178, 51, 2}, {51, 153, 204, 3}, {51, 102, 255, 3},
-                                   {0, 0, 255, 4}, {102, 0, 204, 4}, {153, 51, 204, 4}, {204, 0, 153, 4}, {128, 0, 128, 4}};
-  // Yağış kenarları yarı saydamdır ve siyah zeminde koyulaşır: renk, ölçekteki rengin a katı sayılır (yoksa hafif yağış şiddetli görünür)
-  float bd = 1e9f, ba = 0;
+  // DWD'nin renk ölçeği (mm/saat: 0,1 gri, 2 açık sarı, 5 sarı, 10 ve üstü yeşilden kırmızıya)
+  static const uint8_t C[14][4] = {{192, 192, 192, 1}, {254, 254, 192, 2}, {254, 254, 91, 3}, {207, 242, 0, 4}, {160, 214, 37, 4}, {54, 201, 105, 4}, {0, 215, 215, 4},
+                                   {0, 166, 221, 4}, {0, 0, 254, 4}, {151, 48, 194, 4}, {217, 38, 199, 4}, {254, 0, 0, 4}, {160, 0, 0, 4}, {96, 96, 96, 4}};
+  int bd = 1 << 30;
   uint8_t cls = 0;
-  for (int i = 0; i < 11; i++) {
-    const float cr = C[i][0], cg = C[i][1], cb = C[i][2];
-    const float a = min(1.0f, (r * cr + g * cg + b * cb) / (cr * cr + cg * cg + cb * cb));
-    const float d = (r - a * cr) * (r - a * cr) + (g - a * cg) * (g - a * cg) + (b - a * cb) * (b - a * cb);
-    if (d < bd) { bd = d; ba = a; cls = C[i][3]; }
+  for (int i = 0; i < 14; i++) {
+    const int dr = r - C[i][0], dg = g - C[i][1], db = b - C[i][2], d = dr * dr + dg * dg + db * db;
+    if (d < bd) { bd = d; cls = C[i][3]; }
   }
-  return ba >= 0.4f ? cls : 0;
+  return cls;
 }
 
-static bool rnCovered() {                               // uydunun gördüğü alan
-  return fabs(homeLat) < 70.0 && fabs(homeLon) < 70.0;
+// Modelin alanı (29,5 - 70,5 K, 23,5 B - 62,5 D); kenarında menzil dairesinin bir bölümü boş kalır
+static bool rnCovered() {
+  return homeLat > 30.0 && homeLat < 70.0 && homeLon > -23.0 && homeLon < 62.0;
 }
 
-// İndirme görevi: önce son görüntünün saati, sonra görüntü. Sonuç rn->grid[cur ^ 1]
+// İçinde bulunulan saatin bittiği saat başı
+static uint32_t rnHour() {
+  return ((uint32_t)time(nullptr) / 3600UL + 1) * 3600UL;
+}
+
+// İndirme görevi. Sonuç rn->grid[cur ^ 1]
 static void rnRun() {
   const int k = rn->cur ^ 1;
   const RnView v = rn->view[k];
-  rn->same = false;
   rn->http = -1;
   if (WiFi.status() != WL_CONNECTED || tileBuf == nullptr) { rnReady = true; return; }
   size_t len = 0;
-  if (rn->isoMs == 0 || millis() - rn->isoMs > RN_EVERY_MS - 30000UL) {
-    const int code = satDownload("https://view.eumetsat.int/geoserver/mtg_fd/h40b/ows?service=WMS&version=1.3.0&request=GetCapabilities", len);
-    if (code != HTTP_CODE_OK) { rn->http = code != 0 ? code : -1; rnReady = true; return; }
-    tileBuf[min(len, TILE_BUF_SIZE - 1)] = '\0';
-    const char* p = strstr((const char*)tileBuf, "<Dimension name=\"time\" default=\"");
-    char iso[24] = "";
-    if (p != nullptr) snprintf(iso, sizeof(iso), "%.20s", p + 32);
-    if (satParseEpoch(iso) <= 0 || iso[19] != 'Z') { rn->http = -2; rnReady = true; return; }
-    snprintf(rn->iso, sizeof(rn->iso), "%s", iso);
-    rn->isoMs = millis() | 1;
-  }
-  rn->unix[k] = (uint32_t)satParseEpoch(rn->iso);
-  if (rn->have && rn->unix[k] == rn->unix[rn->cur] && memcmp(&rn->view[rn->cur], &v, sizeof(v)) == 0) {
-    rn->same = true;
-    rn->http = 0;
-    rnReady = true;
-    return;
-  }
+  const time_t tt = (time_t)rn->unix[k];
+  struct tm g;
+  gmtime_r(&tt, &g);
   const float dLat = v.range / 111.2f, dLon = dLat / cosf(min(85.0f, fabsf(v.lat) + dLat) * (float)DEG_TO_RAD);
-  char url[330];
-  snprintf(url, sizeof(url), "https://view.eumetsat.int/geoserver/wms?service=WMS&version=1.1.1&request=GetMap&layers=mtg_fd:h40b&styles=&srs=EPSG:4326"
-           "&bbox=%.4f,%.4f,%.4f,%.4f&width=%d&height=%d&format=image/png;%%20mode=8bit&transparent=true&time=%s",
-           v.lon - dLon, v.lat - dLat, v.lon + dLon, v.lat + dLat, RN_IMG, RN_IMG, rn->iso);
+  char url[340];
+  snprintf(url, sizeof(url), "https://maps.dwd.de/geoserver/dwd/wms?service=WMS&version=1.1.1&request=GetMap&layers=Icon-eu_reg00625_fd_sl_TOTPREC01H&styles=&srs=EPSG:4326"
+           "&bbox=%.4f,%.4f,%.4f,%.4f&width=%d&height=%d&format=image/png&transparent=true&time=%04d-%02d-%02dT%02d:00:00Z",
+           v.lon - dLon, v.lat - dLat, v.lon + dLon, v.lat + dLat, RN_IMG, RN_IMG, g.tm_year + 1900, g.tm_mon + 1, g.tm_mday, g.tm_hour);
   const int code = satDownload(url, len);
   if (code != HTTP_CODE_OK) { rn->http = code != 0 ? code : -1; rnReady = true; return; }
   LGFX_Sprite img;
@@ -108,7 +94,7 @@ static void rnRun() {
     }
     if ((j & 15) == 15) delay(1);                       // çekirdek 0'ın boş görevi çalışsın
   }
-  Serial.printf("Yagis (EUMETSAT H40B): %s, %u bayt, %d kare\n", rn->iso, (unsigned)len, wet);
+  Serial.printf("Yagis (DWD ICON-EU): %02d:00 UTC'ye kadar, %u bayt, %d kare\n", g.tm_hour, (unsigned)len, wet);
   rn->http = 0;
   rnReady = true;
 }
@@ -129,10 +115,10 @@ static void rnService(uint32_t now) {
     rnReady = false;
     rnBusy = false;
     if (rn->http == 0) {
-      rn->okMs = now;
-      if (!rn->same) { rn->cur ^= 1; rn->have = true; }
+      rn->cur ^= 1;
+      rn->have = true;
     } else {
-      Serial.printf("Yagis (EUMETSAT): alinamadi, hata %d\n", rn->http);
+      Serial.printf("Yagis (DWD): alinamadi, hata %d\n", rn->http);
     }
     rn->stale = false;                                  // (aşağıda yeniden bakılır)
     rnRedraw();
@@ -151,13 +137,14 @@ static void rnService(uint32_t now) {
     return;
   }
   if (WiFi.status() != WL_CONNECTED || fetchTaskHandle == nullptr || !rnCovered()) return;
-  uint32_t wait = rn->http != 0 ? RN_RETRY_MS : wifiMetered ? RN_SAVER_MS : RN_EVERY_MS;
-  if (rn->http == 0 && !rnFits()) wait = RN_GAP_MS;
-  if (rn->tried && now - rn->tryMs < wait) return;
+  if (unix < 1700000000UL) return;                      // saat henüz bilinmiyor
+  if (rn->http == 0 && rnFits() && rn->unix[rn->cur] == rnHour()) return;
+  if (rn->tried && now - rn->tryMs < (rn->http != 0 ? RN_RETRY_MS : RN_GAP_MS)) return;
   rn->tried = true;
   rn->tryMs = now;
   RnView& v = rn->view[rn->cur ^ 1];
   v.lat = (float)homeLat; v.lon = (float)homeLon; v.range = rangeKm; v.kx = R * X_CORR / rangeKm; v.ky = R * Y_CORR / rangeKm;
+  rn->unix[rn->cur ^ 1] = rnHour();
   rnBusy = true;
   rainJob = true;
   xTaskNotifyGive(fetchTaskHandle);
@@ -183,17 +170,15 @@ static void rnDraw(LGFX_Sprite& cv) {
     }
   }
   char t[48];
-  time_t at = show ? (time_t)rn->unix[rn->cur] : 0;
-  struct tm tmv;
-  if (show && localtime_r(&at, &tmv)) snprintf(t, sizeof(t), "%s %02d:%02d", tr("RAIN"), tmv.tm_hour, tmv.tm_min);
+  const time_t at = show ? (time_t)rn->unix[rn->cur] : 0, from = at - 3600;
+  struct tm t0, t1;
+  if (show && localtime_r(&from, &t0) && localtime_r(&at, &t1)) snprintf(t, sizeof(t), "%s %02d-%02d", tr("RAIN"), t0.tm_hour, t1.tm_hour);
   else snprintf(t, sizeof(t), "%s %s", tr("RAIN"), !rnCovered() ? "N/A" : rn != nullptr && (rn->http != 0 || rn->stale) ? "---" : "...");
   cv.setTextSize(1);
   cv.setTextDatum(top_left);
   cv.setTextColor(C_BLUE, C_BLACK);
   cv.drawString(t, 10, 465);
-  if (!show || !gmtime_r(&at, &tmv)) return;
-  snprintf(t, sizeof(t), "Contains modified EUMETSAT data %d", tmv.tm_year + 1900);      // (zorunlu kaynak yazısı; çevrilmez)
-  cv.setTextDatum(top_center);
-  cv.setTextColor(C_GREEN, C_BLACK);
-  cv.drawString(t, 268, 9);
+  if (!show) return;
+  cv.setTextColor(C_GREEN, C_BLACK);                    // (zorunlu kaynak yazısı; çevrilmez. LIGHTNING'inki üsttedir)
+  cv.drawString("Deutscher Wetterdienst, modified", 186, 465);
 }

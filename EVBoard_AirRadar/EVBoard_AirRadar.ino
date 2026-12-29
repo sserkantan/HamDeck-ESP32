@@ -136,7 +136,7 @@
 #include "src/konsol.h"                   // 5.74: seri satırların kopyası (siteye günlük); bundan sonra Serial = konsol, en sonda durmalı
 
 
-#define FW_VERSION "5.80.0"
+#define FW_VERSION "5.82.0"
 
 // ============================================================================
 // [1] KULLANICI AYARLARI
@@ -364,6 +364,7 @@ struct SatOrbit {
   double inclo, nodeo, ecco, argpo, mo, no;
   double aycof, con41, cc1, cc4, cc5, d2, d3, d4, delmo, eta, argpdot, omgcof, sinmao;
   double t2cof, t3cof, t4cof, t5cof, x1mth2, x7thm1, mdot, nodedot, xlcof, xmcof, nodecf;
+  double a0, sinio, cosio;  // geçiş aramasının her adımda yeniden hesaplamadığı değerler
 };
 
 // (Yapılar ilk fonksiyondan önce durmalı: Arduino fonksiyon bildirimlerini oraya ekler.)
@@ -375,6 +376,12 @@ struct SatLook {
   double subLatDeg, subLonDeg, altKm;     // uydunun altındaki nokta ve yüksekliği
   double eciX, eciY, eciZ;  // TEME/ECI konum vektörü (km): güneşlenme / gölge hesabı için
   bool   sunlit;            // true: uydu güneş ışığında, false: Yer'in gölgesinde
+};
+
+// Gözlemcinin Yer'e bağlı eksenlerdeki konumu (km) ve oradaki "yukarı" yönü
+struct SatObserver {
+  double x, y, z;
+  double ux, uy, uz;
 };
 
 // Bir geçiş: ufkun üstüne çıkış, en yüksek nokta, batış
@@ -462,10 +469,12 @@ enum { TI_WIFI = 0, TI_PIN, TI_CALL, TI_UNITS, TI_TZ, TI_SCREEN, TI_THEME, TI_SO
 static volatile bool kwJob = false, kwListJob = false;   // KiwiSDR bağlantısı ve alıcı listesi (85_kiwisdr.ino)
 const int KW_OWN = 4;                                    // kendi eklediğin KiwiSDR alıcıları (80_web.ino da kullanır)
 static volatile bool rainJob = false;                   // radarda yağış (46_radar_yagis.ino)
+static volatile bool ltngJob = false;                   // uydudan yıldırım (47_radar_yildirim.ino)
 static volatile bool altJob = false;                    // konum yüksekliği (48_konum.ino)
 static volatile bool vhfJob = false, vhfWxJob = false;   // VHF DX modülü (70_vhfdx.ino)
 static volatile bool siteJob = false;                   // site verisi (81_site.ino)
 static volatile bool fcJob = false;                     // hava durumu (76_hava.ino)
+static volatile bool fdJob = false;                     // hava ayrıntısı (76_hava_ayrinti.ino)
 static volatile bool ognJob = false, ognDdbJob = false, sondeJob = false;   // planörler ve balonlar (66_planor_balon.ino)
 static volatile bool sondeWsJob = false;                // balon izleme: SondeHub canlı akışına bağlan (67_balon_takip.ino)
 static volatile bool sondePredJob = false;              // SondeHub'ın iniş tahmini: yalnızca kullanıcı isteyince, tek istek (67_balon_takip.ino)
@@ -684,6 +693,9 @@ static bool satInit(SatOrbit& s) {
   s.delmo = delmotemp * delmotemp * delmotemp;
   s.sinmao = sin(s.mo);
   s.x7thm1 = 7.0 * cosio2 - 1.0;
+  s.a0 = ao;
+  s.sinio = sinio;
+  s.cosio = cosio;
   s.d2 = s.d3 = s.d4 = s.t3cof = s.t4cof = s.t5cof = 0.0;
   if (!s.simple) {
     const double cc1sq = s.cc1 * s.cc1;
@@ -845,9 +857,9 @@ static double satElevation(const SatOrbit& s, double t, double lat, double lon, 
   return satLookAt(s, t, lat, lon, altM, k) ? k.elDeg : -90.0;
 }
 
-// from anından başlayarak "hours" saat içindeki geçişleri bulur (en çok maxPasses).
+// PRECISE: her adımda tam hesap (satLookAt). from anından başlayarak "hours" saat içindeki geçişleri bulur (en çok maxPasses).
 // En yüksek noktası minElDeg'in altında kalan geçişler listeye alınmaz.
-static int satFindPasses(const SatOrbit& s, double lat, double lon, double altM, uint32_t from, int hours, float minElDeg, SatPass* passes, int maxPasses) {
+static int satFindPassesPrecise(const SatOrbit& s, double lat, double lon, double altM, uint32_t from, int hours, float minElDeg, SatPass* passes, int maxPasses) {
   const double end = (double)from + hours * 3600.0;
   const double periodS = SAT_TWOPI / s.no * 60.0;       // dolanma süresi (sn)
   int count = 0;
@@ -901,6 +913,215 @@ static int satFindPasses(const SatOrbit& s, double lat, double lon, double altM,
     if (!up && t >= end) break;
   }
   (void)elPrev;
+  return count;
+}
+
+// Hızlı aramanın (FAST) hafif konum hesabı: satPropagate ile aynı model, ama yalnızca konum (km, TEME). Hız yok;
+// pow ve atan2 yerine karekök ve küçük açı açılımı var. ESP32-S3'te double yazılımla hesaplandığı
+// için arama süresini bu işlemlerin sayısı belirler. satPropagate değişirse burası da değişmeli.
+static bool satPosition(const SatOrbit& s, double unixTime, double r[3]) {
+  if (!s.ok) return false;
+  const double t = (unixTime - s.epochUnix) / 60.0, t2 = t * t;
+  const double xmdf = s.mo + s.mdot * t, argpdf = s.argpo + s.argpdot * t;
+  const double nodem = s.nodeo + s.nodedot * t + s.nodecf * t2;
+  double argpm = argpdf, mm = xmdf;
+  double tempa = 1.0 - s.cc1 * t, tempe = s.bstar * s.cc4 * t, templ = s.t2cof * t2;
+  if (!s.simple) {
+    const double q = 1.0 + s.eta * cos(xmdf);
+    const double temp = s.omgcof * t + s.xmcof * (q * q * q - s.delmo);
+    mm = xmdf + temp;
+    argpm = argpdf - temp;
+    const double t3 = t2 * t, t4 = t3 * t;
+    tempa -= s.d2 * t2 + s.d3 * t3 + s.d4 * t4;
+    tempe += s.bstar * s.cc5 * (sin(mm) - s.sinmao);
+    templ += s.t3cof * t3 + t4 * (s.t4cof + t * s.t5cof);
+  }
+  if (tempa <= 0.0 || !isfinite(tempa)) return false;
+  const double am = s.a0 * tempa * tempa;
+  if (am < 0.95 || !isfinite(am)) return false;
+  double em = s.ecco - tempe;
+  if (em >= 1.0 || em < -0.001) return false;
+  if (em < 1.0e-6) em = 1.0e-6;
+  mm += s.no * templ;
+
+  // Uzun dönemli terimler ve Kepler denklemi
+  const double lp = 1.0 / (am * (1.0 - em * em));
+  const double axnl = em * cos(argpm), aynl = em * sin(argpm) + lp * s.aycof;
+  const double u = fmod(mm + argpm + lp * s.xlcof * axnl, SAT_TWOPI);
+  double eo1 = u, d = 1.0, sineo1 = 0.0, coseo1 = 1.0;
+  for (int k = 0; k < 10 && fabs(d) >= 1.0e-9; k++) {
+    sineo1 = sin(eo1);
+    coseo1 = cos(eo1);
+    d = (u - aynl * coseo1 + axnl * sineo1 - eo1) / (1.0 - coseo1 * axnl - sineo1 * aynl);
+    if (fabs(d) >= 0.95) d = d > 0.0 ? 0.95 : -0.95;
+    eo1 += d;
+  }
+  const double ecose = axnl * coseo1 + aynl * sineo1, esine = axnl * sineo1 - aynl * coseo1;
+  const double el2 = axnl * axnl + aynl * aynl, pl = am * (1.0 - el2);
+  if (!isfinite(pl) || pl <= 0.0) return false;
+
+  // Kısa dönemli terimler. Düzeltme açıları 0,002 radyandan küçük: sin / cos yeniden hesaplanmaz.
+  const double rl = am * (1.0 - ecose), betal = sqrt(1.0 - el2), k1 = esine / (1.0 + betal);
+  const double sinu = am / rl * (sineo1 - aynl - axnl * k1), cosu = am / rl * (coseo1 - axnl + aynl * k1);
+  const double sin2u = 2.0 * cosu * sinu, cos2u = 1.0 - 2.0 * sinu * sinu;
+  const double temp1 = 0.5 * SAT_J2 / pl, temp2 = temp1 / pl;
+  const double mrt = rl * (1.0 - 1.5 * temp2 * betal * s.con41) + 0.5 * temp1 * s.x1mth2 * cos2u;
+  if (!isfinite(mrt) || mrt < 1.0) return false;        // uydu düşmüş
+  const double dsu = -0.25 * temp2 * s.x7thm1 * sin2u, dinc = 1.5 * temp2 * s.cosio * s.sinio * cos2u;
+  const double sinsu = sinu + cosu * dsu - 0.5 * sinu * dsu * dsu, cossu = cosu - sinu * dsu - 0.5 * cosu * dsu * dsu;
+  const double sini = s.sinio + s.cosio * dinc, cosi = s.cosio - s.sinio * dinc;
+  const double xnode = nodem + 1.5 * temp2 * s.cosio * sin2u, snod = sin(xnode), cnod = cos(xnode);
+  const double k = mrt * SAT_RE;
+  r[0] = k * (cnod * cossu - snod * cosi * sinsu);
+  r[1] = k * (snod * cossu + cnod * cosi * sinsu);
+  r[2] = k * sini * sinsu;
+  return true;
+}
+
+static void satObserverSet(SatObserver& o, double latDeg, double lonDeg, double altM) {
+  const double A = 6378.137, E2 = 6.69437999014e-3;     // WGS-84 (satLookAt ile aynı)
+  const double lat = latDeg * SAT_DEG, lon = lonDeg * SAT_DEG, sl = sin(lat), cl = cos(lat);
+  const double N = A / sqrt(1.0 - E2 * sl * sl), h = altM / 1000.0;
+  o.ux = cl * cos(lon);
+  o.uy = cl * sin(lon);
+  o.uz = sl;
+  o.x = (N + h) * o.ux;
+  o.y = (N + h) * o.uy;
+  o.z = (N * (1.0 - E2) + h) * sl;
+}
+
+// Yüksekliğin sinüsü: ufkun üstünde artı. Arama yalnızca karşılaştırma yaptığı için dereceye çevrilmez.
+static double satElevSin(const SatOrbit& s, const SatObserver& o, double t) {
+  if (satYieldHook != nullptr && (++satEvalCount & 15) == 0) satYieldHook();
+  double r[3];
+  if (!satPosition(s, t, r)) return -1.0;
+  const double g = satGmst(t), cg = cos(g), sg = sin(g);
+  const double dx = cg * r[0] + sg * r[1] - o.x, dy = cg * r[1] - sg * r[0] - o.y, dz = r[2] - o.z;
+  return (o.ux * dx + o.uy * dy + o.uz * dz) / sqrt(dx * dx + dy * dy + dz * dz);
+}
+
+// Ufuk geçişi: ea ve eb (a ve b anlarındaki değerler) ters işaretli. Kirişler yöntemi (Illinois):
+// ikiye bölmenin 6 - 7 hesabı yerine çoğunlukla 2 - 3 hesap.
+static double satHorizonTime(const SatOrbit& s, const SatObserver& o, double a, double ea, double b, double eb) {
+  double m = b;
+  int side = 0;
+  for (int i = 0; i < 12; i++) {
+    const double next = (a * eb - b * ea) / (eb - ea);
+    if (i > 0 && fabs(next - m) < 0.2) return next;
+    m = next;
+    const double e = satElevSin(s, o, m);
+    if (fabs(e) < 2.0e-6) break;
+    if ((e > 0.0) == (eb > 0.0)) {
+      b = m; eb = e;
+      if (side == 1) ea *= 0.5;
+      side = 1;
+    } else {
+      a = m; ea = e;
+      if (side == -1) eb *= 0.5;
+      side = -1;
+    }
+  }
+  return m;
+}
+
+// a ile b arasındaki en yüksek an; x, içeride bilinen iyi bir nokta. Yükseklik tek tepelidir: Brent
+// yöntemi (parabol, uymazsa altın oran) üçe bölmenin ~30 hesabı yerine çoğunlukla 5 - 10 hesap yapar.
+static double satPeakTime(const SatOrbit& s, const SatObserver& o, double a, double b, double x) {
+  const double TOL = 0.4;                               // saniye
+  if (x <= a || x >= b) x = 0.5 * (a + b);
+  double w = x, v = x, ex = satElevSin(s, o, x), ew = ex, ev = ex, d = 0.0, prev = 0.0;
+  for (int i = 0; i < 40; i++) {
+    const double mid = 0.5 * (a + b);
+    if (fabs(x - mid) <= 2.0 * TOL - 0.5 * (b - a)) break;
+    bool parabola = false;
+    if (fabs(prev) > TOL) {
+      const double r = (x - w) * (ev - ex), q0 = (x - v) * (ew - ex);
+      double p = (x - v) * q0 - (x - w) * r, q = 2.0 * (q0 - r);
+      if (q > 0.0) p = -p;
+      q = fabs(q);
+      if (fabs(p) < fabs(0.5 * q * prev) && p > q * (a - x) && p < q * (b - x)) {
+        prev = d;
+        d = p / q;
+        parabola = true;
+      }
+    }
+    if (!parabola) {
+      prev = x < mid ? b - x : a - x;
+      d = 0.381966 * prev;
+    }
+    const double n = x + (fabs(d) >= TOL ? d : d > 0.0 ? TOL : -TOL), en = satElevSin(s, o, n);
+    if (en >= ex) {
+      if (n >= x) a = x; else b = x;
+      v = w; ev = ew;
+      w = x; ew = ex;
+      x = n; ex = en;
+    } else {
+      if (n < x) a = n; else b = n;
+      if (en >= ew || w == x) {
+        v = w; ev = ew;
+        w = n; ew = en;
+      } else if (en >= ev || v == x || v == w) {
+        v = n; ev = en;
+      }
+    }
+  }
+  return x;
+}
+
+// FAST: satFindPassesPrecise ile aynı arama, hafif konum hesabı ve daha az deneme ile (~5 kat kısa).
+static int satFindPassesFast(const SatOrbit& s, double lat, double lon, double altM, uint32_t from, int hours, float minElDeg, SatPass* passes, int maxPasses) {
+  if (!s.ok) return 0;
+  const double SIN50 = 0.766044443, SIN30 = 0.5, SIN12 = 0.207911691;
+  const double end = (double)from + hours * 3600.0;
+  const double periodS = SAT_TWOPI / s.no * 60.0;       // dolanma süresi (sn)
+  SatObserver obs;
+  satObserverSet(obs, lat, lon, altM);
+  int count = 0;
+  double t = from, elPrev = satElevSin(s, obs, t);
+  bool up = elPrev > 0.0, started = up;
+  double aos = t, bestT = t, bestEl = elPrev;           // bestT: geçişte şimdiye dek bakılan en yüksek an
+  while (t < end + 1800.0 && count < maxPasses) {       // süren bir geçiş pencereyi biraz aşabilir
+    // Uydu ufkun çok altındayken büyük adımlarla ilerlenir (hesap süresi için);
+    // ufka yaklaştıkça adım küçülür ki kısa geçişler kaçmasın.
+    // Adımlar alçak yörüngeli (400 km) bir uydunun o yükseklikten ufka en erken ne kadar sürede
+    // çıkabileceğine göre seçildi: -50 dereceden -30'a en az ~9 dk, -30'dan ufka ~11 dk, -12'den ~4 dk.
+    // Listeye giren en alçak geçiş (5 derece) birkaç dakika sürer: ufuk çevresinde 60 sn yeter.
+    const double step = up ? 60.0 : elPrev < -SIN50 ? 420.0 : elPrev < -SIN30 ? 300.0 : elPrev < -SIN12 ? 120.0 : 60.0;
+    const double tn = t + step, el = satElevSin(s, obs, tn);
+    if (!up && el > 0.0) {                              // doğuş
+      aos = satHorizonTime(s, obs, t, elPrev, tn, el);
+      up = true;
+      started = false;
+      bestT = tn;
+      bestEl = el;
+    } else if (up && el <= 0.0) {                       // batış
+      const double los = satHorizonTime(s, obs, t, elPrev, tn, el);
+      const double tca = satPeakTime(s, obs, aos, los, bestT);
+      SatLook ka, kt, kl;
+      if (aos < end && satLookAt(s, tca, lat, lon, altM, kt) && kt.elDeg >= minElDeg &&
+          satLookAt(s, aos, lat, lon, altM, ka) && satLookAt(s, los, lat, lon, altM, kl)) {
+        SatPass& p = passes[count++];
+        p.aos = (uint32_t)(aos + 0.5); p.tca = (uint32_t)(tca + 0.5); p.los = (uint32_t)(los + 0.5);
+        p.maxElDeg = (float)kt.elDeg;
+        p.azAosDeg = (float)ka.azDeg; p.azTcaDeg = (float)kt.azDeg; p.azLosDeg = (float)kl.azDeg;
+        p.inProgress = started;
+        p.sunlit = kt.sunlit;
+      }
+      up = false;
+      // Aynı uydu bir sonraki turundan önce yeniden doğamaz: yarım tur ileri atla
+      t = los + 0.5 * periodS;
+      elPrev = satElevSin(s, obs, t);
+      if (elPrev > 0.0) { t = los; elPrev = -0.0002; }  // (olağan dışı yörünge: atlama yapma)
+      if (t >= end) break;
+      continue;
+    } else if (up && el > bestEl) {
+      bestT = tn;
+      bestEl = el;
+    }
+    t = tn;
+    elPrev = el;
+    if (!up && t >= end) break;
+  }
   return count;
 }
 
@@ -1317,7 +1538,8 @@ uint8_t labelMode    = LABELS_LONG;
 bool    showTrails   = true;              // uçakların arkasında iz noktaları
 enum { RMAP_OFF = 0, RMAP_LINES, RMAP_ALL };
 uint8_t radarMap     = RMAP_ALL;          // 5.79: radarın altındaki harita (45_radar_harita.ino)
-bool    radarRain    = false;             // 5.79: uydudan yağış katmanı (46_radar_yagis.ino)
+bool    radarRain    = false;             // 5.79: yağış katmanı (46_radar_yagis.ino)
+bool    radarLtng    = false;             // 5.81: uydudan yıldırım katmanı (47_radar_yildirim.ino)
 static uint8_t radarRainGen = 0;          // katman değişti: arka plan yeniden çizilsin
 bool    smoothMotion = true;              // güncellemeler arasında konumu hız ve rotadan tahmin et
 
@@ -2173,6 +2395,7 @@ static const DataSource SOURCES[] = {
   {"ADSB.LOL", "https://api.adsb.lol/v2/lat/%.4f/lon/%.4f/dist/%d", true},
 };
 static const int NUM_SOURCES = sizeof(SOURCES) / sizeof(SOURCES[0]);
+static const int SRC_LOL     = 1;                       // SOURCES[] içindeki yeri
 static const int SRC_LOCAL   = NUM_SOURCES;             // bit 2: yerel LAN dump1090 / readsb
 static const int TOTAL_SOURCES = NUM_SOURCES + 1;
 
@@ -2185,6 +2408,11 @@ static const char* const SOURCE_MASK_NAME[8] = {
 static uint32_t sourceRetryMs[TOTAL_SOURCES] = {0};     // hata veren ağın yeniden deneneceği an
 const uint32_t SOURCE_BACKOFF_MS = 5UL * 60UL * 1000UL;
 const uint32_t LOCAL_BACKOFF_MS  = 30UL * 1000UL;       // yerel LAN alıcısı daha hızlı yeniden denenir
+// adsb.lol bir adrese günde 500 istek verir (x-ratelimit-limit: 500;w=86400), sonra gece yarısına (UTC) dek 429 der.
+// 10 saniyede bir sorulunca hak 1,5 saatte bitiyordu; adsb.fi cevap verirken 3 dakikada bir sorulur (günde en çok 480).
+const uint32_t LOL_GAP_MS = 3UL * 60UL * 1000UL;
+static uint32_t lolAskedMs = 0;                         // son istek (0: hiç sorulmadı)
+static float    lolLat = 0, lolLon = 0, lolRangeKm = 0; // o istekteki yer ve menzil: değişince beklenmez
 
 const float FAIL_RETRY_S = 30.0f;         // hata sonrası yeniden deneme aralığı
 
@@ -2466,7 +2694,9 @@ static int fetchFromSource(int idx, int& outCount) {
 
 // Bütün ağlardan veri çekip birleştirir. En az biri cevap verdiyse true döner;
 // maskOut hangilerinin verdiğini söyler. Biri çalışırken hata veren ağ 5 dakika
-// dinlendirilir (reddedilen istekleri üst üste yollamamak için).
+// dinlendirilir (reddedilen istekleri üst üste yollamamak için). adsb.lol'a, adsb.fi
+// cevap veriyorsa seyrek sorulur (LOL_GAP_MS); yalnızca orada görünen uçaklar arada
+// COAST_MS boyunca tahmini konumla sürer.
 static bool fetchAircraft(int& outCount, int& errorOut, int& maskOut) {
   outCount = 0;
   errorOut = 0;
@@ -2487,6 +2717,12 @@ static bool fetchAircraft(int& outCount, int& errorOut, int& maskOut) {
       const int idx = ORDER[o];
       if (idx == SRC_LOCAL && !haveLocal) continue;
       if (resting[idx] != (pass == 1)) continue;
+      if (idx == SRC_LOL) {
+        const bool moved = lolLat != (float)fetchLat || lolLon != (float)fetchLon || lolRangeKm != fetchRangeKm;
+        if ((maskOut & 1) != 0 && !moved && lolAskedMs != 0 && millis() - lolAskedMs < LOL_GAP_MS) continue;
+        lolAskedMs = millis() | 1;
+        lolLat = (float)fetchLat; lolLon = (float)fetchLon; lolRangeKm = fetchRangeKm;
+      }
       // Önceki kaynaktan bu yana geçen süreyi mevcut posAgeS değerlerine ekle
       if (outCount > 0 && lastSrcMs != 0) {
         const float dtS = (float)(millis() - lastSrcMs) / 1000.0f;
@@ -3044,7 +3280,7 @@ static void dmrConnect() {
 const uint32_t SAT_REFRESH_S = 12UL * 3600UL;     // öğelerin yenilenme aralığı
 const uint32_t SAT_BACKOFF_S = 6UL * 3600UL;      // hatadan sonra bekleme
 const uint32_t SAT_PARTIAL_RETRY_S = 30UL * 60UL; // kısmi indirme hatasında (ör. ISS eksik) erken yeniden deneme
-const uint32_t SAT_RECALC_S = 6UL * 3600UL;       // geçiş listesi bu aralıkla yeniden hesaplanır (kartta hesap ~25 sn sürüyor)
+const uint32_t SAT_RECALC_S = 6UL * 3600UL;       // geçiş listesi bu aralıkla yeniden hesaplanır (kartta PRECISE hesap ~30 sn sürüyor)
 const int      SAT_WINDOW_H = 48;                 // geçişler kaç saat ileriye kadar hesaplanır
 const int      SAT_MAX_PASSES = 160;              // bütün uyduların toplamı
 const int      SAT_PER_SAT = 40;                  // bir uydu için en çok
@@ -3056,6 +3292,7 @@ static const char* const DOP_MODE_LABEL[DOP_MODES] = {"5 kHz", "2.5 kHz", "1 kHz
 
 uint8_t  satMinElIdx = 0, satAlarmIdx = 1;        // ayarlar (kalıcı)
 uint8_t  satDopStepIdx = DOP_5K;                  // Doppler adım ayarı (kalıcı)
+uint8_t  satPrecise = 0;                          // geçiş araması (kalıcı): 0 FAST, 1 PRECISE
 uint16_t satEnabled = 0xFFFF;                     // izlenen uydular: SAT_LIST sırasıyla bit bit
 
 static SatOrbit* satOrbits = nullptr;             // [SAT_COUNT], PSRAM
@@ -3071,7 +3308,8 @@ static int       satPassCount = 0;
 static uint32_t  satPassesUnix = 0;               // geçiş listesinin hesaplandığı an
 static double    satPassLat = 0, satPassLon = 0;  // hangi konum,
 static uint8_t   satPassMinEl = 0;                // hangi en az yükseklik
-static uint16_t  satPassMask = 0;                 // ve hangi uydular için
+static uint16_t  satPassMask = 0;                 // hangi uydular için
+static uint8_t   satPassPrecise = 0;              // ve hangi yöntemle
 // Arka plan göreviyle paylaşılanlar
 static volatile bool satJob = false, satBusy = false, satReady = false;
 static bool      satWantFetch = false, satNewElements = false, satPendPartial = false;
@@ -3090,6 +3328,7 @@ static int       satPendCount = 0, satPendHttp = 0;
 static double    satJobLat = 0, satJobLon = 0, satJobAltM = 0.0;
 static uint8_t   satJobMinEl = 5;
 static uint16_t  satJobMask = 0;
+static uint8_t   satJobPrecise = 0;
 static uint32_t  satAllocFailMs = 0;
 
 static bool satAlloc() {
@@ -3276,7 +3515,8 @@ static void satRun() {
   satYieldHook = satYield;
   for (int k = 0; k < SAT_COUNT; k++) {
     if (SAT_LIST[k].catnr == 0 || !(satJobMask & satPendMask & (1u << k))) continue;
-    const int n = satFindPasses(satPendOrbits[k], satJobLat, satJobLon, satJobAltM, now, SAT_WINDOW_H, (float)satJobMinEl, one, SAT_PER_SAT);
+    const int n = satJobPrecise ? satFindPassesPrecise(satPendOrbits[k], satJobLat, satJobLon, satJobAltM, now, SAT_WINDOW_H, (float)satJobMinEl, one, SAT_PER_SAT)
+                                : satFindPassesFast(satPendOrbits[k], satJobLat, satJobLon, satJobAltM, now, SAT_WINDOW_H, (float)satJobMinEl, one, SAT_PER_SAT);
     for (int i = 0; i < n; i++) {
       one[i].sat = (uint8_t)k;
       if (satPendCount < SAT_MAX_PASSES) {
@@ -3299,7 +3539,7 @@ static void satRun() {
     vTaskDelay(pdMS_TO_TICKS(5));
   }
   satYieldHook = nullptr;
-  Serial.printf("Uydu gecisleri: %d gecis, hesap %lu ms\n", satPendCount, (unsigned long)(millis() - startMs));
+  Serial.printf("Uydu gecisleri: %d gecis, hesap %lu ms (%s)\n", satPendCount, (unsigned long)(millis() - startMs), satJobPrecise ? "hassas" : "hizli");
   satReady = true;
 }
 
@@ -4786,6 +5026,10 @@ static void fetchTask(void*) {
       TileBufLock tbGuard;
       if (tbGuard.locked) { rainJob = false; rnRun(); }
     }
+    if (ltngJob && !rptReady && !tileInUse) {
+      TileBufLock tbGuard;
+      if (tbGuard.locked) { ltngJob = false; ylRun(); }
+    }
     if (altJob && !rptReady && !tileInUse) {
       altJob = false;
       TileBufLock tbGuard;
@@ -4800,6 +5044,10 @@ static void fetchTask(void*) {
       fcJob = false;
       TileBufLock tbGuard;
       if (tbGuard.locked) fcRun();
+    }
+    if (fdJob && !rptReady && !tileInUse) {
+      TileBufLock tbGuard;
+      if (tbGuard.locked) { fdJob = false; fdRun(); }
     }
     if (siteJob && !rptReady && !tileInUse) {           // site verisi: yalnızca SITE DATA açıksa istenir
       TileBufLock tbGuard;
@@ -5185,7 +5433,7 @@ bool splitScreen = false;             // true: radar + liste aynı anda (800x480
 // 480x480'de o an gösterilen ekran
 enum { SCR_RADAR = 0, SCR_LIST, SCR_MENU, SCR_WIFI_LIST, SCR_KEYBOARD, SCR_WIFI_RESULT, SCR_TOUCH_TEST,
        SCR_SETTINGS, SCR_LOCATION, SCR_DETAIL, SCR_APRS, SCR_STATION, SCR_BEACON, SCR_MESSAGES, SCR_STATIONS, SCR_DMR, SCR_DMR_ACCOUNT, SCR_SAT,
-       SCR_HOME, SCR_COMMON, SCR_RESET, SCR_SYSINFO, SCR_SAT_INFO, SCR_SAT_PASS, SCR_SAT_PICK, SCR_HAM, SCR_HAM_CLOCK, SCR_HAM_BEACONS, SCR_HAM_BAND, SCR_HAM_SEG, SCR_HAM_RPT, SCR_HAM_RPTMAP, SCR_HAM_RPTINFO, SCR_HAM_PROP, SCR_MSG_VIEW, SCR_MSG_QUICK, SCR_MESH, SCR_MESH_MSG, SCR_MESH_NODES, SCR_MESH_NODE, SCR_MESH_MAP, SCR_MESH_FEED, SCR_SLEEP, SCR_SCREEN_LED, SCR_WIFI, SCR_WIFI_NET, SCR_HAM_TOOLS, SCR_HAM_GRID, SCR_HAM_CALC, SCR_HAM_REF, SCR_SAT_DOPPLER, SCR_WEB, SCR_SOUND, SCR_LOG, SCR_LOG_QSO, SCR_HAM_PREFIX, SCR_HAM_MORSE, SCR_HAM_CWRX, SCR_APRS_WX, SCR_SPOTS, SCR_SPOT, SCR_GPS, SCR_HAM_EMG, SCR_HAM_OPEN, SCR_HAM_DTMF, SCR_METAR, SCR_METAR_LIST, SCR_HAM_LOS, SCR_DXC, SCR_DXC_SPOT, SCR_GPS_SKY, SCR_HAM_AURORA, SCR_HAM_SSTV, SCR_SSTV_GAL, SCR_SSTV_VIEW, SCR_SSTV_SEND, SCR_HAM_VHFDX, SCR_APRS_RF, SCR_THEME, SCR_PROP_MENU, SCR_PROP_ALL, SCR_MOON, SCR_PROP_INFO, SCR_SAT_MAP, SCR_RF_LINKS, SCR_APRS_NET, SCR_APRS_FRIENDS, SCR_FORECAST, SCR_APRS_PROX, SCR_IONO, SCR_HAM_OPEN_DET, SCR_AIR_XTRA, SCR_SONDE_TRACK, SCR_HAM_CONTEST, SCR_QUAKE, SCR_DX_MENU, SCR_KEYER, SCR_HELPER, SCR_ACCOUNTS, SCR_HELPER_TEST, SCR_RADIO, SCR_RADIO_LOG, SCR_KIWI_LIST, SCR_KIWI, SCR_RADIO_KEYER, SCR_RADIO_CHANS, SCR_WEBRADIO_LIST, SCR_WEBRADIO, SCR_WEBRADIO_FIND, SCR_GLIDERS, SCR_SITE, SCR_SITE_MORE, SCR_LOOK, SCR_SSTV_EVT };
+       SCR_HOME, SCR_COMMON, SCR_RESET, SCR_SYSINFO, SCR_SAT_INFO, SCR_SAT_PASS, SCR_SAT_PICK, SCR_HAM, SCR_HAM_CLOCK, SCR_HAM_BEACONS, SCR_HAM_BAND, SCR_HAM_SEG, SCR_HAM_RPT, SCR_HAM_RPTMAP, SCR_HAM_RPTINFO, SCR_HAM_PROP, SCR_MSG_VIEW, SCR_MSG_QUICK, SCR_MESH, SCR_MESH_MSG, SCR_MESH_NODES, SCR_MESH_NODE, SCR_MESH_MAP, SCR_MESH_FEED, SCR_SLEEP, SCR_SCREEN_LED, SCR_WIFI, SCR_WIFI_NET, SCR_HAM_TOOLS, SCR_HAM_GRID, SCR_HAM_CALC, SCR_HAM_REF, SCR_SAT_DOPPLER, SCR_WEB, SCR_SOUND, SCR_LOG, SCR_LOG_QSO, SCR_HAM_PREFIX, SCR_HAM_MORSE, SCR_HAM_CWRX, SCR_APRS_WX, SCR_SPOTS, SCR_SPOT, SCR_GPS, SCR_HAM_EMG, SCR_HAM_OPEN, SCR_HAM_DTMF, SCR_METAR, SCR_METAR_LIST, SCR_HAM_LOS, SCR_DXC, SCR_DXC_SPOT, SCR_GPS_SKY, SCR_HAM_AURORA, SCR_HAM_SSTV, SCR_SSTV_GAL, SCR_SSTV_VIEW, SCR_SSTV_SEND, SCR_HAM_VHFDX, SCR_APRS_RF, SCR_THEME, SCR_PROP_MENU, SCR_PROP_ALL, SCR_MOON, SCR_PROP_INFO, SCR_SAT_MAP, SCR_RF_LINKS, SCR_APRS_NET, SCR_APRS_FRIENDS, SCR_FORECAST, SCR_APRS_PROX, SCR_IONO, SCR_HAM_OPEN_DET, SCR_AIR_XTRA, SCR_SONDE_TRACK, SCR_HAM_CONTEST, SCR_QUAKE, SCR_DX_MENU, SCR_KEYER, SCR_HELPER, SCR_ACCOUNTS, SCR_HELPER_TEST, SCR_RADIO, SCR_RADIO_LOG, SCR_KIWI_LIST, SCR_KIWI, SCR_RADIO_KEYER, SCR_RADIO_CHANS, SCR_WEBRADIO_LIST, SCR_WEBRADIO, SCR_WEBRADIO_FIND, SCR_GLIDERS, SCR_SITE, SCR_SITE_MORE, SCR_LOOK, SCR_SSTV_EVT, SCR_UNITS, SCR_TZ };
 int screen = SCR_RADAR;
 static uint32_t touchHeldMs = 0;                          // ekrana en son ne zaman, nerede dokunulduğu (basılı tutma)
 static int      touchHeldX = 0, touchHeldY = 0;
@@ -5864,6 +6112,7 @@ static void drawRadarOverlay(LGFX_Sprite& cv) {
   drawCrossLines(cv);
   drawDistanceLabels(cv);
   drawAngleScale(cv);
+  ylDraw(cv);                                           // 5.81: yıldırım, en üstte (47_radar_yildirim.ino)
 }
 
 static bool radarBgKeyChanged() {
@@ -6685,12 +6934,14 @@ static void loadSettings() {
   showTrails      = prefs.getUChar("trails", 1) != 0;
   radarMap        = prefs.getUChar("rmap", RMAP_ALL) % 3;
   radarRain       = prefs.getUChar("rrain", 0) != 0;
+  radarLtng       = prefs.getUChar("rltn", 0) != 0;
   smoothMotion    = prefs.getUChar("smooth", 1) != 0;
   dmrTurkey       = prefs.getUChar("dtr", 1) != 0;
   dmrVolIdx       = prefs.getUChar("dvol", 3) % 6;
   satMinElIdx     = prefs.getUChar("smin", 0) % SAT_MIN_EL_STEPS;
   satAlarmIdx     = prefs.getUChar("salarm", 1) % SAT_ALARM_STEPS;
   satDopStepIdx   = prefs.getUChar("sdop", DOP_5K) % DOP_MODES;
+  satPrecise      = prefs.getUChar("sprec", 0) ? 1 : 0;
   satEnabled      = prefs.getUShort("smask", 0xFFFF);
   for (int c = 0; c < SAT_CUSTOM_MAX; c++) {
     char kCat[8], kNam[8], kDn[8], kUp[8];
@@ -6793,12 +7044,14 @@ static void saveSettingsNow() {
   putU8Diff("trails", showTrails ? 1 : 0);
   putU8Diff("rmap", radarMap);
   putU8Diff("rrain", radarRain ? 1 : 0);
+  putU8Diff("rltn", radarLtng ? 1 : 0);
   putU8Diff("smooth", smoothMotion ? 1 : 0);
   putU8Diff("dtr", dmrTurkey ? 1 : 0);
   putU8Diff("dvol", dmrVolIdx);
   putU8Diff("smin", satMinElIdx);
   putU8Diff("salarm", satAlarmIdx);
   putU8Diff("sdop", satDopStepIdx);
+  putU8Diff("sprec", satPrecise);
   putU16Diff("smask", satEnabled);
   for (int c = 0; c < SAT_CUSTOM_MAX; c++) {
     char kCat[8], kNam[8], kDn[8], kUp[8];
@@ -6921,14 +7174,14 @@ const int STN_WX_X = 16, STN_GPS_X = 340, STN_BTN_W = 124;      // STATION (saat
 // Ayarlar sayfası hangi moddaysa onun ayarlarını gösterir (7 satırdan fazlaysa sayfalanır)
 const int SET_ROWS = 7;                   // bir ayar sayfasına sığan satır sayısı
 static int settingsPage = 0;              // çok sayfalı ayar listeleri için etkin sayfa (0..)
-enum { SET_RANGE = 0, SET_LABELS, SET_TRAILS, SET_MAP, SET_MOTION, SET_FILTER, SET_LOCAL_URL, SET_RAIN, RSET_ROWS };         // uçak radarı
+enum { SET_RANGE = 0, SET_LABELS, SET_TRAILS, SET_MAP, SET_MOTION, SET_FILTER, SET_LOCAL_URL, SET_RAIN, SET_LTNG, RSET_ROWS };         // uçak radarı
 enum { ASET_BEACON = 0, ASET_BRIGHT, ASET_LABELS, ASET_KEEP, ASET_BG, ASET_SERVER, ASET_PORT, ASET_CLEARMSG, ASET_MAPCACHE, ASET_LINKS, ASET_SITE, ASET_ROWS };
 static uint32_t aprsConfirmMs[2] = {0, 0};              // CLEAR satırlarına ilk dokunuşun anı (ikinci dokunuş onaylar)
 static int messageCountNow();                           // (mesaj sayısı; APRS bölümünde tanımlı)                                 // APRS
 enum { CSET_WIFI = 0, CSET_LOCATION, CSET_CALLSIGN, CSET_UNITS, CSET_TZ, CSET_TOUCH, CSET_SOUND, CSET_ROWS };   // ortak ayarlar
 const int CBTN_Y = 404, CBTN_H = 60, CBTN_W = 180, CBTN_BACK_X = 150, CBTN_SIDE_W = 124, CBTN_INFO_X = 16, CBTN_RST_X = 340;   // 5.49: SYS INFO, BACK (ortada), RESET
 enum { MSET_HOST = 0, MSET_PORT, MSET_TLS, MSET_USER, MSET_PASS, MSET_ROOT, MSET_CHAN, MSET_PSK_MODE, MSET_PSK, MSET_POS, MSET_BG, MSET_ROWS };  // MESH
-enum { SSET_MINEL = 0, SSET_ALARM, SSET_DOPSTEP, SSET_SATS, SSET_CUST1, SSET_CUST2, SSET_ROWS };          // uydular
+enum { SSET_MINEL = 0, SSET_ALARM, SSET_DOPSTEP, SSET_SATS, SSET_CUST1, SSET_CUST2, SSET_CALC, SSET_ROWS };          // uydular
 enum { DSET_ACCOUNT = 0, DSET_TURKEY, DSET_TG1, DSET_TG2, DSET_TG3, DSET_TG4, DSET_TG5, DSET_ROWS };                            // DMR
 
 // Birim takımları: (mesafe, irtifa, hız). Tek tek seçmek yerine üç hazır takım.
@@ -6977,6 +7230,7 @@ static void drawSettingRow(int row) {
     if (row == SSET_MINEL)       { snprintf(v, sizeof(v), tr("%d deg"), (int)SAT_MIN_EL[satMinElIdx]);       drawValueRow(slot, tr("LOWEST PASS SHOWN"), v); }
     else if (row == SSET_ALARM)  { snprintf(v, sizeof(v), tr("%d min before"), (int)SAT_ALARM_MIN[satAlarmIdx]); drawValueRow(slot, tr("ALARM"), v); }
     else if (row == SSET_DOPSTEP){ drawValueRow(slot, tr("DOPPLER STEP"), DOP_MODE_LABEL[satDopStepIdx]); }
+    else if (row == SSET_CALC)   { drawValueRow(slot, tr("PASS CALCULATION"), satPrecise ? tr("PRECISE") : tr("FAST")); }
     else if (row == SSET_SATS) {
       int on = 0, avail = 0;
       for (int k = 0; k < SAT_COUNT; k++) {
@@ -7055,7 +7309,8 @@ static void drawSettingRow(int row) {
     case SET_RANGE:     snprintf(v, sizeof(v), "%d %s", rangeInUnit(), unitDist ? "NM" : "km"); drawValueRow(slot, tr("RANGE"), v);    break;
     case SET_LABELS:    drawValueRow(slot, tr("LABELS"), labelMode == LABELS_SHORT ? tr("SHORT") : labelMode == LABELS_LONG ? tr("LONG") : tr("ALWAYS")); break;
     case SET_TRAILS:    drawValueRow(slot, tr("TRAILS"), showTrails ? tr("ON") : tr("OFF"));            break;
-    case SET_RAIN:      drawValueRow(slot, tr("RAIN (SATELLITE)"), radarRain ? tr("ON") : tr("OFF"));  break;
+    case SET_RAIN:      drawValueRow(slot, tr("RAIN (FORECAST)"), radarRain ? tr("ON") : tr("OFF"));  break;
+    case SET_LTNG:      drawValueRow(slot, tr("LIGHTNING (SATELLITE)"), radarLtng ? tr("ON") : tr("OFF"));  break;
     case SET_MAP:       drawValueRow(slot, tr("MAP"), radarMap == RMAP_ALL ? tr("MAP + AIRPORTS") : radarMap == RMAP_LINES ? tr("ON") : tr("OFF")); break;
     case SET_MOTION:    drawValueRow(slot, tr("MOTION"), smoothMotion ? tr("SMOOTH") : tr("STEPS"));    break;
     case SET_FILTER:    drawValueRow(slot, tr("FILTER"), tr(RFILT_LABEL[radarFilter]));             break;
@@ -7096,8 +7351,6 @@ static void drawSettings() {
 }
 
 // ---------- Ortak ayarlar (HOME > SETTINGS) ----------
-static void drawCommonRow(int row) { drawCommonTile(row); }   // (ayar değişince ilgili kutu yeniden çizilir)
-
 static void drawCommon() {                              // (5.24: dokuz kutu; çizimi 78_kutu_menuler.ino'da)
   uiTitle(tr("SETTINGS"));
   drawCommonTiles();
@@ -19298,6 +19551,9 @@ static void drawHomeStatus() {
   if (fcStormNow(nullptr)) {                            // yıldırım: sürüm yazısının yerine
     lcd.setTextColor(TFT_YELLOW, TFT_BLACK);            // 5.51.1: fırtına sırasında anten sökmek önerilmez (kabloya dokunmak tehlikelidir)
     lcd.drawString(tr("THUNDERSTORM FORECAST - do not touch the antenna or its cables in a storm"), 240, 452);
+  } else if (ylHomeLine(buf, sizeof(buf))) {            // 5.81: uydunun gördüğü yakın şimşek (47_radar_yildirim.ino)
+    lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
+    lcd.drawString(buf, 240, 452);
   } else if (memLow) {                                  // 5.51: iç bellek az
     lcd.setTextColor(uiRgb(255, 80, 80), TFT_BLACK);
     lcd.drawString(tr("LOW MEMORY - connections may fail (tap here for SYS INFO)"), 240, 452);
@@ -19604,6 +19860,8 @@ static void showScreen(int id) {
   else if (id == SCR_SITE)       drawSite();
   else if (id == SCR_SITE_MORE)  drawSiteMore();
   else if (id == SCR_LOOK)       drawLook();            // 05_arayuz.ino
+  else if (id == SCR_UNITS)      drawUnitsPick();       // 78_kutu_menuler.ino
+  else if (id == SCR_TZ)         drawTzPick();
   else if (id == SCR_SONDE_TRACK) drawSondeTrack();
   else if (id == SCR_HAM_TOOLS)  drawHamTools();
   else if (id == SCR_HAM_GRID)   drawHamGrid();
@@ -19986,6 +20244,7 @@ static void settingTap(int row) {
     }
     if (row == SSET_MINEL)       satMinElIdx = (uint8_t)((satMinElIdx + 1) % SAT_MIN_EL_STEPS);
     else if (row == SSET_ALARM)  satAlarmIdx = (uint8_t)((satAlarmIdx + 1) % SAT_ALARM_STEPS);
+    else if (row == SSET_CALC)   satPrecise = satPrecise ? 0 : 1;      // liste satService içinde yeniden hesaplanır
     else                         satDopStepIdx = (uint8_t)((satDopStepIdx + 1) % DOP_MODES);
     saveSettings();
     drawSettingRow(row);
@@ -20050,6 +20309,7 @@ static void settingTap(int row) {
     case SET_LABELS:    labelMode = (uint8_t)((labelMode + 1) % 3);          break;
     case SET_TRAILS:    showTrails = !showTrails;                            break;
     case SET_RAIN:      radarRain = !radarRain; radarRainGen++;              break;
+    case SET_LTNG:      radarLtng = !radarLtng; radarRainGen++;              break;
     case SET_MAP:       radarMap = (uint8_t)((radarMap + 2) % 3);            break;   // MAP + AIRPORTS > ON > OFF
     case SET_MOTION:    smoothMotion = !smoothMotion;                        break;
     case SET_FILTER:    radarFilter = (uint8_t)((radarFilter + 1) % RFILT_COUNT); needFullPush = true; drawSettingRow(row); return;
@@ -20061,7 +20321,6 @@ static void settingTap(int row) {
 
 // Ortak ayarlar sayfasında bir satıra dokunuldu
 static void commonTap(int row) {
-  char now[40];
   switch (row) {
     case CSET_WIFI:
       enterWifiSetup(false);
@@ -20072,24 +20331,12 @@ static void commonTap(int row) {
     case CSET_CALLSIGN:                                   // 5.56: kutu artık ACCOUNTS sayfasını açar (59_hesaplar.ino); çağrı işareti oradaki ilk satır
       showScreen(SCR_ACCOUNTS);
       return;
-    case CSET_UNITS: {
-      const int next = (unitPreset() + 1) % UNIT_PRESETS;
-      // Mesafe birimi değişiyorsa radarın menzili de değişir ve veri yenilenir
-      if (UNIT_PRESET[next][0] != unitDist) applyRange(rangeIdx, UNIT_PRESET[next][0]);
-      unitAlt = UNIT_PRESET[next][1];
-      unitSpd = UNIT_PRESET[next][2];
-      saveSettings();
-      drawCommonRow(row);
+    case CSET_UNITS:                                      // seçim sayfaları 78_kutu_menuler.ino'da: kutuya dokunmak ayarı değiştirmez
+      showScreen(SCR_UNITS);
       return;
-    }
-    case CSET_TZ: {
-      const int cur = tzPresetIndex();
-      const int next = (cur + 1) % TZ_PRESET_COUNT;
-      applyTimezone(TZ_PRESETS[next].posix);
-      saveSettings();
-      drawCommonRow(row);
+    case CSET_TZ:
+      showScreen(SCR_TZ);
       return;
-    }
     case CSET_TOUCH:
       showScreen(SCR_SCREEN_LED);
       return;
@@ -20157,7 +20404,7 @@ static void handleTap(int x, int y) {
       }
       if (y >= 444 && y < 466) {                        // 5.49: alt satırdaki uyarıya dokununca ilgili sayfa açılır
         char hl[96];
-        if (fcStormNow(nullptr))               stationWeather(SCR_HOME);      // yıldırım: hava sayfası (76_hava.ino)
+        if (fcStormNow(nullptr) || ylClose())  stationWeather(SCR_HOME);      // yıldırım: hava sayfası (76_hava.ino)
         else if (memLow)                       showScreen(SCR_SYSINFO);       // iç bellek az
         else if (qkHomeLine(hl, sizeof(hl)))   showScreen(SCR_QUAKE);         // deprem (61_deprem.ino)
         else if (fwHomeLine(hl, sizeof(hl)))   stationWeather(SCR_HOME);      // tahminden hava uyarısı
@@ -20512,6 +20759,12 @@ static void handleTap(int x, int y) {
 
     case SCR_LOOK:
       lookTap(x, y);
+      break;
+    case SCR_UNITS:
+      unitsPickTap(x, y);
+      break;
+    case SCR_TZ:
+      tzPickTap(x, y);
       break;
     case SCR_SITE_MORE:
       siteMoreTap(x, y);
@@ -21029,6 +21282,7 @@ static void memInitAll() {
   memInit_82_dil();
   memInit_83_site_gunluk();
   memInit_76_hava_uyari();
+  memInit_76_hava_ayrinti();
   memInit_87_site_yedek();
   memInit_85_kiwisdr();
   Serial.printf("Bellek: %d tablo PSRAM'de, %u bayt\n", memTabCount, (unsigned)memTabBytes);
@@ -21196,6 +21450,7 @@ void loop() {
   xtService(now);                                       // planörler (OGN) ve balonlar (SondeHub): 66_planor_balon.ino
   altService(now);
   rnService(now);                                       // radarda yağış (46_radar_yagis.ino)
+  ylService(now);                                       // uydudan yıldırım (47_radar_yildirim.ino)
   sstvService(now);
   sstvTxService(now);
   bgMemService(now);

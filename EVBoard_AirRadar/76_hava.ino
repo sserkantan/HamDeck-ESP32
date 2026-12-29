@@ -23,6 +23,7 @@ const int FC_D_N = 4;                                     // günlük tahmin
 const uint32_t FC_PAGE_S = 1800, FC_RETRY_S = 600, FC_STALE_S = 10800;
 enum { FCA_OFF = 0, FCA_SOUND, FCA_SILENT };
 const int FC_ALERT_X = 170, FC_ALERT_W = 140;           // sağında WARN düğmesi (76_hava_uyari.ino)
+const int FD_MORE_X = 408, FD_MORE_W = 60, FD_MORE_H = 48;    // WEATHER'daki MORE düğmesi
 const int FC_CLOCK_Y = 395, FC_CLOCK_H = 12;              // STATION CLOCK'taki hava satırı (dokununca sayfa)
 
 // İndirme görevinin yazdıkları (fcReady ile ana döngüye geçer)
@@ -229,21 +230,30 @@ static void fcStormAlertNow(int minutes) {
   uiBadgeKey = -1;
   if (minutes <= 0) Serial.println("Yildirim uyarisi: firtina simdi (Open-Meteo)");
   else Serial.printf("Yildirim uyarisi: firtina %d dakika icinde (Open-Meteo)\n", minutes);
+  fcStormSound();
+}
+
+static void fcStormSound() {
   if (fcAlert != FCA_SOUND) return;
   if (sndQuietNow()) { Serial.println("Yildirim uyarisi: sessiz saat, ses yok"); return; }
   screenWake();
   if (sndBegin()) { for (int k = 0; k < 3; k++) { audioBeep(523, 120); audioBeep(392, 220); } }
 }
 
-// Köşe etiketi
+// STORM uyarısı açık mı (47_radar_yildirim.ino)
+static bool fcStormOn() {
+  return fcAlert != FCA_OFF;
+}
+
+// Köşe etiketi: tahminde fırtına ya da uydunun 50 km içinde gördüğü şimşek
 static bool fcBadge(char* out, size_t cap) {
-  if (fcAlert == FCA_OFF || !fcStormNow(nullptr)) return false;
+  if (fcAlert == FCA_OFF || !(fcStormNow(nullptr) || ylClose())) return false;
   snprintf(out, cap, tr("STORM"));
   return true;
 }
 
 static int fcBadgeKey() {
-  return fcAlert != FCA_OFF && fcStormNow(nullptr) ? 3 * 100000000 : 0;
+  return fcAlert != FCA_OFF && (fcStormNow(nullptr) || ylClose()) ? 3 * 100000000 : 0;
 }
 
 // ---------- Kısa yazılar (başka sayfalar için) ----------
@@ -284,7 +294,9 @@ static void fcClockLine() {
   lcd.setTextSize(1);
   int mins = 0;
   const uint32_t unix = (uint32_t)time(nullptr);
-  if (fcStormNow(&mins)) {
+  if (ylHomeLine(buf, sizeof(buf))) {                   // 5.81: uydunun gördüğü şimşek (47_radar_yildirim.ino)
+    lcd.setTextColor(TFT_YELLOW, TFT_BLACK);
+  } else if (fcStormNow(&mins)) {
     // 5.51.1: fırtına başladıktan sonra anten ya da kablo sökmek önerilmez (yıldırım kablodan gelebilir); önceden uyarı ayrı
     if (mins <= 0) snprintf(buf, sizeof(buf), tr("THUNDERSTORM FORECAST NOW - do not touch the antenna or its cables"));
     else snprintf(buf, sizeof(buf), tr("THUNDERSTORM FORECAST IN ABOUT %d MIN - do not touch antenna cables in a storm"), mins);
@@ -303,6 +315,7 @@ static void fcClockLine() {
 
 // STATION (saat) sayfasındaki WEATHER düğmesi (ana dosya bu sekmenin değişkenlerini göremez)
 static void stationWeather(int backTo) {
+  fdSetOpen(false);
   fcBackTo = backTo;
   showScreen(SCR_FORECAST);
 }
@@ -310,6 +323,7 @@ static void stationWeather(int backTo) {
 static bool fcClockTap(int x, int y) {
   if (y < FC_CLOCK_Y - 23 || y >= 404 || x < 10 || x > 470) return false;   // satır ve haritanın alt kenarı (BACK 404'ten aşağıda)
   fcBackTo = SCR_HAM_CLOCK;
+  fdSetOpen(false);
   showScreen(SCR_FORECAST);
   return true;
 }
@@ -322,6 +336,7 @@ static bool fcWanted() {
 static void fcService(uint32_t now) {
   (void)now;
   if (!fcLoaded) fcLoad();
+  fdService();
   if (fcReady) {
     fcReady = false;
     fcBusy = false;
@@ -425,6 +440,7 @@ static void fcIcon(int code, int cx, int cy, int r, bool day) {
 static void drawForecastBody() {
   char buf[96], t[12];
   lcd.fillRect(MARGIN + 1, 44, 468, SATB_Y - 46, TFT_BLACK);
+  if (fdIsOpen()) { fdDrawBody(); return; }             // 5.81: MORE (76_hava_ayrinti.ino)
   const uint32_t unix = (uint32_t)time(nullptr);
   lcd.setTextDatum(top_left);
   if (fcFetchedUnix == 0) {
@@ -445,12 +461,14 @@ static void drawForecastBody() {
   int y0 = 50, mins = 0;
   char warn[96];
   const bool warned = fwText(warn, sizeof(warn)) > 0;
-  if (fcStormNow(&mins)) {
+  const bool seen = ylClose(), strip = seen || fcStormNow(&mins);
+  if (strip) {
     lcd.fillRoundRect(12, 48, 456, 26, 5, TFT_YELLOW);
     lcd.setTextDatum(middle_center);
     lcd.setTextSize(2);
     lcd.setTextColor(TFT_BLACK, TFT_YELLOW);
-    if (mins <= 0) snprintf(buf, sizeof(buf), tr("%s NOW"), fcStormHail() ? tr("STORM + HAIL") : tr("THUNDERSTORM"));
+    if (seen) { char near[40]; ylText(near, sizeof(near)); snprintf(buf, sizeof(buf), tr("LIGHTNING %s"), near); }   // 5.81: görülen, tahminden önce gelir
+    else if (mins <= 0) snprintf(buf, sizeof(buf), tr("%s NOW"), fcStormHail() ? tr("STORM + HAIL") : tr("THUNDERSTORM"));
     else snprintf(buf, sizeof(buf), tr("%s IN ~%d MIN"), fcStormHail() ? tr("STORM + HAIL") : tr("THUNDERSTORM"), mins);
     lcd.drawString(buf, 240, 61);
     y0 = 80;
@@ -484,10 +502,13 @@ static void drawForecastBody() {
   snprintf(buf, sizeof(buf), tr("wind %d %s %s"), isnan(fcCur[4]) ? 0 : fcWind(fcCur[4]), fcWindUnit(), isnan(fcCur[5]) ? "" : compass16(fcCur[5]));
   lcd.drawString(buf, 300, y0 + 48);
   if (!isnan(fcCur[6])) { snprintf(buf, sizeof(buf), tr("gusts %d %s"), fcWind(fcCur[6]), fcWindUnit()); lcd.drawString(buf, 300, y0 + 62); }
+  uiButton(FD_MORE_X, y0 + 4, FD_MORE_W, FD_MORE_H, tr("MORE"), false);
+  lcd.setTextDatum(top_left);
+  lcd.setTextSize(1);
   // Önümüzdeki saatler: 3 saat arayla 8 sütun
   int y = y0 + 86;
   lcd.drawFastHLine(12, y - 6, 456, greenDark);
-  const bool warnHere = warned && fcStormNow(nullptr);
+  const bool warnHere = warned && strip;
   lcd.setTextColor(warnHere ? (uint16_t)TFT_YELLOW : greenDim, TFT_BLACK);
   lcd.drawString(warnHere ? warn : tr("NEXT HOURS (local time, rain chance)"), 14, y);
   y += 14;
@@ -582,9 +603,15 @@ static void fcTick() {
 
 static void forecastTap(int x, int y) {
   if (inRect(x, y, SP3_BACK_X, SATB_Y, SP3_W, SATB_H)) {
+    if (fdIsOpen()) { fdSetOpen(false); showScreen(SCR_FORECAST); return; }
     const int to = fcBackTo >= 0 ? fcBackTo : SCR_HAM_CLOCK;      // 5.49: hava STATION sayfasında
     fcBackTo = -1;
     showScreen(to);
+    return;
+  }
+  if (!fdIsOpen() && fcFetchedUnix != 0 && x >= FD_MORE_X - 8 && y >= 48 && y < 140) {     // (uyarı şeridi varken düğme 30 piksel aşağıdadır)
+    fdSetOpen(true);
+    showScreen(SCR_FORECAST);
     return;
   }
   if (inRect(x, y, SP3_ALARM_X, SATB_Y, SP3_W, SATB_H)) {

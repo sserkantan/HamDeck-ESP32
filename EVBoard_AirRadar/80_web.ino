@@ -371,6 +371,7 @@ static size_t webConfigJson(bool pretty) {
   doc["radar"]["trails"] = showTrails;
   doc["radar"]["map"] = radarMap;
   doc["radar"]["rain"] = radarRain;
+  doc["radar"]["lightning"] = radarLtng;
   doc["radar"]["smooth"] = smoothMotion;
   doc["radar"]["openAlert"] = openAlert;
   doc["radar"]["auroraAlert"] = auroraAlert;
@@ -417,6 +418,7 @@ static size_t webConfigJson(bool pretty) {
   doc["sat"]["minElIdx"] = satMinElIdx;
   doc["sat"]["alarmIdx"] = satAlarmIdx;
   doc["sat"]["dopStepIdx"] = satDopStepIdx;
+  doc["sat"]["precise"] = satPrecise;
   doc["sat"]["enabled"] = satEnabled;
   for (int c = 0; c < SAT_CUSTOM_MAX; c++) {
     doc["sat"]["custom"][c]["catnr"]   = satCustom[c].catnr;
@@ -727,6 +729,7 @@ static bool webApply(const char* body, size_t len, char* err, size_t en) {
     if (doc["radar"]["labels"].is<int>())  { int v = doc["radar"]["labels"].as<int>(); if (v >= 0 && v <= LABELS_ALWAYS) labelMode = (uint8_t)v; }
     if (doc["radar"]["map"].is<int>())     { int v = doc["radar"]["map"].as<int>(); if (v >= 0 && v <= RMAP_ALL) radarMap = (uint8_t)v; }
     if (doc["radar"]["rain"].is<bool>())   { radarRain = doc["radar"]["rain"].as<bool>(); radarRainGen++; }
+    if (doc["radar"]["lightning"].is<bool>()) { radarLtng = doc["radar"]["lightning"].as<bool>(); radarRainGen++; }
     if (doc["radar"]["trails"].is<bool>()) showTrails = doc["radar"]["trails"].as<bool>();
     if (doc["radar"]["smooth"].is<bool>()) smoothMotion = doc["radar"]["smooth"].as<bool>();
     if (strcmp(adsbLocalUrl, nAdsbUrl) != 0) {
@@ -787,6 +790,7 @@ static bool webApply(const char* body, size_t len, char* err, size_t en) {
     if (doc["sat"]["minElIdx"].is<int>())   { int v = doc["sat"]["minElIdx"].as<int>();   if (v >= 0 && v < SAT_MIN_EL_STEPS) satMinElIdx = (uint8_t)v; }
     if (doc["sat"]["alarmIdx"].is<int>())   { int v = doc["sat"]["alarmIdx"].as<int>();   if (v >= 0 && v < SAT_ALARM_STEPS)  satAlarmIdx = (uint8_t)v; }
     if (doc["sat"]["dopStepIdx"].is<int>()) { int v = doc["sat"]["dopStepIdx"].as<int>(); if (v >= 0 && v < DOP_MODES)        satDopStepIdx = (uint8_t)v; }
+    if (doc["sat"]["precise"].is<int>())    satPrecise = doc["sat"]["precise"].as<int>() ? 1 : 0;
     if (doc["sat"]["enabled"].is<int>())    satEnabled = (uint16_t)(doc["sat"]["enabled"].as<int>() & 0xFFFF);
     if (doc["sat"]["custom"].is<JsonArray>()) {
       bool catChanged = false;

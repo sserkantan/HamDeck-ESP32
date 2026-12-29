@@ -15,7 +15,6 @@ Software comes first; extra hardware is left for last. The order may change; thi
   - MQTT for home automation (optional): publish heard APRS packets to the user's own broker. Publish only; packets arriving over MQTT are not sent to the network.
   - APRS decoder checks: add APRSPacketLib's test vectors (compressed positions, Mic-E longitude limits, lettered symbol tables) to the simulator.
 - Completing the repeater list (remaining TRAC records) and reviewing flagged rows.
-- Faster satellite pass calculation.
 - **DMR improvements** (on the BrandMeister Last Heard feed; ideas from bm_monitor, VoxDMR, BrandMeister Dashboard and DMRHub, no code taken):
   - Followed stations: a sound when a callsign or DMR ID on the list talks on any talkgroup; tap to listen to that group.
   - Private call alert: calls addressed to your own DMR ID.

@@ -8,7 +8,8 @@
 - Shows aircraft around a location of your choice on a radar screen with a rotating sweep.
 - Merges data from volunteer ADS-B networks (adsb.fi and adsb.lol) or a local LAN `dump1090` / `readsb` receiver (`LOCAL ADS-B`) using a streaming JSON parser.
 - Map under the radar: coasts, lakes, country and Turkish province borders, airports and runways (built in, not downloaded).
-- Satellite rain layer (off by default): the rain estimate of EUMETSAT is drawn with dots on the radar; it is not a weather radar measurement.
+- Rain forecast layer (off by default): the rain of the current hour from the ICON-EU model of DWD is drawn with dots on the radar; it is not a weather radar measurement.
+- Satellite lightning layer (off by default): flashes of the last 30 minutes on the radar; with the STORM alert on, a sound for a flash within 50 km. WEATHER > MORE: dew point, cloud, visibility, snow, storm energy, air quality, desert dust.
 - Quick filters (`ALL / MIL / EMG / LOW<10k / HI>10k`) and aircraft list sorted by distance.
 - Tap an aircraft for details: type, registration, altitude, speed, track, squawk, wind and route.
 - Sound and LED alarm for aircraft squawking 7500 / 7600 / 7700.

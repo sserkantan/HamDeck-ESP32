@@ -1,6 +1,6 @@
 # Kullanım kılavuzu
 
-HamDeck ESP32 (eski adı EVBoard AirRadar) v5.80.0 için. Cihazdaki yazılar İngilizce ya da Türkçe olabilir: dili [SETTINGS > DISPLAY](#display-screen--led) sayfasındaki **ENGLISH / TÜRKÇE** düğmesi değiştirir. Bu kılavuzda düğme ve satır adları İngilizce arayüzde göründüğü gibi yazılmıştır.
+HamDeck ESP32 (eski adı EVBoard AirRadar) v5.82.0 için. Cihazdaki yazılar İngilizce ya da Türkçe olabilir: dili [SETTINGS > DISPLAY](#display-screen--led) sayfasındaki **ENGLISH / TÜRKÇE** düğmesi değiştirir. Bu kılavuzda düğme ve satır adları İngilizce arayüzde göründüğü gibi yazılmıştır.
 
 [Ana sayfa](../README.md) · [English manual](MANUAL.md) · [Sürüm geçmişi](../CHANGELOG.md)
 
@@ -182,6 +182,9 @@ HOME > SETTINGS. Sayfa sekiz kutudur (sekizincisi sürüm 5.53'te eklenen [C6 BO
 <table><tr>
 <td align="center"><img src="img/manual/common-settings.png" width="240" alt="Ortak ayarlar"><br>Ortak ayarlar</td>
 <td align="center"><img src="img/manual/factory-reset.png" width="240" alt="Fabrika ayarları"><br>FACTORY RESET</td>
+</tr><tr>
+<td align="center"><img src="img/manual/settings-units.png" width="240" alt="Birim seçimi"><br>UNITS</td>
+<td align="center"><img src="img/manual/settings-timezone.png" width="240" alt="Saat dilimi seçimi"><br>TIME ZONE</td>
 </tr></table>
 
 | Satır | Açıklama |
@@ -189,8 +192,8 @@ HOME > SETTINGS. Sayfa sekiz kutudur (sekizincisi sürüm 5.53'te eklenen [C6 BO
 | WIFI | Kayıtlı ağlar, yeni ağ ekleme, ağ seçenekleri (aşağıda) |
 | LOCATION | Konum adı, enlem, boylam, yükseklik |
 | ACCOUNTS | Çağrı işareti (ör. TA1ABC ya da TA1ABC-7) ve giriş isteyen öteki hesaplar; [ACCOUNTS](#accounts-hesaplar) |
-| UNITS | Uzaklık, irtifa ve hız birimleri |
-| TIME ZONE | Yerel saat dilimi ve yaz saati (DST) kuralı; hazır POSIX TZ seçenekleri (varsayılan `TRT-3`) ya da web panelinden özel TZ dizesi |
+| UNITS | Uzaklık, irtifa ve hız birimleri. Kutu seçim sayfasını açar; seçili olan dolu görünür, BACK'e basmak bir şeyi değiştirmez |
+| TIME ZONE | Yerel saat dilimi ve yaz saati (DST) kuralı. Kutu on hazır seçeneğin sayfasını açar (varsayılan `UTC+3 (TR)`); özel TZ dizesi web panelinden girilir, o zaman hiçbir seçenek dolu görünmez |
 | DISPLAY | (Sayfanın başlığı SCREEN & LED'dir.) Ekranın kendiliğinden kapanması, durum LED'i, ekran yönü, dokunmatik testi (aşağıda) |
 | SOUND | Ses düzeyi, mesaj sesleri, dokunma sesi, sessiz saatler (aşağıda) |
 | SYS INFO | (Sürüm 5.51: iç bellek azalırsa bu sayfadaki bellek satırı kırmızı olur ve `LOW` yazar; HOME'un alt satırında da kırmızı `LOW MEMORY` uyarısı çıkar, dokununca bu sayfa açılır. Görürseniz seri porttaki `Bellek:` satırlarını bildirin.) Canlı sistem tanı sayfası: yazılım/donanım sürümü, çalışma süresi ve sıfırlama nedeni, WiFi/RSSI/kopma, iç bellek/DMA, PSRAM, görev yığın payı, FFat doluluğu, GPS/NMEA, zaman dilimi ve alt sistem durumu (web panelinde `/api/diag` olarak da sunulur) |
@@ -607,7 +610,7 @@ HOME > SETTINGS > SOUND. Kartın hoparlör bağlantısına bir hoparlör takıl�
 
 ## <a id="4-ucak-radari"></a>4. Uçak radarı
 
-Seçtiğiniz konumun çevresindeki uçakları gösterir. Veri iki gönüllü ADS-B ağından (adsb.fi ve adsb.lol) ve isteğe bağlı olarak yerel ağınızdaki `dump1090` / `readsb` alıcısından (`LOCAL ADS-B`) akışlı JSON ayrıştırıcıyla gelir.
+Seçtiğiniz konumun çevresindeki uçakları gösterir. Veri iki gönüllü ADS-B ağından (adsb.fi ve adsb.lol; günlük istek sınırı olan adsb.lol'a 3 dakikada bir, adsb.fi yanıt vermezse her seferinde sorulur) ve isteğe bağlı olarak yerel ağınızdaki `dump1090` / `readsb` alıcısından (`LOCAL ADS-B`) akışlı JSON ayrıştırıcıyla gelir.
 
 <table><tr>
 <td align="center"><img src="img/radar.png" width="240" alt="Radar"><br>Radar</td>
@@ -619,7 +622,8 @@ Seçtiğiniz konumun çevresindeki uçakları gösterir. Veri iki gönüllü ADS
 - **Boş yere dokunmak:** uzaklığa göre sıralı uçak listesi.
 - **Veriden düşen uçak** 90 saniye boyunca tahmini konumuyla gösterilir.
 - **Harita (sürüm 5.79):** radarın altında kıyılar ve göller (mavi), ülke ve Türkiye il sınırları (yeşil), meydanlar ve pistler görünür. Harita cihazın içindedir, internetten bir şey istemez. RADAR SETTINGS > MAP ile meydanlar ya da haritanın tamamı kapatılır. Çizgiler sadeleştirilmiştir (birkaç yüz metre, uzak ülkelerde birkaç kilometre sapabilir), seyrüseferde kullanılmaz.
-- **Yağış (sürüm 5.79, kapalı gelir):** RADAR SETTINGS ikinci sayfasındaki RAIN (SATELLITE) açılınca EUMETSAT'ın uydudan yağış tahmini haritanın altında noktalarla görünür: seyrek mavi saatte 4 mm'den az, sık mavi 4 - 10 mm, sarı 10 - 20 mm, kırmızı 20 mm ve üstü. Sol alttaki `RAIN 22:10` görüntünün saatidir ve genellikle yaklaşık 20 dakika geridedir; `---` görüntünün alınamadığını ya da 90 dakikadan eski olduğunu, `N/A` uydunun bulunduğunuz yeri görmediğini gösterir. Yalnızca radar ekranı açıkken 10 dakikada bir (Wi-Fi veri tasarrufunda 30 dakikada bir) indirilir, yaklaşık 10 - 25 kB. **Hava radarı ölçümü değildir:** yeri ve şiddeti sapabilir, görüntüde düz ek çizgileri olabilir; uyarı yerine kullanmayın.
+- **Yağış (sürüm 5.81.1'den beri hava modelinden, kapalı gelir):** RADAR SETTINGS ikinci sayfasındaki RAIN (FORECAST) açılınca Alman Meteoroloji Servisi'nin (DWD) ICON-EU modelinden, içinde bulunulan saatin yağış tahmini haritanın altında noktalarla görünür: seyrek mavi saatte 2 mm'den az, sık mavi 2 - 5 mm, sarı 5 - 10 mm, kırmızı 10 mm ve üstü. Sol alttaki `RAIN 10-11` tahminin ait olduğu saattir; `---` tahminin alınamadığını, `N/A` bulunduğunuz yerin modelin alanı (Avrupa ve çevresi) dışında kaldığını gösterir. Yalnızca radar ekranı açıkken saatte bir, ayrıca menzil ya da konum değişince indirilir, yaklaşık 2 - 5 kB. **Tahmindir, hava radarı ölçümü değildir:** saatin toplamını yaklaşık 7 km'lik karelerle gösterir; yağış o anda başlamamış ya da geçmiş olabilir, tek bir sağanağın yeri sapabilir. Uyarı yerine kullanmayın.
+- **Yıldırım (sürüm 5.81, kapalı gelir):** RADAR SETTINGS ikinci sayfasındaki LIGHTNING (SATELLITE) açılınca Meteosat-12 uydusunun son 30 dakikada gördüğü şimşekler küçük şimşek işaretleriyle görünür: sarı son 15 dakika, yeşil daha eski. Alttaki `LIGHTNING 22:15` son görüntünün saatidir; genellikle 10 - 15 dakika geridedir. `---` görüntünün alınamadığını, `N/A` uydunun bulunduğunuz yeri görmediğini gösterir. Radar açıkken 5 dakikada bir indirilir (veri tasarrufunda 15). Uydu buluttaki ışığı görür: işaret yıldırımın yere düştüğü noktayı göstermez, bazı şimşekler hiç görülmeyebilir. Yakındaki şimşekte ses için: [WEATHER](#weather) > STORM.
 - **Güzergâh** gönüllülerin tuttuğu listelerden gelir ve yanlış olabilir; uçağın konumu ve yönüyle bağdaşmayan güzergâh gösterilmez. Sürüm 5.79'dan beri önce VRS listesine, orada yoksa adsbdb'ye sorulur; aktarmalı uçuşta bütün meydanlar yazılır (ör. `DXB > IST > CGN`).
 - **Acil durum kodu (sürüm 5.11):** menzildeki bir uçak 7500 (kaçırılma), 7600 (telsiz arızası) ya da 7700 (genel acil durum) yayınlarsa radar onu kırmızı çizer, sol üstte kodu ve çağrı adını yazar, sesli uyarı verir ve LED hızlı kırmızı yanar. Aynı uçak 30 dakikada bir kez öter; uyarı uçağın ayrıntı sayfası açılınca, uçak listeden çıkınca ya da 10 dakika sonra susar. Ayar APRS acil durum alarmıyla ortaktır: SETTINGS > SOUND > EMERGENCY ALARM.
 - **AIRPORT WEATHER (MENU, sürüm 5.11):** önce konumunuzun 400 km çevresindeki METAR veren meydanların listesi gelir (sürüm 5.12): ICAO kodu, adı, uzaklığı, rüzgâr, sıcaklık ve uçuş kategorisi; en yakın 20 meydan, 10'arlı iki sayfa (**PAGE**). Meydan listesi günde bir (konum değişince hemen), raporlar sayfa açıkken 10 dakikada bir yenilenir. Bir satıra dokununca o meydanın ayrıntısı açılır; listede olmayan bir meydan için **CODE** ile dört harfli ICAO kodunu girin (ör. EGLL). Ayrıntı sayfası METAR ve TAF'ı gösterir (NOAA Aviation Weather Center, aviationweather.gov); orada **STATION** başka bir kod girmeye, **BACK** listeye dönmeye yarar. Rapor çözülür: rüzgâr (G = hamle), görüş, RVR ve rüzgâr kesmesi (WS), hava olayı, bulutlar, sıcaklık ve çiy noktası, QNH; sağ üstte uçuş kategorisi (VFR / MVFR / IFR / LIFR, ABD sınırlarına göre). **RWY** satırındaki `-` / `+` düğmeleriyle pist yönünü (10° adımlarla) seçerek karşı/arka rüzgâr ve yan rüzgâr bileşenlerini görebilirsiniz. Altta ham TAF, değişim gruplarından bölünmüş olarak yer alır. Sayfa açıkken 10 dakikada bir yenilenir; **UPDATE** en çok dakikada bir. Uçuş planlaması için değildir.
@@ -638,7 +642,8 @@ Seçtiğiniz konumun çevresindeki uçakları gösterir. Veri iki gönüllü ADS
 | TRAILS | Uçakların arkasındaki izler |
 | MAP | Radarın altındaki harita: MAP + AIRPORTS (ilk hâli) / ON (meydansız) / OFF |
 | MOTION | Güncellemeler arasında akıcı hareket |
-| RAIN (SATELLITE) | İkinci sayfada; uydudan yağış katmanı: ON / OFF (ilk hâli) |
+| RAIN (FORECAST) | İkinci sayfada; içinde bulunulan saatin yağış tahmini: ON / OFF (ilk hâli) |
+| LIGHTNING (SATELLITE) | İkinci sayfada; uydunun gördüğü şimşekler (sürüm 5.81): ON / OFF (ilk hâli) |
 | FILTER | Hızlı uçak süzgeci: ALL / MIL (askeri) / EMG (acil) / LOW<10k / HI>10k |
 | LOCAL ADS-B | Yerel ağınızdaki `dump1090` / `readsb` JSON adresi (ör. `http://192.168.1.50/data/aircraft.json`); boşsa yalnızca çevrimiçi ağlar kullanılır |
 
@@ -967,6 +972,7 @@ MENU > SATELLITE SETTINGS.
 | DOPPLER STEP | Doppler tablosu adımı: `5 kHz` / `2.5 kHz` / `1 kHz` / `LINEAR` (100 Hz, SSB/CW doğrusal uydular için) |
 | SATELLITES | İzlenecek uydular. RS-44 ve FO-29 için SSB/CW telsiz gerekir; FM el telsizi kullanıyorsanız kapatabilirsiniz |
 | CUSTOM SAT 1 / 2 | En çok 2 özel uydu için NORAD katalog numarası (`CATNR`; web panelinden de ayarlanır). Ad, frekanslar ve CTCSS tonu web panelinden girilir |
+| PASS CALCULATION | Geçiş listesinin hesaplanma yöntemi. `FAST` (başlangıç ayarı): kısa süren hesap. `PRECISE`: her adımda tam hesap yapan önceki yöntem; kartta yaklaşık 30 saniye sürer. Saatler en çok bir iki saniye, en yüksek açı en çok 0,1° kadar ayrılır. Satıra dokununca liste yeniden hesaplanır |
 
 ## 8b. MESH (Meshtastic)
 
@@ -1056,10 +1062,26 @@ HOME > STATION sayfasındaki **WEATHER** düğmesi ya da saat haritasının alt�
 
 Her tür için bir kez çalar, 12 saatten önce yinelenmez. **Resmî uyarı değildir:** ölçütler bu projenindir ve Open-Meteo tahmininden hesaplanır. Resmî uyarılar için [Meteoroloji Genel Müdürlüğü](https://www.mgm.gov.tr)'ne bakın.
 
+**Görülen şimşek** (sürüm 5.81): STORM açıkken cihaz, Meteosat-12 uydusunun şimşek görüntülerine de bakar (arka planda 10 dakikada bir, veri tasarrufunda 15; DMR modunda bakmaz). 50 km içinde şimşek görülmüşse ses verir (SOUND), WEATHER'ın üstünde `LIGHTNING 27km NW, 16 min ago`, HOME'un alt satırında ve saat sayfasında `LIGHTNING SEEN ...` yazar. Aynı fırtına için bir kez çalar; 50 km içinde şimşek görülmeyip eski görüntüler düşünce (son şimşekten yaklaşık 45 dakika sonra) yeniden kurulur. Görüntü 10 - 15 dakika geriden gelir, **erken uyarı değildir**; 50 km bu projenin seçimidir.
+
+**MORE** (sürüm 5.81): sağ üstteki düğme ayrıntıları açar, BACK tahmine döner.
+
+| Satır | Anlamı |
+|---|---|
+| LIGHTNING (SATELLITE) | son 30 dakikada görülen şimşek: uzaklık, yön, kaç dakika önce (500 km içinde) |
+| DEW POINT, CLOUD COVER, VISIBILITY | şimdiki çiy noktası, bulut ve görüş |
+| LOWEST VISIBILITY, SNOWFALL, STORM ENERGY | önümüzdeki 24 saatin en düşük görüşü, toplam karı ve en yüksek fırtına enerjisi (CAPE) |
+| AIR QUALITY, PM2.5 / PM10, DESERT DUST | Avrupa hava kalitesi endeksi (0 iyi, 100 üstü aşırı kötü), ince toz ve çöl tozu |
+
+Dikkat edilecek değerler turuncu yazar (görüş 1 km altı, kar 1 cm ve üstü, CAPE 1000 J/kg ve üstü, endeks 60 üstü). Değerler yalnızca bu sayfa açıkken, 30 dakikada bir alınır; hava kalitesi [Open-Meteo](https://open-meteo.com) üzerinden Copernicus CAMS tahminidir, ölçüm değildir.
+
 <table><tr>
 <td align="center"><img src="img/manual/weather.png" width="240" alt="Hava durumu"><br>WEATHER</td>
 <td align="center"><img src="img/manual/weather-storm.png" width="240" alt="Yıldırım uyarısı"><br>Yıldırım uyarısı</td>
 <td align="center"><img src="img/manual/weather-warn.png" width="240" alt="Tahminden hava uyarısı"><br>Hava uyarısı</td>
+</tr><tr>
+<td align="center"><img src="img/manual/weather-more.png" width="240" alt="MORE"><br>WEATHER > MORE</td>
+<td align="center"><img src="img/manual/radar-lightning.png" width="240" alt="LIGHTNING"><br>Radarda yıldırım</td>
 <td align="center"><img src="img/manual/ham-clock.png" width="240" alt="İstasyon saati"><br>STATION CLOCK'ta hava satırı</td>
 </tr></table>
 
