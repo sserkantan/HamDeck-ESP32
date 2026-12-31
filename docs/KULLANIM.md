@@ -1,6 +1,6 @@
 # Kullanım kılavuzu
 
-HamDeck ESP32 (eski adı EVBoard AirRadar) v5.82.0 için. Cihazdaki yazılar İngilizce ya da Türkçe olabilir: dili [SETTINGS > DISPLAY](#display-screen--led) sayfasındaki **ENGLISH / TÜRKÇE** düğmesi değiştirir. Bu kılavuzda düğme ve satır adları İngilizce arayüzde göründüğü gibi yazılmıştır.
+HamDeck ESP32 (eski adı EVBoard AirRadar) v5.84.0 için. Cihazdaki yazılar İngilizce ya da Türkçe olabilir: dili [SETTINGS > DISPLAY](#display-screen--led) sayfasındaki **ENGLISH / TÜRKÇE** düğmesi değiştirir. Bu kılavuzda düğme ve satır adları İngilizce arayüzde göründüğü gibi yazılmıştır.
 
 [Ana sayfa](../README.md) · [English manual](MANUAL.md) · [Sürüm geçmişi](../CHANGELOG.md)
 
@@ -387,7 +387,7 @@ HOME > **RADIO** (sürüm 5.66'ya kadar SETTINGS > C6 BOARD içindeydi). C6'ya b
 - **Kanal yazısına dokunmak** kanal listesini açar (sürüm 5.68, aşağıda).
 - **HOLD TO TALK:** basılı tutarken gönderir, bırakınca keser. Parmak düğmeden kayarsa ya da sayfa değişirse de keser. Tek gönderim en çok 10 saniyedir; süre dolunca `10 s limit reached` yazar, yeniden göndermek için bırakıp tekrar basın.
 - **- / + (THRESHOLD, sürüm 5.68):** hoparlör eşiği, 2-150 mV; hazır değer 20 mV. Gelen ses eşiği geçince hoparlör açılır, eşiğin dörtte üçünün altında yarım saniye kalınca susar. Altındaki yazı o anki düzeyi, çubuktaki sarı çizgi eşiği gösterir. Dip ses duyuluyorsa artırın, zayıf konuşmalar kesiliyorsa azaltın. Kayıt (LOG) da bu eşiğe uyar: eşik dip sesin altındaysa hoparlör ve kayıt hiç kapanmaz.
-- **- / + (MIC LEVEL):** giden sesin düzeyi, 1-10; KEYER'ın düzeyi de budur. Karşı taraf sizi zayıf duyuyorsa artırın, bozuk duyuyorsa azaltın.
+- **- / + (MIC LEVEL):** giden sesin düzeyi, 1-10; KEYER'ın düzeyi de budur. Mikrofonun tizleri biraz açılır bası kesilir ve kısık heceler yükseltilir (5.83.1). Karşı taraf sizi zayıf duyuyorsa artırın, bozuk duyuyorsa azaltın.
 - **TONE** (5.67'ye kadar TEST TONE): açıkken düğme konuşma yerine 800 ve 1300 Hz arasında gidip gelen bir ton ("dilidilidili") gönderir; düzeyi ayarlamak içindir. Sayfadan çıkınca kapanır.
 - Bırakınca üst satır neyin gittiğini yazar: deneme tonu ya da mikrofon ve mikrofonun en yüksek düzeyi.
 - **LISTEN:** kendiliğinden dinlemeyi açar / kapatır.
@@ -436,6 +436,24 @@ Telsizin sesi R13 ile zayıflatılır ve T1 trafosundan geçer. C6 eksi gerilim 
 ![Mikrofon devresi](img/manual/radio-schematic-mic-tr.png)
 
 Konuşma HamDeck'in mikrofonundan alınıp C6'ya gelir. GPIO18 sesi çok hızlı darbeler olarak verir; R1, C1, R2 ve C2 bunları yeniden sese çevirir. T2'den sonra R3 ile R4 sesi mikrofon düzeyine, yaklaşık yirmide bire indirir. C4 telsizin mikrofon ucundaki gerilimi devreden ayırır; artı bacağı telsiz tarafındadır. GPIO18 yalnızca gönderirken çalışır.
+
+**Parazit duyuluyorsa: PCM5102 (sürüm 5.83, C6 0.8.0, isteğe bağlı)**
+
+GPIO18'in sesi kartın 3,3 V hattındaki gürültüyü de taşır. PCM5102 modülü sesi kendi temiz beslemesiyle üretir. R2'yi sökün ve modülü bağlayın; C3, T2 ve sonrası aynı kalır.
+
+| PCM5102 | Nereye |
+|---|---|
+| VIN | C6 5V |
+| GND ve SCK | C6 GND |
+| BCK | GPIO6 |
+| LCK | GPIO7 |
+| DIN | GPIO2 |
+| L | 470 Ω ile C2 ve C3'ün birleştiği nokta (sökülen R2'nin alt deliği) |
+| G (ses toprağı) | C2'nin GND bacağı |
+
+L yerine R de kullanılabilir, ikisinde aynı ses vardır. Modülün arkasındaki köprüler çoğu modülde boş gelir, lehimlenmeleri gerekir: 1 = L, 2 = L, 3 = H, 4 = L. BCK, LCK ve DIN tellerini 10 cm'den kısa tutun. G'yi telsizin MIC − ucuna bağlamayın.
+
+Sonra SETTINGS > C6 BOARD sayfasında **UPDATE C6** ile C6'yı güncelleyin ve **RADIO MIC OUTPUT** düğmesine basıp PCM5102'yi seçin. R2 sökülüyken GPIO18 seçiliyse telsize ses gitmez.
 
 **3. Kanal ve PTT: 74HC595 ve optokuplörler**
 
@@ -1231,11 +1249,17 @@ PROPAGATION kutusu önce kutulu bir seçim sayfası açar: **ALL VIEW** (hepsini
 - **APRS direct:** APRS bağlantısı açıksa, bir istasyonun paketi aktarıcı kullanmadan 200 km'den uzak bir geçide düştüğünde sayılır; 144.800'de tropo olduğunun işaretidir. Balon ve uçak paketleri sayılmaz.
 - **Liste:** bölgenize gelen ya da bölgenizden duyulan, 150 km'den uzun son altı duyum: bant, mod, gönderen ve lokatörü, duyan ve lokatörü, sinyal (dB), uzaklık, olası tür, yaşı.
 - **ALERT ON:** bir bant OPEN olunca ses çalar (bant başına en çok 30 dakikada bir, sessiz saatlere uyar). Açıkken cihaz başka sayfalarda da PSK Reporter'a bağlı kalır; DATA SAVER işaretli ağda yalnızca sayfa açıkken bağlanır. **UPDATE** tropo tahminini yeniler (kendiliğinden 3 saatte bir).
+- **ES CLOUDS** düğmesi sporadik E bulutlarının sayfasını açar. Tek atlamalı bir sinyal yolun ortasında yansır; orta noktaları birbirine 150 km'den yakın olan, son 30 dakikadaki duyumlar bir bulut sayılır (6 m'de 450–2300 km, 2 m'de 900–2300 km).
+  - **foEs:** o yansıma için bulutun en az ne kadar güçlü olması gerektiği. **MUF:** aynı bulutun 2200 km'lik atlamada taşıyacağı frekans. **FROM YOU:** sizin o buluttan yansıtabileceğiniz en yüksek frekans ve sinyalin ineceği uzaklık. Sondaki `+` "en az" demektir: değerler duyulan en kısa atlamadan hesaplanır, gerçeği daha yüksek olabilir; ölçüm değildir.
+  - **Gidiş:** `NEW` son 10 dakikada göründü, `RISING` güçleniyor, `STEADY` aynı, `FADING` zayıflıyor. `1 REPORT` tek duyumdur, bulut olduğu kesin değildir (haritada içi boş daire).
+  - **2 m:** 6 m'de 450–500 km'lik kısa atlama varsa bulut 2 m'yi de taşıyabilir (IC8TEM'in kuralı); bulutta 2 m sinyali duyulduysa bu ayrıca yazar. İki durumda da bulut kırmızıdır; turuncu MUF 70 MHz ve üstü, sarı altıdır.
+  - Yalnızca sizin bölgenizin sinyalleri kullanılır; başka yerdeki bulutlar görünmez.
 - Bölgenizde 6 m / 2 m dijital mod dinleyen istasyon yoksa kutular boş kalır; bu, bandın kapalı olduğunu kanıtlamaz. WiFi ve saat gerekir.
 
 <table><tr>
 <td align="center"><img src="img/manual/ham-vhfdx.png" width="240" alt="VHF DX"><br>VHF DX: 6 m açık</td>
 <td align="center"><img src="img/manual/ham-vhfdx-duct.png" width="240" alt="Tropo"><br>Tropo göstergesi yüksek</td>
+<td align="center"><img src="img/manual/ham-es-clouds.png" width="240" alt="Es bulutları"><br>ES CLOUDS: iki bulut</td>
 </tr></table>
 
 **IONOSONDE** (sürüm 5.34; 5.49'dan beri HF INDICES sayfasındaki düğme) yakınınızdaki iyonosondaların ölçtüğü değerlerden yakın mesafe (NVIS) için en uygun bandı ve HF bantlarının kaba durumunu gösterir.

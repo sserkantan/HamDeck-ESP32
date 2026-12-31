@@ -2,6 +2,42 @@
 
 Yeni sürümler üstte. Sürüm numarası cihazda HOME ekranının altında (ve HOME > SETTINGS > SYS INFO sayfasında) yazar.
 
+## 5.84.0
+Sporadik E bulutları sayfası. C6 yazılımı 5.83.2 ile aynı (0.8.1); 5.82.1 - 5.83.2 değişiklikleri de bu sürümün içinde.
+- **VHF DX > ES CLOUDS (yeni düğme):** VHF DX'e gelen 6 m ve 2 m duyumlarından sporadik E bulutlarının yeri. Haritada bulutlar ve duyulan yollar; listede her bulutun karesi, uzaklığı ve yönü, en az foEs, 2200 km için MUF, sizin o bulutla ulaşabileceğiniz en yüksek frekans ve sinyalin ineceği uzaklık, duyum sayısı ve gidişi (`NEW`, `RISING`, `STEADY`, `FADING`).
+- 6 m'de 450 - 500 km'lik kısa bir atlama duyulursa ya da aynı bulutta 2 m sinyali varsa sayfa 2 m'yi ayrıca yazar. VHF DX'teki bant kutuları da bulutu gösterir.
+- Değerler hesaptır, ölçüm değildir ve alt sınırdır. Tek duyum bulut sayılmaz. Yalnızca bölgenize gelen ya da bölgenizden duyulan sinyaller kullanılır; başka yerdeki bulutlar görünmez.
+- Yeni bir servise bağlanılmaz, istek sayısı değişmedi.
+- Fikir ve 2 m kuralı: Costantino Cerrotta IC8TEM, E-LAYER ANALYZER (kod alınmadı).
+- Simülasyon: 3025 denetim geçti. GitHub Actions'ta derlendi (SUB2, SUB3 ve C6). **Kartta denendi (kullanıcı, 2026-12-31, SUB2): çalışıyor.** Aşağıdaki 5.82.1 - 5.83.2 değişiklikleri için de geçerlidir. ES CLOUDS'taki değerler gerçek bir açılışla karşılaştırılmadı.
+
+## 5.83.2
+Telsize giden ses daha gür. C6 yazılımı 0.8.1: **C6'yı da güncelleyin** (SETTINGS > C6 BOARD > UPDATE C6).
+- **PCM5102:** çıkış düzeyi iki katına çıktı (+6 dB). MIC LEVEL 5 artık eskiden 10'un verdiği düzeyi verir. Ses bozuk gelirse MIC LEVEL'ı düşürün. GPIO18 çıkışı değişmedi.
+- **RADIO KEYER > VOICE:** kayıtlar mikrofondaki gibi yükseltiliyor; önceden mikrofondan kısık gidiyordu.
+- Simülasyon: 3003 denetim geçti. **Kartta denenmedi.**
+
+## 5.83.1
+Telsize giden konuşma daha gür. C6 yazılımı değişmedi (0.8.0).
+- **RADIO > HOLD TO TALK:** deneme tonu iyi duyulurken konuşma az ve derinden geliyordu, çünkü konuşmanın ortalaması tepesinin çok altındadır. Kısık heceler artık daha çok yükseltiliyor (en çok 16 dB), 250 Hz'in altı kesiliyor ve konuşmanın tepesi 2,5 dB artıyor. Yapay konuşma sesiyle hesapta ortalama düzey yaklaşık 6 dB (iki kat) arttı.
+- Konuşma aralarında oda sesi de daha çok duyulur. Rahatsız ederse MIC LEVEL'ı düşürün.
+- Deneme tonu ve KEYER değişmedi.
+- Simülasyon: 3003 denetim geçti. **Kartta denenmedi.**
+
+## 5.83.0
+Telsize giden ses harici PCM5102 ses çeviricisinden de verilebilir. C6 yazılımı 0.8.0: **C6'yı da güncelleyin** (SETTINGS > C6 BOARD > UPDATE C6).
+- **SETTINGS > C6 BOARD > RADIO MIC OUTPUT:** GPIO18 (hazır değer, eski devre) ya da PCM5102. Seçim saklanır, sonraki göndermede geçerli olur. PCM5102 takılı değilse GPIO18'de bırakın.
+- **Neden:** GPIO18'in sesi kartın 3,3 V hattındaki gürültüyü de taşıyordu; yayında 1000 Hz civarında bir ses duyuluyordu. R2 sökülünce parazit kesildi, yani yol buydu.
+- **Bağlantı:** VIN > 5V, GND ve SCK > GND, BCK > GPIO6, LCK > GPIO7, DIN > GPIO2; L çıkışı 470 Ω ile C3'e, R2 sökülür. Ayrıntı kılavuzda.
+- Ses düzeyi iki çıkışta yakındır, PCM5102'de tizler biraz daha açık gelebilir.
+- Simülasyon: 3002 denetim geçti. **Kartta denendi (kullanıcı, 2026-12-30): PCM5102 modülün R çıkışından ses verdi, L çıkışından gelmedi.**
+
+## 5.82.1
+Telsize giden mikrofon sesi daha dolgun ve daha anlaşılır. C6 yazılımı değişmedi (0.7.0).
+- **RADIO > HOLD TO TALK:** ses karşıda derinden geliyordu. Tizler artık biraz açılıyor (çıkıştaki süzgeç 3 kHz'i hesapla 8 dB kadar kısıyordu, bunun 5 dB'i geri veriliyor) ve kısık heceler en çok 6 dB yükseltiliyor. En yüksek düzey aynı: onu yine MIC LEVEL belirler.
+- Deneme tonu ve KEYER değişmedi.
+- Simülasyon: 2993 denetim geçti. **Kartta denenmedi.**
+
 ## 5.82.0
 Birim ve saat dilimi için seçim sayfaları, hızlı uydu geçiş hesabı, ADSB.LOL düzeltmesi. 5.81.0 ve 5.81.1 de bu sürümün içinde. C6 yazılımı değişmedi (0.7.0).
 - **SETTINGS > UNITS ve TIME ZONE artık seçim sayfası açar.** Eskiden kutuya her dokunuş sıradaki seçeneğe geçiyordu, yanlışlıkla dokununca değişiklik fark edilmiyordu. Şimdi seçenekler birlikte görünür, seçili olan doludur; seçilmeden hiçbir şey değişmez.

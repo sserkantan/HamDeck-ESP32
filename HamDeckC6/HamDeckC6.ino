@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // =====================================================================================================
-// HamDeck yardımcı kartı: ESP32-C6-DevKitC-1 için temel yazılım                          sürüm 0.6.1
+// HamDeck yardımcı kartı: ESP32-C6-DevKitC-1 için temel yazılım                          sürüm 0.8.1
 //
 // Ekran kartıyla (ESP32-S3) tanışır, saniyede bir nabız yollar, günlük satırı aktarır ve (0.2.0'dan beri)
 // AYNI ÜÇ TELDEN GÜNCELLENİR: yeni yazılım S3'ten parça parça gelir, yedek bölüme yazılır, SHA-256 özeti
@@ -13,6 +13,8 @@
 // 0.6.0: telsize gönderme. Kanal ve PTT 74HC595 + optokuplörlerle sürülür, S3'ten gelen ses GPIO18'den telsizin mikrofon
 // girişine verilir. Güvenlik kuralları (süre sınırı, bağlantı / ses kesilince bırakma) c6_core.h'dedir.
 // 0.6.1: ses çıkışı (GPIO18) yalnızca gönderirken açıktır; elle mandala basılınca C6'dan telsize hiçbir ses gitmez.
+// 0.8.0: giden ses istenirse harici PCM5102 çevirgecinden çıkar (HamDeck'te SETTINGS > C6 BOARD'dan seçilir).
+// 0.8.1: PCM5102'nin düzeyi iki katına çıktı (0.8.0'da konuşma karşıda az duyuluyordu).
 //
 // Geri dönüş: güncellemeden sonra yeni yazılım 90 saniye içinde S3 ile tanışamazsa ya da üç kez üst üste
 // tanışamadan yeniden başlarsa C6 kendiliğinden önceki yazılıma döner (önceki yazılım öbür bölümde durur).
@@ -30,6 +32,8 @@
 // Telsiz (TYT-5000):  GPIO19 -> 74HC595 14 (SER), GPIO20 -> 11 (SRCLK), GPIO21 -> 12 (RCLK), GPIO11 -> 13 (OE; 3V3'e
 //                10 kΩ ŞART: yazılım hazır olana ve kart yeniden başlarken PTT'yi kapalı tutar). 595 beslemesi 3V3.
 //                Q0..Q3 kanal, Q4 PTT optokuplörü. GPIO18 -> 1k/47n x2 -> 10 uF -> trafo -> 10k/470 -> 1 uF -> MIC.
+//                PCM5102 seçilirse GPIO18 yerine: GPIO6 -> BCK, GPIO7 -> LCK, GPIO2 -> DIN; SCK -> GND, VIN -> 5V.
+//                L çıkışı -> 470 ohm -> 10 uF'ın artı ucu (R2 sökülür).
 // Seri konsol: kartın "UART" yazan USB ucu. Durum LED'i (GPIO8): mavi = S3 aranıyor,
 // yeşil = bağlı, mor = güncelleme alınıyor.
 //
@@ -41,11 +45,12 @@
 #include <Preferences.h>
 #include <Update.h>
 #include <driver/i2s_pdm.h>
+#include <driver/i2s_std.h>
 #include <esp_adc/adc_continuous.h>
 #include <esp_task_wdt.h>
 #include "src/c6_core.h"
 
-#define FW_VERSION "0.7.0"
+#define FW_VERSION "0.8.1"
 
 const uint32_t CONFIRM_MS = 90000;                       // güncellemeden sonra bu sürede S3 ile tanışılamazsa geri dön
 const uint8_t  CONFIRM_BOOTS = 3;                        // ya da onaysız bu kadar açılıştan sonra
@@ -170,11 +175,12 @@ static int micAdcRead(int16_t* out, int maxSamples, void*) {
 
 // ---------- telsize gönderme (0.6.0): kanal ve PTT (74HC595), mikrofon sesi (I2S'in PDM çıkışı) ----------
 const int PIN_SR_DATA = 19, PIN_SR_CLK = 20, PIN_SR_LATCH = 21, PIN_SR_OE = 11, PIN_MIC_OUT = 18;
+const int PIN_DAC_BCK = 6, PIN_DAC_LCK = 7, PIN_DAC_DIN = 2;      // PCM5102 (isteğe bağlı)
 const uint32_t TX_WDT_MS = 2000;                         // gönderirken döngü takılırsa kart yeniden başlar, OE direnci PTT'yi bırakır
 // İndeks 1..16: kanal anahtarının Gray maskesi (Q0..Q3); kullanıcının Arduino'da denediği tablo
 static const uint8_t CH_TO_MASK[17] = {0, 0, 2, 10, 8, 12, 14, 6, 4, 5, 7, 15, 13, 9, 11, 3, 1};
 static i2s_chan_handle_t txOutChan = nullptr;
-static bool txWdtOn = false;
+static bool txWdtOn = false, txOutDac = false;
 
 static void radioOut(uint8_t channel, bool pttOn) {
   digitalWrite(PIN_SR_LATCH, LOW);
@@ -207,17 +213,43 @@ static void txOutEnd() {
   i2s_channel_disable(txOutChan);
   i2s_del_channel(txOutChan);
   txOutChan = nullptr;
-  digitalWrite(PIN_MIC_OUT, LOW);                        // sürücü ucu bıraktı: boşta kalıp parazit toplamasın
-  pinMode(PIN_MIC_OUT, OUTPUT);
+  const int pdm[] = {PIN_MIC_OUT}, dac[] = {PIN_DAC_BCK, PIN_DAC_LCK, PIN_DAC_DIN};
+  for (int i = 0; i < (txOutDac ? 3 : 1); i++) {         // sürücü uçları bıraktı: boşta kalıp parazit toplamasın
+    const int pin = txOutDac ? dac[i] : pdm[i];
+    digitalWrite(pin, LOW);
+    pinMode(pin, OUTPUT);
+  }
 }
 
-static bool txOutBegin() {
+// PCM5102: SCK GND'de, saati BCK'den üretir; 16 kHz'te bunun için BCK 64 kat (1,024 MHz) olmalı: iki kanal x 32 bit
+static bool dacBegin() {
+  i2s_std_config_t sc = {
+    .clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG((uint32_t)lk::AUDIO_RATE),
+    .slot_cfg = I2S_STD_PHILIPS_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_32BIT, I2S_SLOT_MODE_STEREO),
+    .gpio_cfg = {},
+  };
+  sc.gpio_cfg.mclk = GPIO_NUM_NC;
+  sc.gpio_cfg.bclk = (gpio_num_t)PIN_DAC_BCK;
+  sc.gpio_cfg.ws = (gpio_num_t)PIN_DAC_LCK;
+  sc.gpio_cfg.dout = (gpio_num_t)PIN_DAC_DIN;
+  sc.gpio_cfg.din = GPIO_NUM_NC;
+  return i2s_channel_init_std_mode(txOutChan, &sc) == ESP_OK;
+}
+
+static bool txOutBegin(bool dac) {
   txOutEnd();
+  txOutDac = dac;
   i2s_chan_config_t cc = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_0, I2S_ROLE_MASTER);
   cc.dma_desc_num = 4;
   cc.dma_frame_num = 160;                                // 4 x 10 ms
   cc.auto_clear = true;
   if (i2s_new_channel(&cc, &txOutChan, nullptr) != ESP_OK) { txOutChan = nullptr; return false; }
+  if (dac) {
+    if (dacBegin() && i2s_channel_enable(txOutChan) == ESP_OK) return true;
+    i2s_del_channel(txOutChan);
+    txOutChan = nullptr;
+    return false;
+  }
   i2s_pdm_tx_config_t pc = {
     .clk_cfg = I2S_PDM_TX_CLK_DAC_DEFAULT_CONFIG((uint32_t)lk::AUDIO_RATE),
     .slot_cfg = I2S_PDM_TX_SLOT_PCM_FMT_DAC_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_MONO),
@@ -237,12 +269,25 @@ static bool txOutBegin() {
 static int txOutWrite(const int16_t* s, int n, void*) {
   if (txOutChan == nullptr) return 0;
   size_t done = 0;
+  if (txOutDac) {                                        // aynı ses iki kanala, 32 bitin üst yarısına
+    static int32_t f[160 * 2];
+    int sent = 0;
+    while (sent < n) {
+      const int m = n - sent > 160 ? 160 : n - sent;
+      for (int i = 0; i < m; i++) f[2 * i] = f[2 * i + 1] = (int32_t)s[sent + i] * 65536;
+      done = 0;
+      i2s_channel_write(txOutChan, f, (size_t)m * 8, &done, 0);
+      sent += (int)(done / 8);
+      if (done < (size_t)m * 8) break;                   // çıkış dolu
+    }
+    return sent;
+  }
   i2s_channel_write(txOutChan, s, (size_t)n * sizeof(int16_t), &done, 0);      // beklemez: sığdığı kadar
   return (int)(done / sizeof(int16_t));
 }
 
 static bool radioSetPins(uint8_t channel, bool pttOn, void*) {
-  if (pttOn && !txOutBegin()) { radioOut(channel, false); return false; }
+  if (pttOn && !txOutBegin(core.txDac)) { radioOut(channel, false); return false; }
   if (pttOn && !txWdtOn) { enableLoopWDT(); txWdtOn = true; }
   radioOut(channel, pttOn);
   if (pttOn) return true;
@@ -302,10 +347,11 @@ void setup() {
   core.micStart = micAdcStart;
   core.micStop = micAdcStop;
   core.micRead = micAdcRead;
-  if (txOutBegin()) {                                    // sınama: açılabiliyor mu
+  if (txOutBegin(false)) {                               // sınama: açılabiliyor mu
     txOutEnd();
     core.radioSet = radioSetPins;
     core.txWrite = txOutWrite;
+    core.dacOk = true;
     core.modules |= 1u << lk::M_RADIO;
   } else Serial.println("Telsiz: ses cikisi (GPIO18) acilamadi; gonderme kapali");
   core.begin(millis());

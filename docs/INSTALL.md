@@ -54,6 +54,7 @@ EVBoard_AirRadar/
 ├── 68_acilimlar.ino      (VHF / UHF OPENINGS pages: paged list and opening details)
 ├── 69_dx_yeni_ulke.ino   (DX CLUSTER: new country / new band marks from the device's own logbook)
 ├── 70_vhfdx.ino          (VHF DX module: PSK Reporter MQTT, tropo index, APRS direct)
+├── 70_vhfdx_es.ino       (VHF DX > ES CLOUDS: sporadic E clouds, foEs and MUF from the same reports)
 ├── 71_iyonosonda.ino     (ionosonde / NVIS page: foF2, MUF, NVIS band)
 ├── 72_rf_baglanti.ino    (APRS RF links: who hears whom directly, list and map layer)
 ├── 73_aprs_ag.ino        (APRS network: digipeaters, my packets, frequencies, bulletins, telemetry, PHG)
@@ -109,7 +110,7 @@ If "ESP32 Dev Module" is selected the build stops with a `Bus_RGB` error; pick t
   ```bash
   pio run -e sub2   # or -e sub3
   ```
-- **GitHub Actions CI (`.github/workflows/build.yml`):** compiles both `sub2` and `sub3` profiles and validates `Code/repeaters.csv` on every push/PR. When a new version reaches `main`, it puts the compiled files on the [Releases](https://github.com/sserkantan/HamDeck-ESP32/releases) page.
+- **GitHub Actions CI (`.github/workflows/build.yml`):** compiles both `sub2` and `sub3` profiles and validates `Code/repeaters.csv` on every code push to `main` and on pull requests. When a new version reaches `main`, it puts the compiled files on the [Releases](https://github.com/sserkantan/HamDeck-ESP32/releases) page.
 - **Internal RAM budget (`scripts/check_ram_budget.py`):** the automatic build compares the total of the static variables (`Global variables use`) with the limit in `scripts/bellek_butcesi.txt` and fails above it. Large tables are kept in PSRAM (version 5.52).
 - **Repeater list validator (`scripts/validate_repeaters.py`):**
   ```bash

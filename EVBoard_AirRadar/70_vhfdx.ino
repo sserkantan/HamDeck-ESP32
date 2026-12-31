@@ -31,6 +31,7 @@ const int      VHF_MAX = 80;
 
 struct VhfSpot {
   uint32_t unix;
+  uint32_t first;                                       // aynı çift ilk ne zaman duyuldu (yarım saatten uzun arada yeniden başlar)
   uint32_t hz;
   uint16_t km;
   int8_t   snr;
@@ -200,6 +201,7 @@ static void vhfHandleSpot(const char* json, size_t len) {
   VhfSpot n;
   memset(&n, 0, sizeof(n));
   n.unix = t;
+  n.first = at >= 0 && t >= vhfSpots[at].unix && t - vhfSpots[at].unix <= 1800UL ? vhfSpots[at].first : t;
   n.hz = doc["f"] | 0u;
   n.km = km > 65000.0f ? 65000 : (uint16_t)lroundf(km);
   const int rp = doc["rp"] | 0;
@@ -304,7 +306,7 @@ static void vhfSave() {
 }
 
 static bool vhfWanted() {                               // bağlantı gerekli mi: sayfa açık ya da uyarı açık (tasarruflu ağda yalnızca sayfada)
-  return screen == SCR_HAM_VHFDX || screen == SCR_PROP_ALL || (vhfAlert && !wifiMetered);
+  return screen == SCR_HAM_VHFDX || screen == SCR_HAM_ES || screen == SCR_PROP_ALL || (vhfAlert && !wifiMetered);
 }
 
 // ---------- Tropo göstergesi ----------
@@ -524,6 +526,7 @@ static void vhfService(uint32_t now) {
     vhfDrawMs = now;
     drawVhfBody();
   }
+  esService(now);
 }
 
 // ---------- ekran ----------
@@ -537,6 +540,7 @@ static void vhfAge(uint32_t t, char* out, size_t cap) {
 
 static void drawVhfBody() {
   char buf[128], age[12];
+  esCompute();                                          // 70_vhfdx_es.ino
   lcd.fillRect(MARGIN + 1, 44, 468, 356, TFT_BLACK);
   // Bant kutuları
   for (int b = 0; b < VHF_BANDS; b++) {
@@ -560,8 +564,9 @@ static void drawVhfBody() {
     else snprintf(buf, sizeof(buf), tr("no long paths heard near you"));
     lcd.setTextColor(vhfFarN[b] ? (uint16_t)TFT_WHITE : greenDim, TFT_BLACK);
     lcd.drawString(buf, x + 10, 100);
-    lcd.setTextColor(greenDim, TFT_BLACK);
-    lcd.drawString(b == 0 ? tr("Es season: May-Aug, also Dec") : tr("Es rare; tropo with high pressure"), x + 10, 116);
+    const bool es = esBoxLine(b, buf, sizeof(buf));
+    lcd.setTextColor(es ? (uint16_t)TFT_YELLOW : greenDim, TFT_BLACK);
+    lcd.drawString(es ? buf : b == 0 ? tr("Es season: May-Aug, also Dec") : tr("Es rare; tropo with high pressure"), x + 10, 116);
   }
   // Tropo göstergesi ve 72 saatlik çubuklar
   const float now = vhfTropoNow();
@@ -646,24 +651,28 @@ static void drawVhfBody() {
   lcd.drawString(vhfAlert ? tr("ALERT: sound when a band opens; stays connected in the background") : tr("rough guide only: the index is not a forecast map"), 240, 390);
 }
 
+const int VDB_X = 20, VDB_DX = 111, VDB_W = 107;        // alt düğmeler: ALERT, UPDATE, ES CLOUDS, BACK
+
 static void drawVhfDx() {
   uiTitle(tr("VHF DX"));
   if (vhfSpots != nullptr) vhfRecompute(false);
   drawVhfBody();
   vhfDrawMs = millis();
-  uiButton(SP3_BACK_X, SATB_Y, SP3_W, SATB_H, vhfAlert ? tr("ALERT ON") : tr("ALERT OFF"), vhfAlert != 0);
-  uiButton(SP3_DOP_X, SATB_Y, SP3_W, SATB_H, tr("UPDATE"), vhfWxBusy);
-  uiButton(SP3_ALARM_X, SATB_Y, SP3_W, SATB_H, tr("BACK"), false);
+  uiButton(VDB_X, SATB_Y, VDB_W, SATB_H, vhfAlert ? tr("ALERT ON") : tr("ALERT OFF"), vhfAlert != 0);
+  uiButton(VDB_X + VDB_DX, SATB_Y, VDB_W, SATB_H, tr("UPDATE"), vhfWxBusy);
+  uiButton(VDB_X + 2 * VDB_DX, SATB_Y, VDB_W, SATB_H, tr("ES CLOUDS"), false);
+  uiButton(VDB_X + 3 * VDB_DX, SATB_Y, VDB_W, SATB_H, tr("BACK"), false);
 }
 
 static void vhfTap(int x, int y) {
-  if (inRect(x, y, SP3_ALARM_X, SATB_Y, SP3_W, SATB_H)) { showScreen(SCR_PROP_MENU); return; }
-  if (inRect(x, y, SP3_DOP_X, SATB_Y, SP3_W, SATB_H)) {
+  if (inRect(x, y, VDB_X + 3 * VDB_DX, SATB_Y, VDB_W, SATB_H)) { showScreen(SCR_PROP_MENU); return; }
+  if (inRect(x, y, VDB_X + 2 * VDB_DX, SATB_Y, VDB_W, SATB_H)) { showScreen(SCR_HAM_ES); return; }
+  if (inRect(x, y, VDB_X + VDB_DX, SATB_Y, VDB_W, SATB_H)) {
     const uint32_t unix = (uint32_t)time(nullptr);
     if (vhfWxTriedUnix == 0 || unix - vhfWxTriedUnix >= 60) { vhfWxRequest(); drawVhfDx(); }      // elle: dakikada en çok bir
     return;
   }
-  if (inRect(x, y, SP3_BACK_X, SATB_Y, SP3_W, SATB_H)) {
+  if (inRect(x, y, VDB_X, SATB_Y, VDB_W, SATB_H)) {
     vhfAlert = (uint8_t)!vhfAlert;
     lcd.fillScreen(TFT_BLACK);                          // (kayıt sırasında ekran titrer)
     vhfSave();

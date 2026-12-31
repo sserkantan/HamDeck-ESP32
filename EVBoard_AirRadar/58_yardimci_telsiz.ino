@@ -32,6 +32,10 @@ const uint32_t RD_HOLD_MS = 120;                         // dokunmatik bu kadar 
 const uint32_t RD_KEY_MS = 800;                          // C6 bu sürede "gönderiyorum" demezse vazgeçilir
 const int      RD_LEAD = 10;                             // başta 50 ms sessiz parça: verici otursun
 const int      RD_LEVELS = 10;
+const float    RD_TREBLE = 1.0f;                         // mikrofonda tiz payı: 1 kHz +1, 3 kHz +5 dB
+const float    RD_BASS = 0.0935f;                       // bas süzgecinin katsayısı: 16 kHz'te 250 Hz
+const float    RD_MIC = 4.0f / 3.0f;                    // konuşmanın tepesi tondan 2,5 dB yukarıda: ortalaması tondan çok düşük, 10'da tam ölçeğe yakın
+const float    RD_COMP = 5.0f;                          // sıkıştırma: kısık ses en çok (1 + RD_COMP) kat
 // Deneme tonu iki ses arasında gidip gelir ("dilidilidili"): karşıda sabit bir uğultu, ötme ya da telsizin kendi bip'iyle karışmaz
 const uint32_t RD_TONE_LO = 800, RD_TONE_HI = 1300;     // Hz
 const uint32_t RD_TONE_PARTS = 18;                      // her ses 90 ms (5 ms'lik parça sayısı)
@@ -77,22 +81,29 @@ static int rdTarget() {
   return 2400 * rdLevel;                                 // giden sesin tepe değeri: 2400 .. 24000 (tam ölçek 32767)
 }
 
-// Ses görevinden (yalnızca gönderirken): doğru bileşeni çıkarır, tepeyi hedefe getirir, halkaya yazar
+// Ses görevinden (yalnızca gönderirken): doğru bileşeni çıkarır, tizleri açar, tepeyi hedefe getirir, sıkıştırır, halkaya yazar.
+// Tiz: GPIO18'deki iki RC (1k / 47n) 3 kHz'i yaklaşık 8 dB kısar, ses boğuk çıkar; ilk fark onun bir bölümünü geri verir.
+// Bas: 250 Hz'in altı yavaşça kesilir (RD_BASS); uğultu tepeyi doldurup konuşmayı geride bırakmasın.
+// Sıkıştırma: (1 + k) u / (1 + k |u|) tepeyi değiştirmez, kısık heceleri en çok 16 dB yükseltir (k = 5); aynı tepe değerinde ses daha dolu duyulur.
 static void rdMicFeed(const int16_t* s, int n) {
-  static float dc = 0, env = 0;
-  if (rdDspReset) { rdDspReset = false; dc = n > 0 ? s[0] : 0; env = 0; }
+  static float dc = 0, bass = 0, env = 0, last = 0;
+  if (rdDspReset) { rdDspReset = false; dc = n > 0 ? s[0] : 0; bass = 0; env = 0; last = 0; }
   if (rdRing == nullptr || rdTone) return;
-  const float target = (float)rdTarget();
+  const float target = (float)rdTarget() * RD_MIC;
   int pk = 0;
   float raw = 0;
   for (int i = 0; i < n; i++) {
     dc += ((float)s[i] - dc) * (1.0f / 256.0f);
-    const float x = (float)s[i] - dc, a = fabsf(x);
-    if (a > raw) raw = a;
-    if (a > env) env = a; else env -= env * (1.0f / 6400.0f);      // ~0,4 s'de iner: heceler arasında kazanç oynamaz
+    const float mic = (float)s[i] - dc;
+    if (fabsf(mic) > raw) raw = fabsf(mic);
+    bass += (mic - bass) * RD_BASS;
+    const float in = mic - bass, x = in + RD_TREBLE * (in - last), a = fabsf(x);
+    last = in;
+    if (a > env) env = a; else env -= env * (1.0f / 3200.0f);      // ~0,2 s'de iner: vurgulu heceden sonrakiler geride kalmasın
     float g = env > 1.0f ? target / env : 8.0f;
     if (g > 8.0f) g = 8.0f;                              // fısıltıda en çok 18 dB: oda gürültüsü öne çıkmasın
-    const int v = (int)(x * g);
+    const float u = x * g / target;                      // -1 .. 1
+    const int v = (int)(target * (1.0f + RD_COMP) * u / (1.0f + RD_COMP * fabsf(u)));
     if (abs(v) > pk) pk = abs(v);
     if (rdHead - rdTail < RD_RING) { rdRing[rdHead & (RD_RING - 1)] = (int16_t)v; rdHead = rdHead + 1; }
   }
@@ -141,6 +152,7 @@ static void rdSendPart(const int16_t* s) {
   w.u32(lk::AUD_COUNTER, rdCounter);
   w.put(lk::AUD_PCM, pcm, sizeof(pcm));
   w.u8(lk::AUD_PTT, rdKey ? 2 : 1);
+  if (hkDac && (hkFeatures & lk::FEAT_RADIO_DAC)) w.u8(lk::AUD_OUT, 1);      // C6: PCM5102 çıkışı
   hkSend(lk::T_STREAM, lk::M_RADIO, lk::RADIO_AUDIO_TX, rdSeq++, p, w.len);
   rdCounter += lk::AUDIO_FRAME;
   rdSent++;

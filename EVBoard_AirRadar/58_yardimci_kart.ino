@@ -24,7 +24,7 @@
 
 const int      PIN_LINK_RX = 19, PIN_LINK_TX = 20;
 const uint32_t HK_HELLO_MS = 2000, HK_PULSE_MS = 1000, HK_LOST_MS = 3500;
-const int      HKB_BACK_X = 8, HKB_BACK_W = 68, HKB_UPD_X = 80, HKB_UPD_W = 128, HKB_TEST_X = 212, HKB_TEST_W = 150, HKB_ONOFF_X = 366, HKB_ONOFF_W = 106;    // (5.57: TEST; 5.66: RADIO ana menüde)
+const int      HKB_BACK_X = 8, HKB_BACK_W = 68, HKB_UPD_X = 80, HKB_UPD_W = 128, HKB_TEST_X = 212, HKB_TEST_W = 150, HKB_ONOFF_X = 366, HKB_ONOFF_W = 106, HKB_OUT_X = 16, HKB_OUT_Y = 346, HKB_OUT_W = 448, HKB_OUT_H = 50;    // (5.57: TEST; 5.66: RADIO ana menüde)
 enum { HK_OFF = 0, HK_SEARCH, HK_ONLINE, HK_MISMATCH };
 // güncelleme durumu
 enum { HU_IDLE = 0, HU_BEGIN, HU_DATA, HU_END, HU_REBOOT, HU_DONE, HU_FAIL };
@@ -80,6 +80,8 @@ static volatile int  hkRxCore = -1;                     // seri kesmenin kuruldu
 static TaskHandle_t hkRxTaskHandle = nullptr;
 static uint32_t hkUptimeS = 0, hkFreeHeap = 0, hkTxFrames = 0, hkPongs = 0, hkLost = 0, hkEvents = 0;
 
+static bool hkDac = false;                               // telsize giden ses C6'da PCM5102'den mi çıksın (NVS: c6dac; kapalı: GPIO18)
+
 static bool hkEnabled() {
   return hkOn;
 }
@@ -88,6 +90,7 @@ static void hkLoad() {
   Preferences prefs;
   prefs.begin("airradar", true);
   hkOn = prefs.getUChar("c6on", 0) != 0;
+  hkDac = prefs.getUChar("c6dac", 0) != 0;
   prefs.end();
   hkLoaded = true;
 }
@@ -214,6 +217,14 @@ static void hkSetOn(bool on) {
   prefs.putUChar("c6on", on ? 1 : 0);
   prefs.end();
   if (on) hkOpen(); else hkClose();
+}
+
+static void hkSetDac(bool on) {
+  hkDac = on;
+  Preferences prefs;
+  prefs.begin("airradar", false);
+  prefs.putUChar("c6dac", on ? 1 : 0);
+  prefs.end();
 }
 
 // ---------- C6'nın güncellenmesi ----------
@@ -580,10 +591,17 @@ static const char* hkUpdLabel(bool* hot) {
   return tr("REINSTALL");
 }
 
+// Telsize giden sesin C6'daki çıkışı; dokununca değişir. PCM5102 seçili ama C6'nın yazılımı eskiyse ses GPIO18'den gider.
+static void drawHelperOut() {
+  const bool eski = hkDac && hkState == HK_ONLINE && (hkFeatures & lk::FEAT_RADIO_DAC) == 0;
+  uiButton(HKB_OUT_X, HKB_OUT_Y, HKB_OUT_W, HKB_OUT_H, eski ? tr("RADIO MIC OUTPUT: PCM5102 - UPDATE THE C6") : hkDac ? tr("RADIO MIC OUTPUT: PCM5102") : tr("RADIO MIC OUTPUT: GPIO18"), hkDac);
+}
+
 static void drawHelper() {
   if (!hkLoaded) hkLoad();
   uiTitle(tr("C6 BOARD"));
   drawHelperBody();
+  drawHelperOut();
   bool hot = false;
   const char* lab = hkUpdLabel(&hot);
   uiButton(HKB_BACK_X, MB_Y, HKB_BACK_W, MB_H, tr("BACK"), false);
@@ -594,6 +612,12 @@ static void drawHelper() {
 
 static void helperTap(int x, int y) {
   if (inRect(x, y, HKB_BACK_X, MB_Y, HKB_BACK_W, MB_H)) { showScreen(SCR_COMMON); return; }
+  if (inRect(x, y, HKB_OUT_X, HKB_OUT_Y, HKB_OUT_W, HKB_OUT_H)) {
+    if (hkUpdBusy()) return;                             // güncelleme sürerken flaşa yazma
+    hkSetDac(!hkDac);
+    drawHelper();
+    return;
+  }
   if (inRect(x, y, HKB_TEST_X, MB_Y, HKB_TEST_W, MB_H)) { showScreen(SCR_HELPER_TEST); return; }
   if (inRect(x, y, HKB_UPD_X, MB_Y, HKB_UPD_W, MB_H)) {
     const uint32_t now = millis();

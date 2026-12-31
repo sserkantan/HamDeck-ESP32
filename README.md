@@ -9,7 +9,7 @@
   <sub><a href="https://www.e-komponent.com/esp32-s3-lcd-ev-board">Türkiye'de satış: e-komponent</a></sub>
 </p>
 
-**v5.82.0** · [English](README.en.md) · [Kullanım kılavuzu](docs/KULLANIM.md) · [Sürüm geçmişi](CHANGELOG.md) · [İndir](https://github.com/sserkantan/HamDeck-ESP32/releases)
+**v5.84.0** · [English](README.en.md) · [Kullanım kılavuzu](docs/KULLANIM.md) · [Sürüm geçmişi](CHANGELOG.md) · [İndir](https://github.com/sserkantan/HamDeck-ESP32/releases)
 
 **▶ [Kart olmadan tarayıcıda deneyin](https://hamdeck.serkantan.com.tr/)** (örnek verilerle, sessiz çalışır)
 

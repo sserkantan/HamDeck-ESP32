@@ -63,6 +63,7 @@ Bu proje aşağıdaki servislerin verisini kullanır. Her birinin kendi kullanı
 - [micro-mp3](https://github.com/esphome-libs/micro-mp3) (ESPHome; OpenCORE MP3 çözücüsü, Apache-2.0), OpenCORE aacdec (PacketVideo / Android, Apache-2.0) ve [radio-browser.info](https://www.radio-browser.info) gönüllüleri: internet radyosu
 - [APRS-Agent](https://aprsagent.com) (TA3HX): VHF/UHF yayılım açılışı verisi ve kullanım izni
 - POTA, NOAA SWPC ve NOAA Aviation Weather Center: açık veri servisleri
+- Costantino Cerrotta IC8TEM: ES CLOUDS sayfasının fikri ve 2 m kuralı ([E-LAYER ANALYZER](https://github.com/ic8tem/E-LAYER-ANALYZER); kod alınmadı)
 - TA3OPS: hafızalı keyer fikri (ESP32-S3 Hafızalı Keyer kullanım kılavuzundan; kod alınmadı)
 
 ## Lisans
