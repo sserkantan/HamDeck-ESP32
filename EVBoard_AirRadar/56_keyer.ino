@@ -328,8 +328,13 @@ static bool kyRadioPart(int16_t* out, int n) {
   if (kyLead > 0) { kyLead -= n; return true; }
   int k = 0;
   while (k < n) {
+    const bool ses = kyState == KY_VOICE;
     const int got = kyFill(out + k, n - k, kyAmp, kyGain);
     if (got == 0) break;
+    if (ses) for (int i = k; i < k + got; i++) {         // mikrofondaki gibi: tepe tondan 2,5 dB yukarıda, kısık heceler en çok 9,5 dB yükselir
+      const float u = out[i] / kyAmp;                    // -1 .. 1 (8 bitlik kaydın gürültüsü için mikrofondan daha az sıkıştırılır)
+      out[i] = (int16_t)(kyAmp * (4.0f / 3.0f) * 3.0f * u / (1.0f + 2.0f * fabsf(u)));
+    }
     k += got;
   }
   return k > 0;

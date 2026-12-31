@@ -220,6 +220,7 @@ struct C6Core {
   uint32_t txHead = 0, txTail = 0, txNextCounter = 0, txStartMs = 0, txLastMs = 0, txCloseMs = 0, txStateMs = 0, txMaxMs = lk::RADIO_TOT_MS;
   uint32_t txLost = 0, txUnder = 0;
   uint8_t  radioCh = 1, txWhy = lk::TXW_NONE, txStateLeft = 0;
+  bool     dacOk = false, txDac = false;                   // PCM5102 çıkışı var / bu gönderim onunla (AUD_OUT; gönderim boyunca değişmez)
   bool     txClosing = false, txLocked = false, txPlaying = false;
 
   bool radioReady() const { return radioSet != nullptr && txWrite != nullptr; }
@@ -342,7 +343,7 @@ struct C6Core {
       return;
     }
     if (want != 0) {
-      if (radioReady()) { txFrame(want, counter, pcm, n, nowMs); return; }
+      if (radioReady()) { if (!ptt) { uint32_t out = 0; lk::tlvU32(f.payload, f.len, lk::AUD_OUT, &out); txDac = dacOk && out == 1; } txFrame(want, counter, pcm, n, nowMs); return; }
       if (audPttAsked++ == 0) log("ses: PTT istendi ama bu kartta telsiz yok; yok sayildi");
     }
     if (!audRx.active) { audRxStatMs = nowMs; audRxLogged = false; }
@@ -563,7 +564,7 @@ struct C6Core {
         w.u8(lk::HELLO_PROTO, lk::PROTO_VERSION);
         w.str(lk::HELLO_FW, fwVersion);
         w.u16(lk::HELLO_MODULES, modules);
-        w.u32(lk::HELLO_FEATURES, features | (updBegin ? lk::FEAT_UPDATE : 0u) | lk::FEAT_AUDIO_TEST | (micStart ? lk::FEAT_AUDIO_IN : 0u) | (radioReady() ? lk::FEAT_RADIO_TX | lk::FEAT_RADIO_KEYER : 0u));
+        w.u32(lk::HELLO_FEATURES, features | (updBegin ? lk::FEAT_UPDATE : 0u) | lk::FEAT_AUDIO_TEST | (micStart ? lk::FEAT_AUDIO_IN : 0u) | (radioReady() ? lk::FEAT_RADIO_TX | lk::FEAT_RADIO_KEYER | (dacOk ? lk::FEAT_RADIO_DAC : 0u) : 0u));
         w.str(lk::HELLO_BOARD, boardName);
         linked = true;
         send(lk::T_RESPONSE, f.module, f.msg, f.seq, p, w.len, true);

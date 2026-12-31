@@ -62,7 +62,7 @@ enum : uint8_t { TXW_NONE = 0, TXW_TIMEOUT = 1, TXW_NO_AUDIO = 2, TXW_LINK = 3, 
 const uint32_t RADIO_TOT_MS = 10000;                     // tek gönderim en çok bu kadar sürer (kullanıcı kararı, 2026-12-23); C6 uygular
 const uint32_t RADIO_KEYER_TOT_MS = 30000;               // hafızalı keyer gönderimi (PTT bayrağı 2) en çok bu kadar (kullanıcı kararı, 2026-12-24); C6 uygular
 const int      RADIO_CHANNELS = 16;
-enum : uint8_t { AUD_COUNTER = 1, AUD_PCM = 2, AUD_PTT = 3 };                             // ses parçası (0x30 / 0x31). PTT: 0 bırak, 1 bas-konuş, 2 hafızalı keyer
+enum : uint8_t { AUD_COUNTER = 1, AUD_PCM = 2, AUD_PTT = 3, AUD_OUT = 4 };      // ses parçası (0x30 / 0x31). PTT: 0 bırak, 1 bas-konuş, 2 hafızalı keyer; OUT: 0 / yok GPIO18, 1 PCM5102
 enum : uint8_t { AUT_MODE = 1, AUT_FREQ = 2, AUT_SECONDS = 3, AUT_STATUS = 1 };           // SINAMA isteği (0x3E): kip 0 dur, 1 C6 ton yollasın, 2 C6 ses girişini (ADC) yollasın; kip 2 yinelenince süresi uzar
 enum : uint8_t { AUS_FRAMES = 1, AUS_LOST = 2, AUS_UNDER = 3, AUS_GAP_MS = 4, AUS_LEVEL_MIN = 5, AUS_PEAK = 6, AUS_FREQ = 7, AUS_DONE = 8 };   // C6'nın aldığı sesin dökümü (0x3F, saniyede bir)
 const int AUDIO_RATE = 16000, AUDIO_FRAME = 80, AUDIO_FRAME_MS = 5;
@@ -73,6 +73,7 @@ const uint32_t FEAT_AUDIO_TEST = 1u << 1;                // C6 hat üzerinden se
 const uint32_t FEAT_AUDIO_IN = 1u << 2;                  // C6'nın telsizden ses girişi var (kip 2)
 const uint32_t FEAT_RADIO_TX = 1u << 3;                  // C6 telsizin kanalını ve PTT'sini sürer, giden sesi mikrofon girişine verir
 const uint32_t FEAT_RADIO_KEYER = 1u << 4;               // C6 PTT bayrağı 2'yi (keyer, 30 s) bilir
+const uint32_t FEAT_RADIO_DAC = 1u << 5;                 // C6 giden sesi PCM5102'den de verebilir (AUD_OUT 1; alan yoksa GPIO18)
 
 // ---------- C6'nın S3 üzerinden güncellenmesi (bölüm 8.1) ----------
 // BAŞLA  isteği: TLV  1 = boyut (u32), 2 = SHA-256 (32 bayt), 3 = sürüm metni.   Yanıt: UPD_STATUS, UPD_CHUNK.

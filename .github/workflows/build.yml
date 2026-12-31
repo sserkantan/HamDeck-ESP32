@@ -1,8 +1,13 @@
 name: Build & Validate
 
+# Özel depoda derleme dakikası sınırlıdır: PR'lar yalnızca "derle" etiketi konunca, main ise
+# doğrudan gönderimde derlenir (PR birleştirmesi yeniden derlenmez). Açık depoda her PR derlenir.
 on:
   push:
+    branches: [main]
+    paths-ignore: ['**.md', 'docs/**', 'site/**', 'donanim/**']
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
   workflow_dispatch:
 
 permissions:
@@ -11,6 +16,11 @@ permissions:
 jobs:
   validate-repeaters:
     name: Validate repeaters.csv
+    if: >-
+      !github.event.repository.private
+      || github.event_name == 'workflow_dispatch'
+      || (github.event_name == 'push' && !startsWith(github.event.head_commit.message, 'Merge pull request'))
+      || (github.event.action == 'labeled' && github.event.label.name == 'derle')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -38,6 +48,11 @@ jobs:
 
   build-firmware:
     name: Compile EVBoard_AirRadar (${{ matrix.profile }})
+    if: >-
+      !github.event.repository.private
+      || github.event_name == 'workflow_dispatch'
+      || (github.event_name == 'push' && !startsWith(github.event.head_commit.message, 'Merge pull request'))
+      || (github.event.action == 'labeled' && github.event.label.name == 'derle')
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -102,6 +117,11 @@ jobs:
 
   build-c6:
     name: Compile HamDeckC6 (ESP32-C6 helper board)
+    if: >-
+      !github.event.repository.private
+      || github.event_name == 'workflow_dispatch'
+      || (github.event_name == 'push' && !startsWith(github.event.head_commit.message, 'Merge pull request'))
+      || (github.event.action == 'labeled' && github.event.label.name == 'derle')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository

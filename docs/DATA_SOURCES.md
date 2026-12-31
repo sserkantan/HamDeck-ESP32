@@ -63,6 +63,7 @@ This project uses data from the services below. Each has its own terms; followin
 - [micro-mp3](https://github.com/esphome-libs/micro-mp3) (ESPHome; the OpenCORE MP3 decoder, Apache-2.0), OpenCORE aacdec (PacketVideo / Android, Apache-2.0) and the [radio-browser.info](https://www.radio-browser.info) volunteers: internet radio
 - [APRS-Agent](https://aprsagent.com) (TA3HX): VHF/UHF propagation opening data and permission to use it
 - POTA, NOAA SWPC and NOAA Aviation Weather Center: open data services
+- Costantino Cerrotta IC8TEM: the idea of the ES CLOUDS page and its 2 m rule ([E-LAYER ANALYZER](https://github.com/ic8tem/E-LAYER-ANALYZER); no code was taken)
 - TA3OPS: the idea of the memory keyer (from the manual of his ESP32-S3 memory keyer; no code was taken)
 
 ## License

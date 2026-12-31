@@ -1,6 +1,6 @@
 # User manual
 
-For HamDeck ESP32 (formerly EVBoard AirRadar) v5.82.0. The screen texts can be English or Turkish: the **ENGLISH / TÜRKÇE** button on the [SETTINGS > DISPLAY](#display-screen--led) page switches the language. Button and row names in this manual are written as they appear in the English interface.
+For HamDeck ESP32 (formerly EVBoard AirRadar) v5.84.0. The screen texts can be English or Turkish: the **ENGLISH / TÜRKÇE** button on the [SETTINGS > DISPLAY](#display-screen--led) page switches the language. Button and row names in this manual are written as they appear in the English interface.
 
 [Home](../README.en.md) · [Türkçe kılavuz](KULLANIM.md) · [Changelog](../CHANGELOG.md)
 
@@ -387,7 +387,7 @@ HOME > **RADIO** (inside SETTINGS > C6 BOARD until version 5.66). Selects the ch
 - **Tapping the channel text** opens the channel list (version 5.68, below).
 - **HOLD TO TALK:** transmits while held, stops when released. It also stops if the finger slides off or the page changes. One transmission lasts 10 seconds at most; then the page says `10 s limit reached`: release and press again.
 - **- / + (THRESHOLD, version 5.68):** speaker threshold, 2-150 mV; 20 mV by default. The speaker opens when the received audio exceeds it and closes after half a second below three quarters of it. The text under it shows the present level, the yellow mark on the bar the threshold. Raise it if you hear background noise, lower it if weak speech is cut. Recording (LOG) follows the same threshold: set below the background noise, the speaker and the recording never close.
-- **- / + (MIC LEVEL):** level of the outgoing audio, 1-10; the KEYER uses it too. Raise it if the other side hears you weakly, lower it if you sound distorted.
+- **- / + (MIC LEVEL):** level of the outgoing audio, 1-10; the KEYER uses it too. The microphone gets a little more treble and less bass, and quiet syllables are raised (5.83.1). Raise it if the other side hears you weakly, lower it if you sound distorted.
 - **TONE** (TEST TONE until 5.67): when on, the button sends a tone that warbles between 800 and 1300 Hz instead of speech, for setting the level. Leaving the page switches it off.
 - After release the top line says what was sent: the test tone, or the microphone and its loudest level.
 - **LISTEN:** turns the automatic listening on or off.
@@ -436,6 +436,24 @@ The sound of the radio is reduced by R13 and passes through transformer T1. The 
 ![Microphone circuit](img/manual/radio-schematic-mic-en.png)
 
 Your speech is picked up by the microphone of HamDeck and sent to the C6. GPIO18 gives the audio as very fast pulses; R1, C1, R2 and C2 turn them back into sound. After T2, R3 and R4 bring it down to microphone level, to about one twentieth. C4 keeps the voltage on the microphone wire of the radio out of the circuit; its positive leg is on the radio side. GPIO18 is active only while transmitting.
+
+**If you hear interference: PCM5102 (version 5.83, C6 0.8.0, optional)**
+
+The audio of GPIO18 also carries the noise of the board's 3.3 V line. A PCM5102 module makes the audio from its own clean supply. Remove R2 and connect the module; C3, T2 and everything after them stay the same.
+
+| PCM5102 | Goes to |
+|---|---|
+| VIN | C6 5V |
+| GND and SCK | C6 GND |
+| BCK | GPIO6 |
+| LCK | GPIO7 |
+| DIN | GPIO2 |
+| L | through 470 Ω to the point where C2 and C3 meet (the lower hole of the removed R2) |
+| G (audio ground) | the GND leg of C2 |
+
+R works instead of L too, both carry the same audio. The jumpers on the back of most modules come open and have to be soldered: 1 = L, 2 = L, 3 = H, 4 = L. Keep the BCK, LCK and DIN wires shorter than 10 cm. Do not connect G to the MIC − pin of the radio.
+
+Then update the C6 with **UPDATE C6** on the SETTINGS > C6 BOARD page and press **RADIO MIC OUTPUT** to select the PCM5102. With R2 removed and GPIO18 selected, no audio reaches the radio.
 
 **3. Channel and PTT: 74HC595 and optocouplers**
 
@@ -1232,11 +1250,17 @@ The **VHF DX** tile (version 5.21) watches for unusual propagation on 6 m and 2 
 - **APRS direct:** while APRS is connected, a station's packet that reaches a gate more than 200 km away without any digipeater is counted; it is a sign of tropo on 144.800. Balloons and aircraft are left out.
 - **List:** the last six reports longer than 150 km into or out of your area: band, mode, sender and locator, receiver and locator, signal (dB), distance, likely kind, age.
 - **ALERT ON:** plays a sound when a band becomes OPEN (at most every 30 minutes per band, quiet hours apply). While on, the device stays connected to PSK Reporter on other pages too; on a DATA SAVER network it connects only while the page is open. **UPDATE** refreshes the tropo forecast (by itself every 3 hours).
+- The **ES CLOUDS** button opens the page of sporadic E clouds. A single-hop signal is reflected halfway along its path; reports of the last 30 minutes whose midpoints lie within 150 km of each other count as one cloud (450–2300 km on 6 m, 900–2300 km on 2 m).
+  - **foEs:** how strong the cloud must at least be for that reflection. **MUF:** the frequency the same cloud carries on a 2200 km hop. **FROM YOU:** the highest frequency you can reflect from that cloud, and how far away the signal lands. The trailing `+` means "at least": the values come from the shortest hop heard, the real ones may be higher; they are not measurements.
+  - **Trend:** `NEW` appeared in the last 10 minutes, `RISING` getting stronger, `STEADY` unchanged, `FADING` getting weaker. `1 REPORT` is a single report and not certain to be a cloud (an empty circle on the map).
+  - **2 m:** with a short 6 m hop of 450–500 km the cloud may carry 2 m as well (IC8TEM's rule); if a 2 m signal was heard through the cloud the page says so. In both cases the cloud is red; orange means a MUF of 70 MHz or more, yellow less.
+  - Only signals of your own area are used; clouds elsewhere are not shown.
 - If nobody near you monitors 6 m / 2 m digital modes the boxes stay empty; that does not prove the band is closed. Needs WiFi and the clock.
 
 <table><tr>
 <td align="center"><img src="img/manual/ham-vhfdx.png" width="240" alt="VHF DX"><br>VHF DX: 6 m open</td>
 <td align="center"><img src="img/manual/ham-vhfdx-duct.png" width="240" alt="Tropo"><br>High tropo index</td>
+<td align="center"><img src="img/manual/ham-es-clouds.png" width="240" alt="Es clouds"><br>ES CLOUDS: two clouds</td>
 </tr></table>
 
 **IONOSONDE** (version 5.34; a button on the HF INDICES page since 5.49) shows, from the values measured by ionosondes near you, the best band for short range (NVIS) and a rough state of the HF bands.
