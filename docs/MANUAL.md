@@ -121,7 +121,7 @@ HOME
 │   ├─ BAND PLAN
 │   ├─ REPEATERS
 │   ├─ PROPAGATION: ALL VIEW · HF INDICES [IONOSONDE] · BEACONS · OPENINGS ·
-│   │               VHF DX · AURORA · MOON / EME
+│   │               VHF DX [ES CLOUDS] · AURORA · MOON / EME
 │   ├─ DX & LOG: DX CLUSTER · POTA · LOGBOOK · PREFIX · KIWISDR
 │   ├─ ON AIR: [NETS | CONTESTS | SWL]
 │   ├─ TOOLS: GRID · ANTENNA/RF · REFERENCE · MORSE · DTMF · SSTV · KEYER
@@ -325,7 +325,7 @@ The link is three wires (both boards are 3.3 V):
 
 - The page shows the board of the C6, its firmware and protocol version, its uptime, the counts of received / sent / bad frames and the last log line of the C6.
 - `SEARCHING`: no answer from the C6 (wires, power, is there firmware on the C6). `PROTOCOL MISMATCH`: the two firmwares speak different protocol versions; the C6 has to be updated.
-- **GPS input:** GPIO19 is also the GPS input. While the link is on, the GPS input of HamDeck is closed; the GPS will move to the C6 in a later version. Turning the link off gives the GPS input back.
+- **GPS input:** GPIO19 is also the GPS input. While the link is on, the GPS input of HamDeck is closed; the GPS receiver then connects to the C6 ([The GPS receiver is on the C6](#the-gps-receiver-is-on-the-c6-version-555-c6-030)). Turning the link off gives the GPS input back.
 - The link is off by default; while it is off nothing changes.
 
 <table><tr>
@@ -387,7 +387,7 @@ HOME > **RADIO** (inside SETTINGS > C6 BOARD until version 5.66). Selects the ch
 - **Tapping the channel text** opens the channel list (version 5.68, below).
 - **HOLD TO TALK:** transmits while held, stops when released. It also stops if the finger slides off or the page changes. One transmission lasts 10 seconds at most; then the page says `10 s limit reached`: release and press again.
 - **- / + (THRESHOLD, version 5.68):** speaker threshold, 2-150 mV; 20 mV by default. The speaker opens when the received audio exceeds it and closes after half a second below three quarters of it. The text under it shows the present level, the yellow mark on the bar the threshold. Raise it if you hear background noise, lower it if weak speech is cut. Recording (LOG) follows the same threshold: set below the background noise, the speaker and the recording never close.
-- **- / + (MIC LEVEL):** level of the outgoing audio, 1-10; the KEYER uses it too. The microphone gets a little more treble and less bass, and quiet syllables are raised (5.83.1). Raise it if the other side hears you weakly, lower it if you sound distorted.
+- **- / + (MIC LEVEL):** level of the outgoing audio, 1-10; the KEYER uses it too. The microphone gets a little more treble and less bass, and quiet syllables are raised (5.83.1). Raise it if the other side hears you weakly, lower it if you sound distorted. On the PCM5102 output the level doubled in 5.83.2 (C6 0.8.1): 5 is now about what 10 used to be. The GPIO18 output did not change.
 - **TONE** (TEST TONE until 5.67): when on, the button sends a tone that warbles between 800 and 1300 Hz instead of speech, for setting the level. Leaving the page switches it off.
 - After release the top line says what was sent: the test tone, or the microphone and its loudest level.
 - **LISTEN:** turns the automatic listening on or off.
@@ -448,12 +448,12 @@ The audio of GPIO18 also carries the noise of the board's 3.3 V line. A PCM5102 
 | BCK | GPIO6 |
 | LCK | GPIO7 |
 | DIN | GPIO2 |
-| L | through 470 Ω to the point where C2 and C3 meet (the lower hole of the removed R2) |
+| R | through 470 Ω to the point where C2 and C3 meet (the lower hole of the removed R2) |
 | G (audio ground) | the GND leg of C2 |
 
-R works instead of L too, both carry the same audio. The jumpers on the back of most modules come open and have to be soldered: 1 = L, 2 = L, 3 = H, 4 = L. Keep the BCK, LCK and DIN wires shorter than 10 cm. Do not connect G to the MIC − pin of the radio.
+The C6 sends the same audio to both channels, but on the module that was tested only R gave sound, L did not. If R is silent, check the jumpers first, then try L. The jumpers on the back of most modules come open and have to be soldered: 1 = L, 2 = L, 3 = H, 4 = L. Keep the BCK, LCK and DIN wires shorter than 10 cm. Do not connect G to the MIC − pin of the radio.
 
-Then update the C6 with **UPDATE C6** on the SETTINGS > C6 BOARD page and press **RADIO MIC OUTPUT** to select the PCM5102. With R2 removed and GPIO18 selected, no audio reaches the radio.
+Then update the C6 with **UPDATE C6** on the SETTINGS > C6 BOARD page (the present audio level of the PCM5102 needs C6 0.8.1) and press **RADIO MIC OUTPUT** to select the PCM5102. With R2 removed and GPIO18 selected, no audio reaches the radio.
 
 **3. Channel and PTT: 74HC595 and optocouplers**
 

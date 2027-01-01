@@ -121,7 +121,7 @@ HOME
 │   ├─ BAND PLAN
 │   ├─ REPEATERS
 │   ├─ PROPAGATION: ALL VIEW · HF INDICES [IONOSONDE] · BEACONS · OPENINGS ·
-│   │               VHF DX · AURORA · MOON / EME
+│   │               VHF DX [ES CLOUDS] · AURORA · MOON / EME
 │   ├─ DX & LOG: DX CLUSTER · POTA · LOGBOOK · PREFIX · KIWISDR
 │   ├─ ON AIR: [NETS | CONTESTS | SWL]
 │   ├─ TOOLS: GRID · ANTENNA/RF · REFERENCE · MORSE · DTMF · SSTV · KEYER
@@ -325,7 +325,7 @@ Bağlantı üç teldir (iki kart da 3,3 V):
 
 - Sayfa C6'nın kartını, yazılım ve protokol sürümünü, çalışma süresini, gelen / giden / bozuk çerçeve sayılarını ve C6'nın son günlük satırını gösterir.
 - `SEARCHING`: C6'dan yanıt yok (teller, besleme, C6'da yazılım var mı). `PROTOCOL MISMATCH`: iki yazılımın protokol sürümü farklı, C6 güncellenmeli.
-- **GPS girişi:** GPIO19 aynı zamanda GPS girişidir. Bağlantı açıkken HamDeck'teki GPS girişi kapanır; GPS sonraki sürümde C6'ya taşınacak. Bağlantıyı kapatınca GPS girişi geri gelir.
+- **GPS girişi:** GPIO19 aynı zamanda GPS girişidir. Bağlantı açıkken HamDeck'teki GPS girişi kapanır; GPS alıcısı o zaman C6'ya bağlanır ([GPS alıcısı C6'da](#gps-alicisi-c6da)). Bağlantıyı kapatınca GPS girişi geri gelir.
 - Bağlantı varsayılan olarak kapalıdır; kapalıyken hiçbir şey değişmez.
 
 <table><tr>
@@ -387,7 +387,7 @@ HOME > **RADIO** (sürüm 5.66'ya kadar SETTINGS > C6 BOARD içindeydi). C6'ya b
 - **Kanal yazısına dokunmak** kanal listesini açar (sürüm 5.68, aşağıda).
 - **HOLD TO TALK:** basılı tutarken gönderir, bırakınca keser. Parmak düğmeden kayarsa ya da sayfa değişirse de keser. Tek gönderim en çok 10 saniyedir; süre dolunca `10 s limit reached` yazar, yeniden göndermek için bırakıp tekrar basın.
 - **- / + (THRESHOLD, sürüm 5.68):** hoparlör eşiği, 2-150 mV; hazır değer 20 mV. Gelen ses eşiği geçince hoparlör açılır, eşiğin dörtte üçünün altında yarım saniye kalınca susar. Altındaki yazı o anki düzeyi, çubuktaki sarı çizgi eşiği gösterir. Dip ses duyuluyorsa artırın, zayıf konuşmalar kesiliyorsa azaltın. Kayıt (LOG) da bu eşiğe uyar: eşik dip sesin altındaysa hoparlör ve kayıt hiç kapanmaz.
-- **- / + (MIC LEVEL):** giden sesin düzeyi, 1-10; KEYER'ın düzeyi de budur. Mikrofonun tizleri biraz açılır bası kesilir ve kısık heceler yükseltilir (5.83.1). Karşı taraf sizi zayıf duyuyorsa artırın, bozuk duyuyorsa azaltın.
+- **- / + (MIC LEVEL):** giden sesin düzeyi, 1-10; KEYER'ın düzeyi de budur. Mikrofonun tizleri biraz açılır bası kesilir ve kısık heceler yükseltilir (5.83.1). Karşı taraf sizi zayıf duyuyorsa artırın, bozuk duyuyorsa azaltın. PCM5102 çıkışında düzey 5.83.2'de (C6 0.8.1) iki katına çıktı: 5 artık eski 10 kadardır. GPIO18 çıkışı değişmedi.
 - **TONE** (5.67'ye kadar TEST TONE): açıkken düğme konuşma yerine 800 ve 1300 Hz arasında gidip gelen bir ton ("dilidilidili") gönderir; düzeyi ayarlamak içindir. Sayfadan çıkınca kapanır.
 - Bırakınca üst satır neyin gittiğini yazar: deneme tonu ya da mikrofon ve mikrofonun en yüksek düzeyi.
 - **LISTEN:** kendiliğinden dinlemeyi açar / kapatır.
@@ -448,12 +448,12 @@ GPIO18'in sesi kartın 3,3 V hattındaki gürültüyü de taşır. PCM5102 modü
 | BCK | GPIO6 |
 | LCK | GPIO7 |
 | DIN | GPIO2 |
-| L | 470 Ω ile C2 ve C3'ün birleştiği nokta (sökülen R2'nin alt deliği) |
+| R | 470 Ω ile C2 ve C3'ün birleştiği nokta (sökülen R2'nin alt deliği) |
 | G (ses toprağı) | C2'nin GND bacağı |
 
-L yerine R de kullanılabilir, ikisinde aynı ses vardır. Modülün arkasındaki köprüler çoğu modülde boş gelir, lehimlenmeleri gerekir: 1 = L, 2 = L, 3 = H, 4 = L. BCK, LCK ve DIN tellerini 10 cm'den kısa tutun. G'yi telsizin MIC − ucuna bağlamayın.
+C6 iki kanala da aynı sesi yollar, ama denenen modülde ses yalnızca R'den geldi, L'den gelmedi. R'den ses gelmezse önce köprülere bakın, sonra L'yi deneyin. Modülün arkasındaki köprüler çoğu modülde boş gelir, lehimlenmeleri gerekir: 1 = L, 2 = L, 3 = H, 4 = L. BCK, LCK ve DIN tellerini 10 cm'den kısa tutun. G'yi telsizin MIC − ucuna bağlamayın.
 
-Sonra SETTINGS > C6 BOARD sayfasında **UPDATE C6** ile C6'yı güncelleyin ve **RADIO MIC OUTPUT** düğmesine basıp PCM5102'yi seçin. R2 sökülüyken GPIO18 seçiliyse telsize ses gitmez.
+Sonra SETTINGS > C6 BOARD sayfasında **UPDATE C6** ile C6'yı güncelleyin (PCM5102'nin bugünkü ses düzeyi için C6 0.8.1 gerekir) ve **RADIO MIC OUTPUT** düğmesine basıp PCM5102'yi seçin. R2 sökülüyken GPIO18 seçiliyse telsize ses gitmez.
 
 **3. Kanal ve PTT: 74HC595 ve optokuplörler**
 
